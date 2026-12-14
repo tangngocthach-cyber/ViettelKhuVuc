@@ -52,6 +52,7 @@
         android:label="Viettel Khu Vực Vĩnh Hưng"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="false"
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -81,7 +82,7 @@
         <meta-data android:name="flutterEmbedding" android:value="2" />
         <!-- Icon/màu mặc định cho thông báo đẩy Firebase - tránh hiện icon
              trắng/vuông mặc định của Android trên một số máy -->
-        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@mipmap/ic_launcher" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_notify" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_color" />
 
         <!-- FileProvider: bắt buộc để mở/cài file .apk vừa tải về (Android 7+ chặn

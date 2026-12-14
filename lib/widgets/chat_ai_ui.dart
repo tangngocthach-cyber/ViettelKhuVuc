@@ -25,7 +25,7 @@ class AiAvatar extends StatelessWidget {
       );
 }
 
-/// Ảnh đại diện OA dạng chữ "VH" (dùng trong danh sách / bong bóng khi chưa tải hồ sơ OA)
+/// Ảnh đại diện OA (logo Viettel Khu Vực có sẵn trong app – dùng ở danh sách / bong bóng khi chưa tải hồ sơ OA)
 class OaAvatarChu extends StatelessWidget {
   final double kichThuoc;
   final bool hienTich;
@@ -39,9 +39,9 @@ class OaAvatarChu extends StatelessWidget {
           Container(
             width: kichThuoc,
             height: kichThuoc,
-            alignment: Alignment.center,
             decoration: const BoxDecoration(gradient: mauOaGradient, shape: BoxShape.circle),
-            child: Text('VH', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: kichThuoc * .36)),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset('assets/images/logo-vinhhung.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ),
           if (hienTich)
             Positioned(

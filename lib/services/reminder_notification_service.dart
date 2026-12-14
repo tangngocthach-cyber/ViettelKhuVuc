@@ -28,7 +28,7 @@ class ReminderNotificationService {
       tzdata.initializeTimeZones();
       tz.setLocalLocation(tz.getLocation('Asia/Ho_Chi_Minh'));
 
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('ic_stat_notify'); // biểu tượng thông báo trắng (ghim + ăng-ten) theo logo 12/2026
       const initSettings = InitializationSettings(android: androidInit);
       await _plugin.initialize(
         initSettings,

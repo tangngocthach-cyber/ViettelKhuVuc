@@ -416,7 +416,7 @@ class OaLogo extends StatelessWidget {
     );
   }
 
-  Widget _chu() => Text('VH', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: kichThuoc * .34));
+  Widget _chu() => Image.asset('assets/images/logo-vinhhung.png', width: kichThuoc, height: kichThuoc, fit: BoxFit.cover);
 }
 
 /// Nhãn chuyên mục nhỏ màu đỏ (TAMMI, KHUYẾN MÃI…)
