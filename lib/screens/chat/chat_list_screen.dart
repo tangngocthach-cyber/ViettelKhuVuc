@@ -4,11 +4,13 @@ import 'package:intl/intl.dart';
 import '../../config.dart';
 import '../../models/chat_models.dart';
 import '../../services/chat_service.dart';
-import '../../services/catalog_service.dart';
 import '../../theme.dart';
+import '../../widgets/chat_ai_ui.dart';
 import 'chat_detail_screen.dart';
 import 'tao_nhom_chat_screen.dart';
-import '../webview_screen.dart';
+import 'oa_screen.dart';
+import 'viec_screen.dart';
+import 'hop_thu_oa_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -20,14 +22,15 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   List<ChatConversation> _dsHoiThoai = [];
   bool _dangTai = true;
-  List<dynamic> _dsTinTuc = [];
   Timer? _timerPing;
+  Timer? _timerDs;
 
   @override
   void initState() {
     super.initState();
     _taiDuLieu();
-    _taiTinTuc();
+    // v3: tự làm mới danh sách (OA có bài mới, Trợ lý trả lời…) mỗi 20 giây khi đang mở màn Chat
+    _timerDs = Timer.periodic(const Duration(seconds: 20), (_) => _taiDuLieu(im: true));
     // Báo "đang hoạt động" ngay lúc mở, rồi lặp lại mỗi 30s trong lúc còn ở màn Chat
     ChatService.ping();
     _timerPing = Timer.periodic(const Duration(seconds: 30), (_) => ChatService.ping());
@@ -36,22 +39,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   void dispose() {
     _timerPing?.cancel();
+    _timerDs?.cancel();
     super.dispose();
   }
 
-  /// Tin tức mới nhất - hiện cố định đầu màn Chat để mọi người luôn thấy
-  /// tin mới đăng trên web, không cần chủ động vào mục Tin tức riêng.
-  /// Hiện CACHE trước cho nhanh (không chờ mạng), rồi đồng bộ mới nhất ngầm
-  /// phía sau và tự cập nhật lại UI khi xong.
-  Future<void> _taiTinTuc() async {
-    final cache = await CatalogService.getCached('news');
-    if (mounted && cache.isNotEmpty) setState(() => _dsTinTuc = cache);
-    final moiNhat = await CatalogService.sync('news');
-    if (mounted && moiNhat.isNotEmpty) setState(() => _dsTinTuc = moiNhat);
-  }
-
-  Future<void> _taiDuLieu() async {
-    setState(() => _dangTai = true);
+  Future<void> _taiDuLieu({bool im = false}) async {
+    if (!im) setState(() => _dangTai = _dsHoiThoai.isEmpty);
     final ds = await ChatService.getConversations();
     if (!mounted) return;
     setState(() {
@@ -76,16 +69,34 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Chat nội bộ')),
+      appBar: AppBar(
+        title: const Text('Chat Vĩnh Hưng'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.checklist_rounded),
+            tooltip: 'Việc được giao qua @Chat',
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ViecScreen())),
+          ),
+          if (ChatService.thongTinDs['la_nv_oa'] == true)
+            IconButton(
+              tooltip: 'Hộp thư OA – khách nhắn',
+              onPressed: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const HopThuOaScreen()));
+                _taiDuLieu(im: true);
+              },
+              icon: Badge(
+                isLabelVisible: _soHopThuCho > 0,
+                label: Text('$_soHopThuCho'),
+                child: const Icon(Icons.inbox_rounded),
+              ),
+            ),
+        ],
+      ),
       body: Column(
         children: [
-          _bangTinTucCoDinh(),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () async {
-                await _taiDuLieu();
-                await _taiTinTuc();
-              },
+              onRefresh: () => _taiDuLieu(im: true),
               color: AppTheme.viettelRed,
               child: _dangTai
                   ? const Center(child: CircularProgressIndicator(color: AppTheme.viettelRed))
@@ -105,6 +116,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
                           itemBuilder: (context, i) {
                             final c = _dsHoiThoai[i];
+                            if (c.laOa || c.laTroLy) return _oDacBiet(c);
                             final coTinChuaDoc = c.soTinChuaDoc > 0;
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -162,46 +174,58 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  /// Banner tin tức mới nhất - cố định phía trên, KHÔNG cuộn theo danh sách
-  /// hội thoại, để mọi người luôn thấy được tin mới đăng trên web.
-  Widget _bangTinTucCoDinh() {
-    if (_dsTinTuc.isEmpty) return const SizedBox.shrink();
-    final tinMoiNhat = _dsTinTuc.first;
-    final tieuDe = _layTruongTinTuc(tinMoiNhat, ['title', 'tieu_de', 'ten', 'name']) ?? 'Tin tức mới';
-    return Material(
-      color: Colors.amber.shade50,
-      child: InkWell(
-        onTap: () {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const WebViewScreen(url: AppConfig.urlTinTuc, title: 'Tin tức')));
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.amber.shade200))),
-          child: Row(
-            children: [
-              const Icon(Icons.campaign, color: Colors.orange, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(tieuDe, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-              ),
-              Icon(Icons.chevron_right, color: Colors.grey.shade600, size: 18),
-            ],
-          ),
-        ),
-      ),
-    );
+  int get _soHopThuCho {
+    final v = ChatService.thongTinDs['hop_thu_oa_cho'];
+    return v is int ? v : int.tryParse('${v ?? 0}') ?? 0;
   }
 
-  /// Đọc 1 trường từ dữ liệu tin tức - thử LẦN LƯỢT nhiều tên trường khả dĩ
-  /// (server có thể đặt tên khác nhau tùy module) để tránh lỗi khi tên
-  /// trường không khớp đúng 100% như dự đoán.
-  String? _layTruongTinTuc(dynamic item, List<String> tenTruongKhaDi) {
-    if (item is! Map) return null;
-    for (final ten in tenTruongKhaDi) {
-      final giaTri = item[ten];
-      if (giaTri != null && giaTri.toString().trim().isNotEmpty) return giaTri.toString();
-    }
-    return null;
+  /// Ô ghim đầu danh sách: OA Viettel Vĩnh Hưng (mở trang OA) và Trợ lý @Chat
+  Widget _oDacBiet(ChatConversation c) {
+    final oa = c.laOa;
+    final chuaDoc = oa ? c.soTinChuaDoc + c.soTinChuaDocHotro : c.soTinChuaDoc;
+    final mauNen = oa ? AppTheme.viettelRed.withValues(alpha: .06) : mauAiTim.withValues(alpha: .06);
+    return Material(
+      color: mauNen,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: oa ? const OaAvatarChu(kichThuoc: 52) : const AiAvatar(kichThuoc: 52),
+        title: Row(children: [
+          Flexible(child: Text(c.ten, style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 4),
+          if (oa) const Icon(Icons.verified, size: 16, color: mauTichXanh),
+          const SizedBox(width: 4),
+          oa ? const NhanNho(chu: 'OA') : const NhanNho(chu: 'AI', laAi: true),
+        ]),
+        subtitle: Text(
+          oa ? (c.lastMessagePreview ?? 'Tin tức Viettel Khu vực Vĩnh Hưng') : (c.lastMessagePreview ?? 'Hỏi đáp, tóm tắt, soạn tin, nhắc việc, giao việc…'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: chuaDoc > 0 ? context.mauChuChinh : Colors.grey, fontWeight: chuaDoc > 0 ? FontWeight.w600 : FontWeight.normal),
+        ),
+        trailing: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (c.lastMessageTime != null) Text(_dinhDangGio(c.lastMessageTime!), style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+            const SizedBox(height: 6),
+            if (chuaDoc > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: AppTheme.viettelRed, borderRadius: BorderRadius.circular(10)),
+                child: Text('$chuaDoc', style: const TextStyle(color: Colors.white, fontSize: 11)),
+              ),
+          ],
+        ),
+        onTap: () async {
+          if (oa) {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const OaScreen()));
+          } else {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatDetailScreen(conversation: c)));
+          }
+          _taiDuLieu(im: true);
+        },
+      ),
+    );
   }
 
   String _dinhDangGio(DateTime t) {

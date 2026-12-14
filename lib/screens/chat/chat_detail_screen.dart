@@ -22,10 +22,14 @@ import 'chat_media_screen.dart';
 import 'chon_nen_chat_screen.dart';
 import 'chon_sticker_sheet.dart';
 import '../../models/chat_background.dart';
+import '../../widgets/chat_ai_ui.dart';
+import 'oa_bai_screen.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final ChatConversation conversation;
-  const ChatDetailScreen({super.key, required this.conversation});
+  /// v3: điền sẵn nội dung vào ô soạn (VD "Cho em hỏi về bài …" khi mở từ trình đọc bài OA)
+  final String? vanBanMoDau;
+  const ChatDetailScreen({super.key, required this.conversation, this.vanBanMoDau});
 
   @override
   State<ChatDetailScreen> createState() => _ChatDetailScreenState();
@@ -37,7 +41,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   final _focusNode = FocusNode();
   final List<ChatMessage> _tinNhan = [];
   String? _userIdHienTai;
+  String? _tenHienTai;
   bool _laQuanTriChat = false;
+  bool _dangGoiYAi = false;
   Timer? _pollTimer;
   Timer? _typingTimer;
   List<String> _dangGoNguoiKhac = [];
@@ -60,6 +66,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.vanBanMoDau != null && widget.vanBanMoDau!.isNotEmpty) {
+      _tinNhanCtrl.text = widget.vanBanMoDau!;
+      _tinNhanCtrl.selection = TextSelection.collapsed(offset: _tinNhanCtrl.text.length);
+    }
     _khoiTao();
     _taiNenChat();
   }
@@ -96,8 +106,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
     try {
       final user = await AuthService.getCurrentUser();
       _userIdHienTai = user['id'];
+      _tenHienTai = user['name'];
       _laQuanTriChat = await AuthService.isChatAdmin();
-      if (widget.conversation.loai != 'nhom') _taiTrangThaiOnlineNguoiKia();
+      if (widget.conversation.loai == 'ca_nhan') _taiTrangThaiOnlineNguoiKia();
       final ds = await ChatService.getMessages(widget.conversation.id);
       if (!mounted) return;
       setState(() {
@@ -781,6 +792,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
           onTap: widget.conversation.loai == 'nhom' ? _moQuanLyNhom : null,
           child: Row(
             children: [
+              if (widget.conversation.laTroLy)
+                const AiAvatar(kichThuoc: 32)
+              else if (widget.conversation.laHopThuOa && !_laNhanVienTrucOa)
+                const OaAvatarChu(kichThuoc: 32)
+              else
               CircleAvatar(
                 radius: 16,
                 backgroundColor: Colors.white24,
@@ -799,7 +815,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                   children: [
                     Text(widget.conversation.ten, style: const TextStyle(fontSize: 16), overflow: TextOverflow.ellipsis),
                     if (_dangGoNguoiKhac.isNotEmpty)
-                      Text('${_dangGoNguoiKhac.join(", ")} đang nhập...', style: const TextStyle(fontSize: 11.5, color: Colors.white70))
+                      Text('${_dangGoNguoiKhac.join(", ")} ${_dangGoNguoiKhac.any((t) => t.contains('@Chat') || t.contains('Trợ lý')) ? 'đang soạn câu trả lời...' : 'đang nhập...'}', style: const TextStyle(fontSize: 11.5, color: Colors.white70), overflow: TextOverflow.ellipsis)
+                    else if (widget.conversation.laTroLy)
+                      const Text('Trợ lý AI · luôn sẵn sàng', style: TextStyle(fontSize: 11.5, color: Colors.white70))
+                    else if (widget.conversation.laHopThuOa)
+                      Text(_laNhanVienTrucOa ? 'Khách nhắn OA · bạn trả lời dưới tên OA' : 'Tài khoản chính thức · có trợ lý 24/7', style: const TextStyle(fontSize: 11.5, color: Colors.white70))
                     else if (widget.conversation.loai != 'nhom' && _nguoiKiaDangOnline)
                       const Text('🟢 Đang hoạt động', style: TextStyle(fontSize: 11.5, color: Colors.white70)),
                   ],
@@ -809,6 +829,23 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
           ),
         ),
         actions: [
+          if (_laNhanVienTrucOa) ...[
+            IconButton(
+              tooltip: 'AI gợi ý câu trả lời',
+              onPressed: _dangGoiYAi ? null : _goiYAi,
+              icon: _dangGoiYAi ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.auto_awesome),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Xử lý hội thoại',
+              onSelected: _hanhDongHopThu,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'xong', child: ListTile(leading: Icon(Icons.check_circle_outline), title: Text('Đánh dấu xử lý xong'))),
+                PopupMenuItem(value: 'mo_lai', child: ListTile(leading: Icon(Icons.replay), title: Text('Mở lại hội thoại'))),
+                PopupMenuItem(value: 'tat_ai', child: ListTile(leading: Icon(Icons.pan_tool_outlined), title: Text('Tạm dừng AI tự trả lời'))),
+                PopupMenuItem(value: 'bat_ai', child: ListTile(leading: Icon(Icons.smart_toy_outlined), title: Text('Bật lại AI tự trả lời'))),
+              ],
+            ),
+          ] else ...[
           IconButton(icon: const Icon(Icons.push_pin_outlined), tooltip: 'Tin nhắn đã ghim', onPressed: _hienTinDaGhim),
           IconButton(
             icon: const Icon(Icons.perm_media_outlined),
@@ -821,6 +858,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
             onPressed: _moChonNenChat,
           ),
           IconButton(icon: const Icon(Icons.search), tooltip: 'Tìm kiếm', onPressed: _moTimKiem),
+          ],
         ],
       ),
       body: Stack(
@@ -863,7 +901,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                             itemCount: _tinNhan.length,
                             itemBuilder: (context, i) {
                               final tin = _tinNhan[i];
-                              final laCuaMinh = '${tin.senderId}' == _userIdHienTai;
+                              final laCuaMinh = tin.laCuaNguoi(_userIdHienTai);
                               final tinTruoc = i > 0 ? _tinNhan[i - 1] : null;
                               final hienThiTen = tinTruoc == null || tinTruoc.senderId != tin.senderId;
                               final laTinCuoiCuaMinh = laCuaMinh && i == _tinNhan.length - 1;
@@ -881,11 +919,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                                 onForward: _xuLyChuyenTiep,
                                 onXemAiDaXem: _xemAiDaXem,
                                 onXemAiDaThich: _xemAiDaThich,
+                                onCapNhatViec: _capNhatViec,
+                                onMoBaiOa: _moBaiOa,
+                                userIdHienTai: _userIdHienTai,
+                                tenHienTai: _tenHienTai,
                               );
                             },
                           ),
               ),
               if (_dangTraLoi != null) _khungDangTraLoi(),
+              _thanhGoiYAi(),
               SafeArea(
                 top: false,
                 child: Container(
@@ -920,7 +963,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                             _typingTimer = Timer(const Duration(milliseconds: 400), _baoDangGo);
                           },
                           decoration: InputDecoration(
-                            hintText: 'Nhập tin nhắn...',
+                            hintText: _goiYNhap,
                             filled: true,
                             fillColor: const Color(0xFFF1F1F1),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -989,6 +1032,135 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         ],
       ),
     );
+  }
+
+  // ------------------------------------------------------------------ v3: Trợ lý @Chat, OA, Việc
+  /// Nhân viên đang trực hộp thư OA (mở từ Hộp thư OA – không phải khách tự nhắn)
+  bool get _laNhanVienTrucOa =>
+      widget.conversation.laHopThuOa && _laQuanTriChat && widget.conversation.khachId != null && '${widget.conversation.khachId}' != _userIdHienTai;
+
+  String get _goiYNhap {
+    final c = widget.conversation;
+    if (c.laTroLy) return 'Hỏi Trợ lý @Chat…';
+    if (_laNhanVienTrucOa) return 'Trả lời khách dưới tên OA…';
+    if (c.laHopThuOa) return 'Nhắn cho Viettel Vĩnh Hưng…';
+    return 'Nhập tin nhắn · gõ @Chat nhờ trợ lý';
+  }
+
+  static const List<List<String>> _lenhAi = [
+    ['tóm tắt 30 tin gần nhất', 'Tóm tắt'],
+    ['soạn thông báo ', 'Soạn tin'],
+    ['nhắc ', 'Nhắc việc'],
+    ['giao @', 'Giao việc'],
+    ['KPI tháng này', 'KPI'],
+    ['thu cước hôm nay', 'Thu cước'],
+  ];
+
+  static const List<String> _goiYTroLy = [
+    'Gói cước Internet cho gia đình 4 người?',
+    'Soạn thông báo họp giao ban sáng thứ Hai',
+    'Nhắc gọi lại khách hàng 9h sáng mai',
+    'Tin tức mới nhất của KV Vĩnh Hưng?',
+  ];
+
+  /// Thanh gợi ý phía trên ô soạn: gõ "@" -> gợi ý @Chat; sau "@Chat " -> chip câu lệnh; hộp Trợ lý trống -> câu hỏi mẫu
+  Widget _thanhGoiYAi() {
+    if (_dangGhiAm || widget.conversation.laHopThuOa) return const SizedBox.shrink();
+    final t = _tinNhanCtrl.text;
+    final List<Widget> chips = [];
+    if (widget.conversation.laTroLy) {
+      if (t.trim().isNotEmpty || _tinNhan.length > 3) return const SizedBox.shrink();
+      for (final g in _goiYTroLy) {
+        chips.add(_chipAi(g, Icons.auto_awesome, () => _guiTinNhan(noiDung: g)));
+      }
+    } else if (RegExp(r'(^|\s)@[cC]?[hH]?[aA]?[tT]?$').hasMatch(t) && !RegExp(r'(^|\s)@chat\s', caseSensitive: false).hasMatch(t)) {
+      chips.add(_chipAi('@Chat – nhờ Trợ lý AI', Icons.auto_awesome, () {
+        final moi = t.replaceFirst(RegExp(r'@[cC]?[hH]?[aA]?[tT]?$'), '@Chat ');
+        _datVanBan(moi);
+      }));
+    } else if (RegExp(r'(^|\s)@chat\s+$', caseSensitive: false).hasMatch(t)) {
+      for (final l in _lenhAi) {
+        chips.add(_chipAi(l[1], Icons.bolt, () => _datVanBan('$t${l[0]}')));
+      }
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      height: 46,
+      color: context.mauNenThe,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        children: chips,
+      ),
+    );
+  }
+
+  Widget _chipAi(String chu, IconData icon, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: mauAiTim.withValues(alpha: .35)), color: mauAiTim.withValues(alpha: .06)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 14, color: mauAiTim),
+              const SizedBox(width: 5),
+              Text(chu, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.mauChuChinh)),
+            ]),
+          ),
+        ),
+      );
+
+  void _datVanBan(String moi) {
+    setState(() {
+      _tinNhanCtrl.text = moi;
+      _tinNhanCtrl.selection = TextSelection.collapsed(offset: moi.length);
+    });
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _capNhatViec(ChatMessage tin, int viecId, String trangThai) async {
+    try {
+      await ChatService.capNhatViec(viecId, trangThai);
+      if (!mounted) return;
+      setState(() => tin.meta?['trang_thai'] = trangThai);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trangThai == 'xong' ? 'Đã đánh dấu hoàn thành' : 'Đã cập nhật việc')));
+      _kiemTraTinMoi();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  void _moBaiOa(int newsId) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => OaBaiScreen(newsId: newsId)));
+  }
+
+  Future<void> _goiYAi() async {
+    setState(() => _dangGoiYAi = true);
+    try {
+      final g = await ChatService.goiYTraLoi(widget.conversation.id);
+      if (!mounted) return;
+      _datVanBan(g);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI đã soạn gợi ý – kiểm tra trước khi gửi')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => _dangGoiYAi = false);
+    }
+  }
+
+  Future<void> _hanhDongHopThu(String hd) async {
+    try {
+      await ChatService.hanhDongHopThu(widget.conversation.id, hd);
+      if (!mounted) return;
+      const tb = {'xong': 'Đã đánh dấu xử lý xong', 'mo_lai': 'Đã mở lại hội thoại', 'tat_ai': 'Đã tạm dừng AI ở hội thoại này', 'bat_ai': 'AI tự trả lời đã bật lại'};
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tb[hd] ?? 'Đã cập nhật')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
+    }
   }
 
   /// Thanh hiển thị khi đang ghi âm - thay thế thanh soạn tin bình thường
