@@ -17,11 +17,18 @@ class ChatService {
     return File('${dir.path}/cache_chat_conversations.json');
   }
 
+  /// Thông tin kèm danh sách (v3): la_nv_oa, la_noi_bo, hop_thu_oa_cho, ai_bat, ai_ten… – đọc sau khi gọi getConversations()
+  static Map<String, dynamic> thongTinDs = {};
+
   static Future<List<ChatConversation>> getConversations() async {
     try {
-      final res = await http.get(Uri.parse(AppConfig.apiChatConversations), headers: await _authHeader()).timeout(const Duration(seconds: 15));
+      // ban=2: app mới có màn OA riêng -> máy chủ ẩn dòng "OA · Hỗ trợ" khỏi danh sách (vào qua nút Nhắn tin của OA)
+      final res = await http.get(Uri.parse('${AppConfig.apiChatConversations}?ban=2'), headers: await _authHeader()).timeout(const Duration(seconds: 15));
       final data = jsonDecode(res.body);
       if (data['success'] != true) return await _docCacheHoiThoai();
+      if (data is Map) {
+        thongTinDs = Map<String, dynamic>.from(data)..remove('data');
+      }
       final danhSachTho = data['data'] as List;
       // Lưu lại NGUYÊN DỮ LIỆU THÔ (chưa parse) - để lần sau mất mạng vẫn đọc
       // lại được đúng y hệt, không phụ thuộc việc ChatConversation có hàm
@@ -429,5 +436,83 @@ class ChatService {
       await http.post(Uri.parse(AppConfig.apiChatPing), headers: await _authHeader()).timeout(const Duration(seconds: 10));
     } catch (e) {
     }
+  }
+
+  // ============================================================ v3: OA, Trợ lý @Chat, Việc, Hộp thư OA
+
+  static Future<Map<String, dynamic>> _getJson(String url, [Map<String, String>? params]) async {
+    final uri = Uri.parse(url).replace(queryParameters: (params == null || params.isEmpty) ? null : params);
+    final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 20));
+    final data = jsonDecode(res.body);
+    if (data is! Map || data['success'] != true) {
+      throw Exception(data is Map ? '${data['message'] ?? 'Lỗi máy chủ (mã ${res.statusCode})'}' : 'Lỗi máy chủ (mã ${res.statusCode})');
+    }
+    return Map<String, dynamic>.from(data);
+  }
+
+  static Future<Map<String, dynamic>> _postJson(String url, Map<String, dynamic> body) async {
+    final res = await http.post(Uri.parse(url), headers: {...await _authHeader(), 'Content-Type': 'application/json'}, body: jsonEncode(body)).timeout(const Duration(seconds: 30));
+    final data = jsonDecode(res.body);
+    if (data is! Map || data['success'] != true) {
+      throw Exception(data is Map ? '${data['message'] ?? 'Lỗi máy chủ (mã ${res.statusCode})'}' : 'Lỗi máy chủ (mã ${res.statusCode})');
+    }
+    return Map<String, dynamic>.from(data);
+  }
+
+  /// Bảng tin OA Vĩnh Hưng: [beforeId] để tải trang sau; [danhDau] = đánh dấu đã xem bảng tin
+  static Future<OaKetQua> layOa({int beforeId = 0, String chuyenMuc = '', String tuKhoa = '', bool danhDau = false, int soLuong = 12}) async {
+    final p = <String, String>{'limit': '$soLuong'};
+    if (beforeId > 0) p['before_id'] = '$beforeId';
+    if (chuyenMuc.isNotEmpty) p['chuyen_muc'] = chuyenMuc;
+    if (tuKhoa.isNotEmpty) p['q'] = tuKhoa;
+    if (danhDau) p['danh_dau'] = '1';
+    final d = await _getJson(AppConfig.apiChatOa, p);
+    final bai = (d['bai'] is List) ? (d['bai'] as List).whereType<Map>().map((e) => OaBai.fromJson(Map<String, dynamic>.from(e))).toList() : <OaBai>[];
+    return OaKetQua(oa: OaThongTin.fromJson(Map<String, dynamic>.from(d['oa'] as Map)), bai: bai, conNua: d['con_nua'] == true, laNhanVienOa: d['la_nv_oa'] == true);
+  }
+
+  /// Bài viết đầy đủ (dạng khối) theo id tin tức
+  static Future<OaBaiChiTiet> layOaBai(int newsId) async {
+    final d = await _getJson(AppConfig.apiChatOaBai, {'id': '$newsId'});
+    return OaBaiChiTiet.fromJson(Map<String, dynamic>.from(d['bai'] as Map));
+  }
+
+  /// Mở (tạo nếu chưa có) hộp thư "Nhắn tin" với OA – trả conversation_id
+  static Future<int> moOaHotro() async {
+    final d = await _getJson(AppConfig.apiChatOaHotro);
+    final v = d['conversation_id'];
+    return v is int ? v : int.tryParse('$v') ?? 0;
+  }
+
+  /// Mở hộp Trợ lý @Chat riêng – trả {conversation_id, ten, goi_y: [..]}
+  static Future<Map<String, dynamic>> moTroLy() => _getJson(AppConfig.apiChatTroLy);
+
+  /// Việc được giao qua @Chat: [loai] = 'cua_toi' (mình nhận) | 'toi_giao'
+  static Future<List<ChatViec>> layViec({String loai = 'cua_toi'}) async {
+    final d = await _getJson(AppConfig.apiChatViec, {'loai': loai});
+    return (d['data'] is List) ? (d['data'] as List).whereType<Map>().map((e) => ChatViec.fromJson(Map<String, dynamic>.from(e))).toList() : <ChatViec>[];
+  }
+
+  /// Đổi trạng thái việc: moi | dang_lam | xong (chỉ người nhận hoặc người giao)
+  static Future<void> capNhatViec(int viecId, String trangThai) async {
+    await _postJson(AppConfig.apiChatViec, {'viec_id': viecId, 'trang_thai': trangThai});
+  }
+
+  /// Hộp thư OA (nhân viên được cấp quyền): [trangThai] = cho | da_tra_loi | xong | tat_ca
+  static Future<Map<String, dynamic>> layHopThuOa({String trangThai = 'cho', String tuKhoa = ''}) async {
+    final d = await _getJson(AppConfig.apiChatOaHopThu, {'trang_thai': trangThai, if (tuKhoa.isNotEmpty) 'q': tuKhoa});
+    final ds = (d['data'] is List) ? (d['data'] as List).whereType<Map>().map((e) => HopThuOa.fromJson(Map<String, dynamic>.from(e))).toList() : <HopThuOa>[];
+    return {'ds': ds, 'dem': (d['dem'] is Map) ? Map<String, dynamic>.from(d['dem'] as Map) : <String, dynamic>{}};
+  }
+
+  /// Thao tác hộp thư OA: nhan | xong | mo_lai | bat_ai | tat_ai
+  static Future<void> hanhDongHopThu(int conversationId, String hanhDong) async {
+    await _postJson(AppConfig.apiChatOaHopThu, {'conversation_id': conversationId, 'hanh_dong': hanhDong});
+  }
+
+  /// AI soạn sẵn câu trả lời cho nhân viên (KHÔNG tự gửi)
+  static Future<String> goiYTraLoi(int conversationId) async {
+    final d = await _postJson(AppConfig.apiChatAiGoiY, {'conversation_id': conversationId});
+    return '${d['goi_y'] ?? ''}';
   }
 }

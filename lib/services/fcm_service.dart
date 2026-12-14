@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../models/chat_models.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
@@ -143,7 +144,27 @@ class FcmService {
     try {
       final dsHoiThoai = await ChatService.getConversations();
       final hoiThoai = dsHoiThoai.where((c) => c.id == conversationId).toList();
-      if (hoiThoai.isEmpty) return;
+      if (hoiThoai.isEmpty) {
+        // v3: hộp thư OA (khách nhắn / OA trả lời) không nằm trong danh sách -> mở thẳng theo id,
+        // máy chủ tự kiểm tra quyền (khách chủ hộp thư hoặc nhân viên trực OA).
+        final oa = dsHoiThoai.where((c) => c.laOa).toList();
+        final laHopThuCuaToi = oa.isNotEmpty && oa.first.oaHotroId == conversationId;
+        final laNhanVien = ChatService.thongTinDs['la_nv_oa'] == true;
+        if (!laHopThuCuaToi && !laNhanVien) return;
+        navigatorKey.currentState?.push(MaterialPageRoute(
+          builder: (_) => ChatDetailScreen(
+            conversation: ChatConversation(
+              id: conversationId,
+              ten: laHopThuCuaToi ? oa.first.ten : 'Khách nhắn OA',
+              loai: 'oa_hotro',
+              soTinChuaDoc: 0,
+              soThanhVien: 2,
+              khachId: laHopThuCuaToi ? null : 0,
+            ),
+          ),
+        ));
+        return;
+      }
       navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => ChatDetailScreen(conversation: hoiThoai.first)));
     } catch (e) {
       // Lỗi mạng khi đang cố mở cuộc trò chuyện từ thông báo - bỏ qua, người
