@@ -50,6 +50,14 @@ class AppConfig {
   static const String apiChatAiDaThich = '$baseUrl/api/chat/ai_da_thich.php';
   static const String apiChatMediaFiles = '$baseUrl/api/chat/media_files.php';
   static const String apiChatPing = '$baseUrl/api/chat/ping.php';
+  // Chat v3: OA Vĩnh Hưng (tin tức dựng lại dạng khối), Trợ lý @Chat, Việc, Hộp thư OA
+  static const String apiChatOa = '$baseUrl/api/chat/oa.php';
+  static const String apiChatOaBai = '$baseUrl/api/chat/oa_bai.php';
+  static const String apiChatOaHotro = '$baseUrl/api/chat/oa_hotro.php';
+  static const String apiChatTroLy = '$baseUrl/api/chat/tro_ly.php';
+  static const String apiChatViec = '$baseUrl/api/chat/viec.php';
+  static const String apiChatOaHopThu = '$baseUrl/api/chat/oa_hop_thu.php';
+  static const String apiChatAiGoiY = '$baseUrl/api/chat/ai_goi_y.php';
   static const String apiFcmRegisterToken = '$baseUrl/api/fcm/register_token.php';
   static const String apiFcmUnregisterToken = '$baseUrl/api/fcm/unregister_token.php';
   static const String apiWebTicket = '$baseUrl/api/auth/web_ticket.php';
