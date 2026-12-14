@@ -260,7 +260,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sao lưu thất bại.')));
       return;
     }
-    await Share.shareXFiles([XFile(file.path)], text: 'File sao lưu Chấm tủ đề xuất - Viettel Khu Vực Vĩnh Hưng');
+    await Share.shareXFiles([XFile(file.path)], text: 'File sao lưu Chấm tủ đề xuất - Viettel Khu Vực');
   }
 
   Future<void> _khoiPhuc() async {

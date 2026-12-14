@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config.dart';
 
@@ -22,6 +23,54 @@ class AuthService {
   static const _keyChamTuAccess = 'cham_tu_access';
   static const _keyChamTuAdmin = 'cham_tu_admin';
   static const _keyBiometricEnabled = 'sinh_trac_hoc_bat';
+  static const _keyAvatar = 'user_avatar';
+
+  /// v3.1: ảnh đại diện hiện tại (URL đầy đủ) - đồng bộ với trang Tài khoản trên Website.
+  /// Màn hình nào cần hiện ảnh thì lắng nghe notifier này để tự cập nhật khi đổi ảnh.
+  static final ValueNotifier<String?> avatarUrl = ValueNotifier<String?>(null);
+
+  static Future<String?> getAvatarUrl() async {
+    final v = await _storage.read(key: _keyAvatar);
+    final u = (v == null || v.isEmpty) ? null : v;
+    if (avatarUrl.value != u) avatarUrl.value = u;
+    return u;
+  }
+
+  static Future<void> _luuAvatar(dynamic url) async {
+    final u = (url is String && url.isNotEmpty) ? url : null;
+    await _storage.write(key: _keyAvatar, value: u ?? '');
+    avatarUrl.value = u;
+  }
+
+  /// Tải ảnh đại diện mới lên máy chủ (dùng chung Web + App + Chat). Trả null nếu thành công, hoặc câu báo lỗi.
+  static Future<String?> uploadAvatar(String filePath) async {
+    final token = await getToken();
+    if (token == null) return 'Bạn cần đăng nhập lại.';
+    try {
+      final req = http.MultipartRequest('POST', Uri.parse('${AppConfig.baseUrl}/api/auth/avatar.php'))
+        ..headers['Authorization'] = 'Bearer $token'
+        ..files.add(await http.MultipartFile.fromPath('avatar', filePath));
+      final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data['success'] == true) { await _luuAvatar(data['avatar_url']); return null; }
+      return data['message'] ?? 'Không cập nhật được ảnh đại diện.';
+    } catch (e) {
+      return 'Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.';
+    }
+  }
+
+  static Future<String?> removeAvatar() async {
+    final token = await getToken();
+    if (token == null) return 'Bạn cần đăng nhập lại.';
+    try {
+      final res = await http.post(Uri.parse('${AppConfig.baseUrl}/api/auth/avatar.php'), headers: {'Authorization': 'Bearer $token'}, body: {'xoa': '1'}).timeout(const Duration(seconds: 20));
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data['success'] == true) { await _luuAvatar(null); return null; }
+      return data['message'] ?? 'Không gỡ được ảnh đại diện.';
+    } catch (e) {
+      return 'Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.';
+    }
+  }
 
   /// Có đang BẬT đăng nhập vân tay/Face ID không - lưu CHUNG storage với token
   /// nên khi đăng xuất (deleteAll ở logout()) sẽ TỰ ĐỘNG tắt luôn, không cần
@@ -80,6 +129,7 @@ class AuthService {
           await _storage.write(key: _keyHopCapAccess, value: '${data['user']['hop_cap_gpon_access'] ?? false}');
           await _storage.write(key: _keyChamTuAccess, value: '${data['user']['cham_tu_access'] ?? false}');
           await _storage.write(key: _keyChamTuAdmin, value: '${data['user']['cham_tu_admin'] ?? false}');
+          await _luuAvatar(data['user']['avatar_url']);
         }
       }
     } catch (e) {
@@ -156,6 +206,7 @@ class AuthService {
           await _storage.write(key: _keyHopCapAccess, value: '${data['user']['hop_cap_gpon_access'] ?? false}');
           await _storage.write(key: _keyChamTuAccess, value: '${data['user']['cham_tu_access'] ?? false}');
           await _storage.write(key: _keyChamTuAdmin, value: '${data['user']['cham_tu_admin'] ?? false}');
+          await _luuAvatar(data['user']['avatar_url']);
         }
       }
       // SỬA LỖI: máy chủ đang bảo trì/lỗi tạm (5xx) trước đây bị coi là

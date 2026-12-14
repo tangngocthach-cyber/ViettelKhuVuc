@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
@@ -83,6 +84,7 @@ class _DauTrangChuState extends State<_DauTrangChu> {
   Future<void> _taiTen() async {
     try {
       final user = await AuthService.getCurrentUser();
+      await AuthService.getAvatarUrl();
       if (mounted) setState(() => _ten = (user['name'] ?? '').trim());
     } catch (e) {
       // Không đọc được tên - chỉ hiện lời chào chung
@@ -131,12 +133,26 @@ class _DauTrangChuState extends State<_DauTrangChu> {
                     style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   Text(
-                    _ten.isEmpty ? 'Viettel Khu Vực Vĩnh Hưng' : _ten,
+                    _ten.isEmpty ? 'Viettel Khu Vực' : _ten,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.2),
                   ),
                 ],
+              ),
+            ),
+            // v3.1: ảnh đại diện (đồng bộ Website) góc phải đầu trang
+            ValueListenableBuilder<String?>(
+              valueListenable: AuthService.avatarUrl,
+              builder: (context, url, _) => Container(
+                width: 44, height: 44,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .9)),
+                child: ClipOval(
+                  child: url != null
+                      ? CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.person_rounded, color: AppTheme.viettelRed))
+                      : Container(color: const Color(0xFFFFE4E8), alignment: Alignment.center, child: Text(_ten.isEmpty ? '' : _ten.trim().split(RegExp(r'\s+')).last.substring(0, 1).toUpperCase(), style: const TextStyle(color: AppTheme.viettelRed, fontWeight: FontWeight.w800, fontSize: 18))),
+                ),
               ),
             ),
           ]),

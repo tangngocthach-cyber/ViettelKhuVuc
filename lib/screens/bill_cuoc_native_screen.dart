@@ -198,7 +198,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       final biTuChoiVinhVien = ketQua.values.any((s) => s.isPermanentlyDenied);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(biTuChoiVinhVien
-            ? 'Ứng dụng chưa được cấp quyền Bluetooth. Vào Cài đặt máy > Ứng dụng > Viettel Khu Vực Vĩnh Hưng > Quyền, bật quyền Bluetooth rồi thử lại.'
+            ? 'Ứng dụng chưa được cấp quyền Bluetooth. Vào Cài đặt máy > Ứng dụng > Viettel Khu Vực > Quyền, bật quyền Bluetooth rồi thử lại.'
             : 'Cần cấp quyền Bluetooth để kết nối máy in.'),
         action: biTuChoiVinhVien ? SnackBarAction(label: 'Mở Cài đặt', onPressed: openAppSettings) : null,
       ));

@@ -335,7 +335,7 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     try {
       final file = await GhiChuService.xuatBackup();
       if (!mounted) return;
-      await Share.shareXFiles([XFile(file.path)], text: 'File sao lưu Sổ ghi chú - Viettel Khu Vực Vĩnh Hưng');
+      await Share.shareXFiles([XFile(file.path)], text: 'File sao lưu Sổ ghi chú - Viettel Khu Vực');
       await _taiThoiGianSaoLuu();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sao lưu thất bại: $e')));

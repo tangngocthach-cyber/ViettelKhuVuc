@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,6 +26,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
   String _versionName = '';
   bool _coCamBienVanTay = false;
   bool _vanTayDangBat = false;
+  bool _dangTaiAnh = false;
 
   @override
   void initState() {
@@ -32,6 +35,8 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
   }
 
   Future<void> _load() async {
+    await AuthService.getAvatarUrl();
+    AuthService.validateSession(); // chạy nền: lấy ảnh đại diện mới nhất nếu vừa đổi trên Website
     final user = await AuthService.getCurrentUser();
     final info = await PackageInfo.fromPlatform();
     final coCamBien = await BiometricService.coSanSang();
@@ -141,6 +146,55 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false);
   }
 
+  /// v3.1: đổi ảnh đại diện – lưu lên máy chủ, Website/Chat thấy ngay ảnh mới
+  Future<void> _doiAvatar() async {
+    final coAnh = AuthService.avatarUrl.value != null;
+    final chon = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Ảnh đại diện', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          ListTile(leading: const _IconTron(icon: Icons.photo_camera_rounded, mau: Color(0xFFEE0033)), title: const Text('Chụp ảnh mới'), onTap: () => Navigator.pop(context, 'chup')),
+          ListTile(leading: const _IconTron(icon: Icons.photo_library_rounded, mau: Color(0xFF2563EB)), title: const Text('Chọn từ thư viện'), onTap: () => Navigator.pop(context, 'thu_vien')),
+          if (coAnh) ListTile(leading: const _IconTron(icon: Icons.delete_outline_rounded, mau: Color(0xFF64748B)), title: const Text('Gỡ ảnh đại diện'), onTap: () => Navigator.pop(context, 'go')),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (chon == null || !mounted) return;
+    String? loi;
+    if (chon == 'go') {
+      setState(() => _dangTaiAnh = true);
+      loi = await AuthService.removeAvatar();
+    } else {
+      final anh = await ImagePicker().pickImage(source: chon == 'chup' ? ImageSource.camera : ImageSource.gallery, maxWidth: 1280, maxHeight: 1280, imageQuality: 88);
+      if (anh == null || !mounted) return;
+      setState(() => _dangTaiAnh = true);
+      loi = await AuthService.uploadAvatar(anh.path);
+    }
+    if (!mounted) return;
+    setState(() => _dangTaiAnh = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi ?? (chon == 'go' ? 'Đã gỡ ảnh đại diện.' : 'Đã cập nhật ảnh đại diện – Website và Chat đồng bộ ngay.'))));
+  }
+
+  Widget _anhDaiDien(double r) {
+    return ValueListenableBuilder<String?>(
+      valueListenable: AuthService.avatarUrl,
+      builder: (context, url, _) {
+        final chu = _chuCaiDau();
+        final macDinh = Container(
+          width: r * 2, height: r * 2, alignment: Alignment.center,
+          decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFF4D6D), Color(0xFFB0001F)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+          child: chu.isEmpty ? Icon(Icons.person_rounded, color: Colors.white, size: r) : Text(chu, style: TextStyle(color: Colors.white, fontSize: r * .7, fontWeight: FontWeight.w800)),
+        );
+        if (url == null) return macDinh;
+        return ClipOval(child: CachedNetworkImage(imageUrl: url, width: r * 2, height: r * 2, fit: BoxFit.cover, placeholder: (_, __) => macDinh, errorWidget: (_, __, ___) => macDinh));
+      },
+    );
+  }
+
   /// Chữ cái đầu của tên (VD "Tăng Ngọc Thạch" -> "TT") cho ảnh đại diện
   String _chuCaiDau() {
     final cacTu = (_user['name'] ?? '').trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
@@ -167,32 +221,54 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: AppTheme.viettelRed,
-                    child: _chuCaiDau().isEmpty
-                        ? const Icon(Icons.person, color: Colors.white, size: 32)
-                        : Text(_chuCaiDau(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_user['name'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text(_user['email'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.grey)),
-                        if ((_user['phone'] ?? '').isNotEmpty) Text(_user['phone']!, style: const TextStyle(color: Colors.grey)),
-                      ],
+          // v3.1: thẻ hồ sơ hiện đại – nền gradient Viettel, ảnh đại diện lớn, chạm để đổi ảnh (đồng bộ Website)
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: const LinearGradient(colors: [Color(0xFFEE0033), Color(0xFFB0001F), Color(0xFF7A0016)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              boxShadow: [BoxShadow(color: const Color(0xFFEE0033).withValues(alpha: .28), blurRadius: 22, offset: const Offset(0, 10))],
+            ),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: _dangTaiAnh ? null : _doiAvatar,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .9)),
+                      child: _anhDaiDien(40),
                     ),
+                    if (_dangTaiAnh) const Positioned.fill(child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)))),
+                    Positioned(
+                      right: -2, bottom: -2,
+                      child: Container(
+                        width: 30, height: 30,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 6)]),
+                        child: const Icon(Icons.photo_camera_rounded, size: 17, color: Color(0xFFEE0033)),
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_user['name'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white, height: 1.2)),
+                      const SizedBox(height: 6),
+                      Text(_user['email'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .85))),
+                      if ((_user['phone'] ?? '').isNotEmpty) Text(_user['phone']!, style: TextStyle(color: Colors.white.withValues(alpha: .85))),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(20)),
+                        child: const Text('Chạm ảnh để đổi · đồng bộ Website', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -253,7 +329,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                   leading: const Icon(Icons.share, color: AppTheme.viettelRed),
                   title: const Text('Chia sẻ link cài app'),
                   subtitle: const Text('Gửi cho đồng nghiệp qua Zalo, tin nhắn...'),
-                  onTap: () => Share.share('Cài đặt app Viettel Khu Vực Vĩnh Hưng tại đây: ${AppConfig.baseUrl}/tai-app.php'),
+                  onTap: () => Share.share('Cài đặt app Viettel Khu Vực tại đây: ${AppConfig.baseUrl}/tai-app.php'),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -283,4 +359,16 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
       ),
     );
   }
+}
+
+class _IconTron extends StatelessWidget {
+  final IconData icon;
+  final Color mau;
+  const _IconTron({required this.icon, required this.mau});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 42, height: 42,
+        decoration: BoxDecoration(color: mau.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: mau, size: 22),
+      );
 }

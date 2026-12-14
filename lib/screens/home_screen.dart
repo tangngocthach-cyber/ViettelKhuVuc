@@ -174,22 +174,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           );
         },
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tabHienTai,
-        onTap: (i) {
-          setState(() => _tabHienTai = i);
-          if (i == 2) _capNhatSoTinChuaDoc(); // vào tab Chat -> cập nhật lại ngay
-        },
-        items: [
-          const BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Trang chủ'),
-          const BottomNavigationBarItem(icon: Icon(Icons.groups_outlined), activeIcon: Icon(Icons.groups), label: 'Cộng đồng'),
-          BottomNavigationBarItem(
-            icon: _iconChatCoBadge(Icons.chat_bubble_outline),
-            activeIcon: _iconChatCoBadge(Icons.chat_bubble),
-            label: 'Chat nội bộ',
-          ),
-          const BottomNavigationBarItem(icon: Icon(Icons.person_outline), activeIcon: Icon(Icons.person), label: 'Tài khoản'),
-        ],
+      // v3.1: thanh điều hướng Material 3 – icon to, nền "viên thuốc" nổi bật ở mục đang chọn
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          height: 72,
+          indicatorColor: AppTheme.viettelRed.withValues(alpha: .13),
+          indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(size: 27, color: s.contains(WidgetState.selected) ? AppTheme.viettelRed : Colors.grey.shade600)),
+          labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontSize: 12, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: s.contains(WidgetState.selected) ? AppTheme.viettelRed : Colors.grey.shade600)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tabHienTai,
+          elevation: 8,
+          shadowColor: Colors.black26,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          onDestinationSelected: (i) {
+            setState(() => _tabHienTai = i);
+            if (i == 2) _capNhatSoTinChuaDoc(); // vào tab Chat -> cập nhật lại ngay
+          },
+          destinations: [
+            const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Trang chủ'),
+            const NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Cộng đồng'),
+            NavigationDestination(icon: _iconChatCoBadge(Icons.chat_bubble_outline_rounded), selectedIcon: _iconChatCoBadge(Icons.chat_bubble_rounded), label: 'Chat'),
+            const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Tài khoản'),
+          ],
+        ),
       ),
     );
   }

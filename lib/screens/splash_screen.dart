@@ -62,7 +62,7 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             SizedBox(width: 120, height: 120, child: Image(image: AssetImage('assets/images/logo-vinhhung-vien.png'))), // nền đỏ -> bản viền trắng
             SizedBox(height: 16),
-            Text('Viettel Khu Vực Vĩnh Hưng', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Viettel Khu Vực', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
             SizedBox(height: 24),
             CircularProgressIndicator(color: Colors.white),
           ],

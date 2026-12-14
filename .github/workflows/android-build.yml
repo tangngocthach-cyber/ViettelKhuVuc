@@ -16,6 +16,10 @@ on:
   push:
     branches: [main]
 
+# v3.1: cần quyền ghi để đăng bản APK mới nhất lên mục Releases (link tải cố định)
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -237,9 +241,30 @@ jobs:
 
       # ---- Đóng gói APK để tải về từ tab Actions (Codemagic tự làm việc này,
       # GitHub Actions cần khai báo rõ artifact mới tải về được) ----
+      # v3.1: file cài luôn mang tên Viettelkhuvuc.apk
+      - name: Đổi tên file cài thành Viettelkhuvuc.apk
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/Viettelkhuvuc.apk
+          ls -la dist
+
       - name: Đăng file APK để tải về
         uses: actions/upload-artifact@v4
         with:
-          name: vinhhung-app-release-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          name: Viettelkhuvuc
+          path: dist/Viettelkhuvuc.apk
           retention-days: 30
+
+      # Link tải cố định, luôn là bản mới nhất, tải về đúng tên Viettelkhuvuc.apk:
+      # https://github.com/<chủ>/<repo>/releases/latest/download/Viettelkhuvuc.apk
+      - name: Đăng bản mới nhất lên Releases (link tải cố định)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PHIEN_BAN=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          gh release delete app-moi-nhat --yes --cleanup-tag 2>/dev/null || true
+          gh release create app-moi-nhat dist/Viettelkhuvuc.apk \
+            --title "Viettel Khu Vực $PHIEN_BAN" \
+            --notes "Bản cài Android mới nhất ($PHIEN_BAN, commit ${GITHUB_SHA::7}). Tải: Viettelkhuvuc.apk" \
+            --latest

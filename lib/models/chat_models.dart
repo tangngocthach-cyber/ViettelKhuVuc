@@ -170,6 +170,7 @@ class ChatMessage {
   final bool laAi;
   final Map<String, dynamic>? meta;
   final String? senderHeThong; // 'ai' | 'oa' | null
+  final String? senderAvatar; // v3.1: URL ảnh đại diện người gửi (đồng bộ Web)
 
   ChatMessage({
     required this.id,
@@ -196,6 +197,7 @@ class ChatMessage {
     this.laAi = false,
     this.meta,
     this.senderHeThong,
+    this.senderAvatar,
   }) : reactions = reactions ?? {};
 
   /// Loại thẻ: 'tin' (bài OA), 'viec', 'viec_cap_nhat', 'nhac', 'tu_choi', 'nv_oa', 'ai_oa', 'chao_oa', 'ai'…
@@ -221,6 +223,7 @@ class ChatMessage {
         conversationId: _docInt(j['conversation_id']),
         senderId: _docInt(j['sender_id']),
         senderName: j['sender_name'] ?? '',
+        senderAvatar: (j['sender_avatar'] is String && (j['sender_avatar'] as String).startsWith('http')) ? j['sender_avatar'] : null,
         loai: j['loai'] ?? 'text',
         noiDung: j['noi_dung'],
         fileUrl: j['file_url'],

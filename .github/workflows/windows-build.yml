@@ -124,7 +124,7 @@ jobs:
         run: |
           mkdir -p installer
           cat > installer/vinhhung.iss << 'ISS_EOF'
-          #define MyAppName "Viettel Khu Vuc Vinh Hung"
+          #define MyAppName "Viettel Khu Vuc"
           #define MyAppVersion "1.0.0"
           #define MyAppPublisher "Viettel Khu Vuc Vinh Hung"
           #define MyAppExeName "vinhhung_app.exe"
@@ -138,7 +138,7 @@ jobs:
           DefaultGroupName={#MyAppName}
           DisableProgramGroupPage=yes
           OutputDir=..\installer_output
-          OutputBaseFilename=ViettelKhuVucVinhHung-Setup
+          OutputBaseFilename=Viettelkhuvuc-Setup
           Compression=lzma
           SolidCompression=yes
           WizardStyle=modern
@@ -171,7 +171,7 @@ jobs:
       - name: Đăng file cài đặt .exe để tải về
         uses: actions/upload-artifact@v4
         with:
-          name: ViettelKhuVucVinhHung-Setup-Windows
+          name: Viettelkhuvuc-Setup-Windows
           path: installer_output/*.exe
           retention-days: 30
 

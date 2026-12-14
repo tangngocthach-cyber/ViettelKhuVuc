@@ -106,7 +106,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        _ten.isEmpty ? 'Viettel Khu Vực Vĩnh Hưng' : 'Xin chào, $_ten',
+                        _ten.isEmpty ? 'Viettel Khu Vực' : 'Xin chào, $_ten',
                         style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
                         textAlign: TextAlign.center,
                       ),

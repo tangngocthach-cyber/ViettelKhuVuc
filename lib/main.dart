@@ -58,7 +58,7 @@ class VinhHungApp extends StatelessWidget {
       animation: themeController,
       builder: (context, _) => MaterialApp(
         navigatorKey: navigatorKey,
-        title: 'Viettel Khu Vực Vĩnh Hưng',
+        title: 'Viettel Khu Vực',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,

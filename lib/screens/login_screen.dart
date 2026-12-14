@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          'Viettel Khu Vực Vĩnh Hưng',
+                          'Viettel Khu Vực',
                           style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -.3),
                           textAlign: TextAlign.center,
                         ),

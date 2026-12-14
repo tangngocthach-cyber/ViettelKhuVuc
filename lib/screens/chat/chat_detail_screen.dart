@@ -45,6 +45,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   bool _laQuanTriChat = false;
   bool _dangGoiYAi = false;
   Timer? _pollTimer;
+  Timer? _pollNhanh; // v3.1: hỏi nhanh 1,2 giây/lần trong lúc chờ Trợ lý trả lời
+  int _demNhanh = 0;
+  bool _dangKiemTin = false;
   Timer? _typingTimer;
   List<String> _dangGoNguoiKhac = [];
   bool _dangTaiBanDau = true;
@@ -140,6 +143,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
+    _pollNhanh?.cancel();
     _typingTimer?.cancel();
     _tinNhanCtrl.dispose();
     _scrollCtrl.dispose();
@@ -150,10 +154,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   }
 
   Future<void> _kiemTraTinMoi() async {
-    if (_tinNhan.isEmpty) return;
+    if (_tinNhan.isEmpty || _dangKiemTin) return;
+    _dangKiemTin = true;
     try {
       final idCuoi = _tinNhan.last.id;
-      final tinMoi = await ChatService.getMessages(widget.conversation.id, afterId: idCuoi);
+      final daCo = _tinNhan.map((m) => m.id).toSet();
+      final tinMoi = (await ChatService.getMessages(widget.conversation.id, afterId: idCuoi)).where((m) => !daCo.contains(m.id)).toList();
       final dangGo = await ChatService.getTypingUsers(widget.conversation.id);
       if (!mounted) return;
       setState(() {
@@ -168,7 +174,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
     } catch (e) {
       // Lỗi mạng tạm thời khi polling - bỏ qua, thử lại ở lần polling kế tiếp
       // (KHÔNG được để crash hay dừng hẳn timer chỉ vì 1 lần lỗi thoáng qua).
+    } finally {
+      _dangKiemTin = false;
     }
+  }
+
+  /// v3.1: sau khi hỏi Trợ lý (@Chat, hộp Trợ lý riêng, nhắn OA) – hỏi máy chủ dồn dập để câu trả lời hiện ngay khi có
+  void _batPollNhanh() {
+    _pollNhanh?.cancel();
+    _demNhanh = 0;
+    final truoc = _tinNhan.isEmpty ? 0 : _tinNhan.last.id;
+    _pollNhanh = Timer.periodic(const Duration(milliseconds: 1200), (t) async {
+      _demNhanh++;
+      await _kiemTraTinMoi();
+      final coTraLoi = _tinNhan.any((m) => m.id > truoc && (m.laTuTroLy || m.laTuOa));
+      if (coTraLoi || _demNhanh > 75 || !mounted) t.cancel();
+    });
   }
 
   void _danhDauDaDoc() {
@@ -382,11 +403,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       );
       if (!mounted) return;
       setState(() {
-        if (tin != null) _tinNhan.add(tin);
+        if (tin != null && !_tinNhan.any((m) => m.id == tin.id)) _tinNhan.add(tin);
         _tinNhanCtrl.clear();
         _dangTraLoi = null;
       });
       _cuonXuongCuoi();
+      final c = widget.conversation;
+      if (c.laTroLy || (c.laHopThuOa && !_laNhanVienTrucOa) || RegExp(r'(^|\s)@chat\b', caseSensitive: false).hasMatch(noiDung ?? '')) _batPollNhanh();
     } catch (e) {
       // Mất mạng/timeout khi gửi: KHÔNG được để nút Gửi quay vòng vĩnh viễn -
       // báo lỗi rõ ràng để người dùng biết cần gửi lại (bug thật đã gặp).

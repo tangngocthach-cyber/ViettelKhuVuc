@@ -91,7 +91,7 @@ class VersionService {
       throw Exception('Link cài đặt không hợp lệ.');
     }
     final dir = await getTemporaryDirectory();
-    final filePath = '${dir.path}/vinhhung-update.apk';
+    final filePath = '${dir.path}/Viettelkhuvuc.apk';
     final file = File(filePath);
     if (await file.exists()) await file.delete();
 

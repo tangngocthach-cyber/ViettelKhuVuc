@@ -257,6 +257,8 @@ class MessageBubble extends StatelessWidget {
                   const AiAvatar(kichThuoc: 28)
                 else if (message.laTuOa)
                   const OaAvatarChu(kichThuoc: 28, hienTich: false)
+                else if (message.senderAvatar != null)
+                  CircleAvatar(radius: 14, backgroundColor: AppTheme.viettelRed.withValues(alpha: .15), backgroundImage: CachedNetworkImageProvider(message.senderAvatar!))
                 else
                   CircleAvatar(radius: 14, backgroundColor: AppTheme.viettelRed.withValues(alpha: .15), child: Text(message.senderName.isNotEmpty ? message.senderName[0].toUpperCase() : '?', style: const TextStyle(fontSize: 12, color: AppTheme.viettelRed))),
                 const SizedBox(width: 6),

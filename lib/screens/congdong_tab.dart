@@ -14,7 +14,8 @@ import 'toa_do_khach_hang_screen.dart';
 import 'dong_ho_bam_gio_screen.dart';
 import 'den_pin_screen.dart';
 import 'la_ban_screen.dart';
-import 'thuoc_do_screen.dart';
+import '../services/cong_cu_app_service.dart';
+import 'webview_screen.dart';
 import 'khao_sat_danh_sach_screen.dart';
 
 /// Tab Cộng đồng - ĐẦY ĐỦ công cụ nội bộ như menu thật trên website (không chỉ
@@ -46,11 +47,25 @@ class CongDongTab extends StatefulWidget {
 class _CongDongTabState extends State<CongDongTab> {
   bool _coQuyenHopCap = false; // Mặc định ẨN - an toàn hơn là lỡ hiện nhầm
   bool _coQuyenChamTu = false; // Mặc định ẨN - phải được Admin cấp riêng mới chấm tủ được
+  List<CongCuApp> _congCu = CongCuAppService.macDinh; // v3.1: công cụ xử lý File thành app độc lập
 
   @override
   void initState() {
     super.initState();
     _kiemTraQuyen();
+    _taiCongCu();
+  }
+
+  Future<void> _taiCongCu() async {
+    final daLuu = await CongCuAppService.docDaLuu();
+    if (mounted) setState(() => _congCu = daLuu);
+    final moi = await CongCuAppService.dongBo();
+    if (moi != null && mounted) setState(() => _congCu = moi);
+  }
+
+  void _moCongCu(CongCuApp a) {
+    final toi = Theme.of(context).brightness == Brightness.dark;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => WebViewScreen(url: a.urlMo(toi), title: a.ten)));
   }
 
   Future<void> _kiemTraQuyen() async {
@@ -86,7 +101,6 @@ class _CongDongTabState extends State<CongDongTab> {
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KhaoSatDanhSachScreen())),
       ),
       const GridModuleItem(icon: Icons.link, label: 'Tiện ích nội bộ', url: AppConfig.urlTienIchNoiBo),
-      const GridModuleItem(icon: Icons.auto_fix_high_outlined, label: 'Công cụ xử lý File', url: AppConfig.urlCongCuFile),
       const GridModuleItem(icon: Icons.table_chart_outlined, label: 'Kho Dữ liệu bán hàng', url: AppConfig.urlKhoDuLieuExcel),
       const GridModuleItem(icon: Icons.smart_toy_outlined, label: 'Trợ lý KPI (AI)', url: AppConfig.urlTroLyKPI),
       // Trước đây gọi là "Sổ ghi chú" (nằm ở mục Tiện ích) - đổi tên và
@@ -123,6 +137,9 @@ class _CongDongTabState extends State<CongDongTab> {
       const GridModuleItem(icon: Icons.history, label: 'Lịch sử học tập', url: AppConfig.urlLichSuHocTap),
       const GridModuleItem(icon: Icons.workspace_premium_outlined, label: 'Chứng chỉ của tôi', url: AppConfig.urlChungChiCuaToi),
       const GridModuleItem(icon: Icons.folder_shared_outlined, label: 'Thư viện tài liệu', url: AppConfig.urlThuVienTaiLieu),
+    ];
+    final ungDungCongCu = [
+      for (final a in _congCu) GridModuleItem(icon: a.icon, label: a.ten, mau: a.mau, nhan: a.nhan, onTap: () => _moCongCu(a)),
     ];
     final tienIch = [
       GridModuleItem(
@@ -164,11 +181,6 @@ class _CongDongTabState extends State<CongDongTab> {
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LaBanScreen())),
         ),
       ],
-      GridModuleItem(
-        icon: Icons.straighten,
-        label: 'Thước đo',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ThuocDoScreen())),
-      ),
     ];
 
     return Scaffold(
@@ -193,7 +205,10 @@ class _CongDongTabState extends State<CongDongTab> {
           ),
           const TieuDeNhom('Học tập & Tài liệu'),
           IconGridView(items: hocTap, cuonRieng: false),
-          const TieuDeNhom('Tiện ích'),
+          // v3.1: mỗi công cụ xử lý File là 1 app riêng trong Tiện ích (danh sách đồng bộ từ website)
+          const TieuDeNhom('Tiện ích', moTa: 'Ứng dụng công cụ'),
+          IconGridView(items: ungDungCongCu, cuonRieng: false),
+          const TieuDeNhom('Tiện ích nhanh'),
           IconGridView(items: tienIch, cuonRieng: false),
           const SizedBox(height: 88), // chừa chỗ cho nút nổi "Hỏi đáp", không che ô cuối
         ],

@@ -165,9 +165,11 @@ workflows:
           fi
           echo "Không có lỗi nghiêm trọng, tiếp tục build (info/warning nếu có sẽ không chặn build).";
       - name: Build file APK (bản release)
-        script: flutter build apk --release
+        script: |
+          flutter build apk --release
+          mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/Viettelkhuvuc.apk
     artifacts:
-      - build/app/outputs/flutter-apk/*.apk
+      - dist/Viettelkhuvuc.apk
 
   vinhhung-ios:
     name: Vinh Hung App - iOS Build (TestFlight)
