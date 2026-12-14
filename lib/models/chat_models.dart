@@ -17,6 +17,13 @@ class ChatConversation {
   final DateTime? lastMessageTime;
   final int soTinChuaDoc;
   final int soThanhVien;
+  // v3: OA Vĩnh Hưng / Trợ lý @Chat / Hộp thư OA
+  final String? dacBiet; // 'oa' | 'tro_ly' | null
+  final bool ghim; // ghim đầu danh sách (OA, Trợ lý)
+  final int? khachId; // hộp thư OA: id khách hàng
+  final String? trangThai; // hộp thư OA: mo | cho_nv | da_tra_loi | xong
+  final int? oaHotroId; // dòng OA: id hộp thư "Nhắn tin" của chính mình
+  final int soTinChuaDocHotro;
 
   ChatConversation({
     required this.id,
@@ -28,7 +35,17 @@ class ChatConversation {
     this.lastMessageTime,
     required this.soTinChuaDoc,
     required this.soThanhVien,
+    this.dacBiet,
+    this.ghim = false,
+    this.khachId,
+    this.trangThai,
+    this.oaHotroId,
+    this.soTinChuaDocHotro = 0,
   });
+
+  bool get laOa => loai == 'oa' || dacBiet == 'oa';
+  bool get laTroLy => loai == 'tro_ly' || dacBiet == 'tro_ly';
+  bool get laHopThuOa => loai == 'oa_hotro';
 
   factory ChatConversation.fromJson(Map<String, dynamic> j) => ChatConversation(
         id: _docInt(j['id']),
@@ -38,8 +55,14 @@ class ChatConversation {
         lastMessagePreview: j['last_message_preview'],
         lastMessageSender: j['last_message_sender'],
         lastMessageTime: j['last_message_time'] != null ? DateTime.tryParse(j['last_message_time']) : null,
-        soTinChuaDoc: j['so_tin_chua_doc'] ?? 0,
-        soThanhVien: j['so_thanh_vien'] ?? 0,
+        soTinChuaDoc: _docInt(j['so_tin_chua_doc']),
+        soThanhVien: _docInt(j['so_thanh_vien']),
+        dacBiet: j['dac_biet']?.toString(),
+        ghim: j['ghim'] == true,
+        khachId: j['khach_id'] == null ? null : _docInt(j['khach_id']),
+        trangThai: j['trang_thai']?.toString(),
+        oaHotroId: j['oa_hotro_id'] == null ? null : _docInt(j['oa_hotro_id']),
+        soTinChuaDocHotro: _docInt(j['so_tin_chua_doc_hotro']),
       );
 }
 
@@ -143,6 +166,10 @@ class ChatMessage {
   bool isPinned;
   Map<String, int> reactions; // {'thich': 2, 'yeu': 1}
   String? reactionCuaToi; // loại reaction của CHÍNH MÌNH, null nếu chưa bấm
+  // v3: tin của Trợ lý @Chat / OA và thẻ dữ liệu kèm theo (tin tức, việc, nhắc hẹn…)
+  final bool laAi;
+  final Map<String, dynamic>? meta;
+  final String? senderHeThong; // 'ai' | 'oa' | null
 
   ChatMessage({
     required this.id,
@@ -166,7 +193,25 @@ class ChatMessage {
     this.isPinned = false,
     Map<String, int>? reactions,
     this.reactionCuaToi,
+    this.laAi = false,
+    this.meta,
+    this.senderHeThong,
   }) : reactions = reactions ?? {};
+
+  /// Loại thẻ: 'tin' (bài OA), 'viec', 'viec_cap_nhat', 'nhac', 'tu_choi', 'nv_oa', 'ai_oa', 'chao_oa', 'ai'…
+  String? get theMeta => meta?['the']?.toString();
+  bool get laTuOa => senderHeThong == 'oa';
+  bool get laTuTroLy => (laAi || senderHeThong == 'ai') && senderHeThong != 'oa';
+
+  /// Tin của CHÍNH MÌNH? Nhân viên trả lời khách dưới tên OA vẫn tính là của mình.
+  bool laCuaNguoi(String? userId) {
+    if (userId == null) return false;
+    if (theMeta == 'nv_oa') return '${meta?['nv_id']}' == userId;
+    return '$senderId' == userId && !laAi;
+  }
+
+  /// Danh sách nguồn trợ lý đã dùng (dạng "Tiêu đề – url")
+  List<String> get nguonAi => (meta?['nguon'] is List) ? List<String>.from((meta!['nguon'] as List).map((e) => '$e')) : const <String>[];
 
   /// Tổng số reaction (mọi loại cộng lại) - dùng để hiện số bên bong bóng
   int get tongSoReaction => reactions.values.fold(0, (a, b) => a + b);
@@ -193,6 +238,9 @@ class ChatMessage {
         isPinned: j['is_pinned'] ?? false,
         reactions: _docReactions(j['reactions']),
         reactionCuaToi: j['reaction_cua_toi'],
+        laAi: j['la_ai'] == true || j['la_ai'] == 1 || j['la_ai'] == '1',
+        meta: j['meta'] is Map ? Map<String, dynamic>.from(j['meta'] as Map) : null,
+        senderHeThong: j['sender_he_thong']?.toString(),
       );
 }
 
@@ -242,5 +290,186 @@ class ChatLienHe {
         id: _docInt(j['id']),
         name: j['name'] ?? '',
         email: j['email'] ?? '',
+      );
+}
+
+
+// ============================================================ v3: OA Vĩnh Hưng, Việc, Hộp thư OA
+
+String _docChuoi(dynamic v) => v == null ? '' : '$v';
+String? _docChuoiNull(dynamic v) {
+  if (v == null) return null;
+  final s = '$v'.trim();
+  return s.isEmpty ? null : s;
+}
+DateTime? _docNgay(dynamic v) => v == null ? null : DateTime.tryParse('$v'.replaceFirst(' ', 'T'));
+
+/// Hồ sơ OA (Official Account) Viettel Vĩnh Hưng
+class OaThongTin {
+  final int conversationId;
+  final String ten;
+  final String moTa;
+  final String? logo;
+  final String? bia;
+  final String hotline;
+  final String loiChao;
+  final int soQuanTam;
+  final int soBai;
+  final List<String> chuyenMuc;
+  final String website;
+  final int? oaHotroId;
+  final int chuaDocHotro;
+
+  OaThongTin({required this.conversationId, required this.ten, required this.moTa, this.logo, this.bia, required this.hotline, required this.loiChao,
+      required this.soQuanTam, required this.soBai, required this.chuyenMuc, required this.website, this.oaHotroId, this.chuaDocHotro = 0});
+
+  factory OaThongTin.fromJson(Map<String, dynamic> j) => OaThongTin(
+        conversationId: _docInt(j['conversation_id']),
+        ten: _docChuoi(j['ten']).isEmpty ? 'Viettel Vĩnh Hưng' : _docChuoi(j['ten']),
+        moTa: _docChuoi(j['mo_ta']),
+        logo: _docChuoiNull(j['logo']),
+        bia: _docChuoiNull(j['bia']),
+        hotline: _docChuoi(j['hotline']),
+        loiChao: _docChuoi(j['loi_chao']),
+        soQuanTam: _docInt(j['so_quan_tam']),
+        soBai: _docInt(j['so_bai']),
+        chuyenMuc: (j['chuyen_muc'] is List) ? List<String>.from((j['chuyen_muc'] as List).map((e) => '$e')) : <String>[],
+        website: _docChuoi(j['website']),
+        oaHotroId: j['oa_hotro_id'] == null ? null : _docInt(j['oa_hotro_id']),
+        chuaDocHotro: _docInt(j['chua_doc_hotro']),
+      );
+}
+
+/// 1 bài trên bảng tin OA
+class OaBai {
+  final int messageId;
+  final int newsId;
+  final String tieuDe;
+  final String tomTat;
+  final String? anh;
+  final String chuyenMuc;
+  final DateTime? ngay;
+  final String? url;
+
+  OaBai({required this.messageId, required this.newsId, required this.tieuDe, required this.tomTat, this.anh, required this.chuyenMuc, this.ngay, this.url});
+
+  factory OaBai.fromJson(Map<String, dynamic> j) => OaBai(
+        messageId: _docInt(j['message_id']),
+        newsId: _docInt(j['news_id']),
+        tieuDe: _docChuoi(j['tieu_de']),
+        tomTat: _docChuoi(j['tom_tat']),
+        anh: _docChuoiNull(j['anh']),
+        chuyenMuc: _docChuoi(j['chuyen_muc']),
+        ngay: _docNgay(j['ngay']),
+        url: _docChuoiNull(j['url']),
+      );
+}
+
+class OaKetQua {
+  final OaThongTin oa;
+  final List<OaBai> bai;
+  final bool conNua;
+  final bool laNhanVienOa;
+  OaKetQua({required this.oa, required this.bai, required this.conNua, this.laNhanVienOa = false});
+}
+
+class OaBaiLienQuan {
+  final int id;
+  final String tieuDe;
+  final String? anh;
+  final DateTime? ngay;
+  OaBaiLienQuan({required this.id, required this.tieuDe, this.anh, this.ngay});
+  factory OaBaiLienQuan.fromJson(Map<String, dynamic> j) => OaBaiLienQuan(id: _docInt(j['id']), tieuDe: _docChuoi(j['tieu_de']), anh: _docChuoiNull(j['anh']), ngay: _docNgay(j['ngay']));
+}
+
+/// Bài viết đầy đủ – nội dung là DANH SÁCH KHỐI (không có HTML) để app tự dựng giao diện gốc
+class OaBaiChiTiet {
+  final int id;
+  final String tieuDe;
+  final String tomTat;
+  final String? anh;
+  final String chuyenMuc;
+  final int luotXem;
+  final DateTime? ngay;
+  final String? url;
+  final int phutDoc;
+  final List<Map<String, dynamic>> khoi;
+  final List<OaBaiLienQuan> lienQuan;
+
+  OaBaiChiTiet({required this.id, required this.tieuDe, required this.tomTat, this.anh, required this.chuyenMuc, required this.luotXem, this.ngay, this.url,
+      required this.phutDoc, required this.khoi, required this.lienQuan});
+
+  factory OaBaiChiTiet.fromJson(Map<String, dynamic> j) => OaBaiChiTiet(
+        id: _docInt(j['id']),
+        tieuDe: _docChuoi(j['tieu_de']),
+        tomTat: _docChuoi(j['tom_tat']),
+        anh: _docChuoiNull(j['anh']),
+        chuyenMuc: _docChuoi(j['chuyen_muc']),
+        luotXem: _docInt(j['luot_xem']),
+        ngay: _docNgay(j['ngay']),
+        url: _docChuoiNull(j['url']),
+        phutDoc: _docInt(j['phut_doc'], macDinh: 1),
+        khoi: (j['khoi'] is List) ? (j['khoi'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[],
+        lienQuan: (j['lien_quan'] is List) ? (j['lien_quan'] as List).whereType<Map>().map((e) => OaBaiLienQuan.fromJson(Map<String, dynamic>.from(e))).toList() : <OaBaiLienQuan>[],
+      );
+}
+
+/// Việc được giao qua lệnh "@Chat giao @Tên …"
+class ChatViec {
+  final int id;
+  final int conversationId;
+  final int messageId;
+  final String noiDung;
+  final DateTime? han;
+  final String trangThai; // moi | dang_lam | xong
+  final String nguoiNhan;
+  final String nguoiGiao;
+  final String cuocTroChuyen;
+  final bool quaHan;
+
+  ChatViec({required this.id, required this.conversationId, required this.messageId, required this.noiDung, this.han, required this.trangThai,
+      required this.nguoiNhan, required this.nguoiGiao, required this.cuocTroChuyen, required this.quaHan});
+
+  factory ChatViec.fromJson(Map<String, dynamic> j) => ChatViec(
+        id: _docInt(j['id']),
+        conversationId: _docInt(j['conversation_id']),
+        messageId: _docInt(j['message_id']),
+        noiDung: _docChuoi(j['noi_dung']),
+        han: _docNgay(j['han']),
+        trangThai: _docChuoi(j['trang_thai']).isEmpty ? 'moi' : _docChuoi(j['trang_thai']),
+        nguoiNhan: _docChuoi(j['nguoi_nhan']),
+        nguoiGiao: _docChuoi(j['nguoi_giao']),
+        cuocTroChuyen: _docChuoi(j['cuoc_tro_chuyen']),
+        quaHan: j['qua_han'] == true,
+      );
+}
+
+/// 1 hội thoại khách nhắn OA (dành cho nhân viên trực Hộp thư OA)
+class HopThuOa {
+  final int id;
+  final String trangThai;
+  final int khachId;
+  final String khachTen;
+  final String khachSdt;
+  final String tinCuoi;
+  final DateTime? lucCuoi;
+  final bool aiDangTamDung;
+  final bool khachNhanCuoi;
+  final String tenPhuTrach;
+
+  HopThuOa({required this.id, required this.trangThai, required this.khachId, required this.khachTen, required this.khachSdt, required this.tinCuoi,
+      this.lucCuoi, required this.aiDangTamDung, required this.khachNhanCuoi, required this.tenPhuTrach});
+
+  factory HopThuOa.fromJson(Map<String, dynamic> j) => HopThuOa(
+        id: _docInt(j['id']),
+        trangThai: _docChuoi(j['trang_thai']).isEmpty ? 'mo' : _docChuoi(j['trang_thai']),
+        khachId: _docInt(j['khach_id']),
+        khachTen: _docChuoi(j['khach_ten']),
+        khachSdt: _docChuoi(j['khach_sdt']),
+        tinCuoi: _docChuoi(j['tin_cuoi']),
+        lucCuoi: _docNgay(j['luc_cuoi']),
+        aiDangTamDung: j['ai_dang_tam_dung'] == true,
+        khachNhanCuoi: j['khach_nhan_cuoi'] == true,
+        tenPhuTrach: _docChuoi(j['ten_phu_trach']),
       );
 }
