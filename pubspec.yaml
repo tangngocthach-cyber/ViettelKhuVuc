@@ -1,7 +1,7 @@
 name: vinhhung_app
 description: Ứng dụng di động Viettel Khu Vực Vĩnh Hưng
 publish_to: 'none'
-version: 1.3.4+23
+version: 1.3.5+24
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -29,6 +29,10 @@ dependencies:
   # Chat: chọn ảnh, chọn file, xem ảnh, mở file đã tải
   image_picker: ^1.1.2
   file_picker: ^8.0.6
+  # v1.3.5: trình chọn tệp hệ thống (ACTION_OPEN_DOCUMENT) + bật Photo Picker cho image_picker
+  file_selector: ^1.0.3
+  image_picker_android: any
+  image_picker_platform_interface: any
   cached_network_image: ^3.3.1
   open_filex: ^4.4.0
 

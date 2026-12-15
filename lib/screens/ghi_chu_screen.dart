@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/ghi_chu.dart';
 import '../services/ghi_chu_service.dart';
 import '../theme.dart';
+import '../services/chon_tep_service.dart';
 
 class GhiChuScreen extends StatefulWidget {
   const GhiChuScreen({super.key});
@@ -344,8 +344,10 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
 
   Future<void> _khoiPhuc() async {
     try {
-      final ketQua = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
-      if (ketQua == null || ketQua.files.single.path == null) return;
+      final (dsTep, boTep) = await ChonTepService.chonTep(duoi: const {'json'});   // v1.3.5
+      if (boTep > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hãy chọn đúng file sao lưu .json')));
+      if (dsTep.isEmpty) return;
+      final duongDanSaoLuu = dsTep.first;
 
       final xacNhan = await showDialog<bool>(
         context: context,
@@ -363,7 +365,7 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
       );
       if (xacNhan != true) return;
 
-      final soLuong = await GhiChuService.khoiPhucTuFile(File(ketQua.files.single.path!));
+      final soLuong = await GhiChuService.khoiPhucTuFile(File(duongDanSaoLuu));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã khôi phục $soLuong ghi chú.')));
       _taiDuLieu();

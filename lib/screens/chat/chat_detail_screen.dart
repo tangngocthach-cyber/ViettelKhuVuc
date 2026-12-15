@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:record/record.dart';
@@ -24,6 +23,7 @@ import 'chon_sticker_sheet.dart';
 import '../../models/chat_background.dart';
 import '../../widgets/chat_ai_ui.dart';
 import 'oa_bai_screen.dart';
+import '../../services/chon_tep_service.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final ChatConversation conversation;
@@ -470,10 +470,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   }
 
   Future<void> _chonFile() async {
-    final ketQua = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'zip']);
-    if (ketQua != null && ketQua.files.single.path != null) {
-      await _guiTinNhan(filePath: ketQua.files.single.path);
-    }
+    // v1.3.5: trình chọn tệp hệ thống (Gần đây, sắp xếp, tìm kiếm) thay màn duyệt thư mục của MIUI
+    final (ds, bo) = await ChonTepService.chonTep(duoi: const {'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'zip'});
+    if (bo > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chỉ gửi được tệp PDF, Word, Excel, PowerPoint, TXT, ZIP.')));
+    if (ds.isNotEmpty) await _guiTinNhan(filePath: ds.first);
   }
 
   Future<void> _xuLyBinhChon(ChatMessage tin, int optionId) async {

@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/cham_tu.dart';
 import '../services/cham_tu_service.dart';
@@ -11,6 +10,7 @@ import '../theme.dart';
 import 'cham_tu_screen.dart';
 import 'webview_screen.dart';
 import '../config.dart';
+import '../services/chon_tep_service.dart';
 
 class ChamTuDanhSachScreen extends StatefulWidget {
   const ChamTuDanhSachScreen({super.key});
@@ -264,8 +264,10 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   }
 
   Future<void> _khoiPhuc() async {
-    final ketQuaChon = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['zip']);
-    if (ketQuaChon == null || ketQuaChon.files.single.path == null) return;
+    final (dsZip, boZip) = await ChonTepService.chonTep(duoi: const {'zip'});   // v1.3.5
+    if (boZip > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hãy chọn đúng file sao lưu .zip')));
+    if (dsZip.isEmpty) return;
+    final duongDanZip = dsZip.first;
 
     final xacNhan = await showDialog<bool>(
       context: context,
@@ -282,7 +284,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
 
     if (_dangXuLy) return;
     setState(() => _dangXuLy = true);
-    final ketQua = await ChamTuService.khoiPhuc(File(ketQuaChon.files.single.path!));
+    final ketQua = await ChamTuService.khoiPhuc(File(duongDanZip));
     if (!mounted) return;
     setState(() => _dangXuLy = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ketQua.thongBao)));
@@ -304,16 +306,9 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   }
 
   Future<void> _nhapExcel() async {
-    final ketQuaChon = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['xlsx']);
-    if (ketQuaChon == null || ketQuaChon.files.single.bytes == null) {
-      // Trên 1 số máy, pickFiles không tự trả kèm bytes - đọc lại từ đường dẫn
-      if (ketQuaChon?.files.single.path != null) {
-        final bytes = await File(ketQuaChon!.files.single.path!).readAsBytes();
-        await _xuLyNhapExcel(bytes);
-      }
-      return;
-    }
-    await _xuLyNhapExcel(ketQuaChon.files.single.bytes!);
+    final (dsXlsx, boXlsx) = await ChonTepService.chonTep(duoi: const {'xlsx'});   // v1.3.5
+    if (boXlsx > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hãy chọn file Excel .xlsx')));
+    if (dsXlsx.isNotEmpty) await _xuLyNhapExcel(await File(dsXlsx.first).readAsBytes());
   }
 
   Future<void> _xuLyNhapExcel(List<int> bytes) async {

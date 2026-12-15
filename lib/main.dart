@@ -8,6 +8,7 @@ import 'screens/splash_screen.dart';
 import 'services/reminder_notification_service.dart';
 import 'services/fcm_service.dart';
 import 'services/connectivity_service.dart';
+import 'services/chon_tep_service.dart';
 
 /// Khóa điều hướng TOÀN CỤC - cho phép mở màn hình từ NGOÀI cây widget (VD
 /// khi người dùng bấm vào thông báo đẩy lúc app đang ở nền/đã tắt).
@@ -15,6 +16,7 @@ final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ChonTepService.batTrinhChonAnhMoi();   // v1.3.5: chọn ảnh bằng Photo Picker của Android (mới nhất lên đầu)
 
   try {
     await Firebase.initializeApp().timeout(const Duration(seconds: 10));

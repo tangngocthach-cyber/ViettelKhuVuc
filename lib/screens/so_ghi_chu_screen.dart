@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/ghi_chu_tu_do.dart';
 import '../services/ghi_chu_tu_do_service.dart';
 import 've_tay_screen.dart';
 import '../theme.dart';
+import '../services/chon_tep_service.dart';
 
 /// Sổ ghi chú kiểu "Ghi chú" của iOS - hỗ trợ chữ, nét vẽ tay, ghi âm. Lưu
 /// hoàn toàn offline trên máy (không đồng bộ server) - dùng cho ghi chú
@@ -100,8 +100,10 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
 
   Future<void> _khoiPhuc() async {
     try {
-      final ketQua = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
-      if (ketQua == null || ketQua.files.single.path == null) return;
+      final (dsTep, boTep) = await ChonTepService.chonTep(duoi: const {'json'});   // v1.3.5
+      if (boTep > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hãy chọn đúng file sao lưu .json')));
+      if (dsTep.isEmpty) return;
+      final duongDanSaoLuu = dsTep.first;
 
       if (!mounted) return;
       final xacNhan = await showDialog<bool>(
@@ -120,7 +122,7 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
       );
       if (xacNhan != true) return;
 
-      final soLuong = await GhiChuTuDoService.khoiPhucTuFile(File(ketQua.files.single.path!));
+      final soLuong = await GhiChuTuDoService.khoiPhucTuFile(File(duongDanSaoLuu));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã khôi phục $soLuong ghi chú.')));
       _taiDuLieu();

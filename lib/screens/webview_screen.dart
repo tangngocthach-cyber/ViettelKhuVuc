@@ -11,8 +11,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/chon_tep_service.dart';
 import 'package:share_plus/share_plus.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
@@ -433,42 +433,83 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   }
 
   /// Mở hộp chọn file của máy khi trang web bấm vào ô chọn file.
-  /// Ô có capture (chụp ảnh/quay video) thì mở THẲNG camera của máy thay vì hộp chọn thư mục.
+  /// v1.3.5: giống Chrome – ảnh/video lấy từ TRÌNH CHỌN ẢNH của Android (mới nhất lên đầu, có album),
+  /// tệp khác lấy từ TRÌNH CHỌN TỆP HỆ THỐNG (Gần đây, sắp xếp, tìm kiếm) thay cho màn duyệt thư mục của MIUI.
+  /// Ô có capture (chụp ảnh/quay video) thì mở THẲNG camera.
   Future<List<String>> _chonFileChoWeb(FileSelectorParams params) async {
     try {
-      final loai = params.acceptTypes.join(',').toLowerCase();
-      final chiAnh = loai.isEmpty || loai.split(',').every((t) => t.trim().startsWith('image/') || t.trim().startsWith('.hei') || t.trim().startsWith('.jp') || t.trim().startsWith('.png'));
-      final chiVideo = loai.isNotEmpty && loai.split(',').every((t) => t.trim().startsWith('video/'));
-      if (params.isCaptureEnabled && (chiAnh || chiVideo)) {
-        if (!(await Permission.camera.request()).isGranted) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.')));
+      final a = ChonTepService.docAccept(params.acceptTypes);
+      final nhieu = params.mode == FileSelectorMode.openMultiple;
+      if (params.isCaptureEnabled && (a.chiAnh || a.chiVideo)) {
+        final p = await _chupCamera(a.chiVideo);
+        return p == null ? [] : [Uri.file(p).toString()];
+      }
+      final luaChon = <(String, IconData, String, String)>[
+        if (a.coAnh) ('anh', Icons.photo_library_rounded, nhieu ? 'Thư viện ảnh (chọn nhiều)' : 'Thư viện ảnh', 'Ảnh mới nhất lên đầu · theo album'),
+        if (a.coVideo) ('video', Icons.video_library_rounded, 'Thư viện video', 'Video mới nhất lên đầu'),
+        if (a.coAnh) ('chup', Icons.photo_camera_rounded, 'Chụp ảnh bằng camera', 'Chụp xong dùng ngay'),
+        ('tep', Icons.folder_open_rounded, 'Tệp trên máy', a.duoi.isEmpty || a.duoi.length > 8 ? 'Gần đây · Tải xuống · Zalo · Drive – sắp xếp, tìm kiếm' : 'Chỉ nhận: ${a.duoi.map((e) => '.$e').join(', ')}'),
+      ];
+      String? nguon = luaChon.length == 1 ? 'tep' : null;
+      if (nguon == null) {
+        if (!mounted) return [];
+        nguon = await showModalBottomSheet<String>(
+          context: context,
+          showDragHandle: true,
+          builder: (ctx) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final l in luaChon)
+                ListTile(
+                  leading: CircleAvatar(backgroundColor: Theme.of(ctx).colorScheme.primaryContainer, child: Icon(l.$2, color: Theme.of(ctx).colorScheme.primary)),
+                  title: Text(l.$3, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(l.$4),
+                  onTap: () => Navigator.pop(ctx, l.$1),
+                ),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        );
+      }
+      List<String> ds = [];
+      switch (nguon) {
+        case 'anh':
+          ds = await ChonTepService.chonAnh(nhieu: nhieu);
+        case 'video':
+          ds = await ChonTepService.chonVideo(nhieu: nhieu);
+        case 'chup':
+          final p = await _chupCamera(false);
+          ds = p == null ? [] : [p];
+        case 'tep':
+          final (hop, bo) = await ChonTepService.chonTep(nhieu: nhieu, duoi: a.duoi, mime: a.mime);
+          ds = hop;
+          if (bo > 0 && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã bỏ qua $bo tệp không đúng loại (cần ${a.duoi.take(8).map((e) => '.$e').join(', ')}).')));
           }
+        default:
           return [];
-        }
-        final chup = chiVideo
-            ? await ImagePicker().pickVideo(source: ImageSource.camera)
-            : await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 92, maxWidth: 3000, maxHeight: 3000);
-        return chup == null ? [] : [Uri.file(chup.path).toString()];
       }
-      FileType kieu = FileType.any;
-      if (loai.isNotEmpty && loai.split(',').every((t) => t.trim().startsWith('image/') || t.trim().startsWith('.hei') || t.trim().startsWith('.tif'))) {
-        kieu = FileType.image;
-      } else if (loai.isNotEmpty && loai.split(',').every((t) => t.trim().startsWith('video/') || t.trim().startsWith('.mkv') || t.trim().startsWith('.mov') || t.trim().startsWith('.avi'))) {
-        kieu = FileType.video;
-      }
-      final ketQua = await FilePicker.platform.pickFiles(
-        allowMultiple: params.mode == FileSelectorMode.openMultiple,
-        type: kieu,
-      );
-      if (ketQua == null) return [];
-      return ketQua.files.where((f) => f.path != null).map((f) => Uri.file(f.path!).toString()).toList();
+      if (!nhieu && ds.length > 1) ds = [ds.first];
+      return ds.map((p) => Uri.file(p).toString()).toList();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không mở được trình chọn file.')));
       }
       return [];
     }
+  }
+
+  /// Chụp ảnh / quay video bằng camera (tự xin quyền)
+  Future<String?> _chupCamera(bool video) async {
+    if (!(await Permission.camera.request()).isGranted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.')));
+      }
+      return null;
+    }
+    final chup = video
+        ? await ImagePicker().pickVideo(source: ImageSource.camera)
+        : await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 92, maxWidth: 3000, maxHeight: 3000);
+    return chup?.path;
   }
 
   /// Nhận 1 phần file (JSON {id, ten, mime, i, n, data(base64)}) - xếp hàng tuần tự
