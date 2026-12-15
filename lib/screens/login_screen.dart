@@ -6,6 +6,7 @@ import '../services/fcm_service.dart';
 import '../theme.dart';
 import 'home_screen.dart';
 import 'webview_screen.dart';
+import 'tai_khoan_form_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,7 +20,22 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passCtrl = TextEditingController();
   bool _dangDangNhap = false;
   bool _anMatKhau = true;
+  bool _ghiNho = true; // v1.3.1: Ghi nhớ đăng nhập (mặc định bật)
   String? _loi;
+
+  @override
+  void initState() {
+    super.initState();
+    // Điền sẵn email/mật khẩu đã ghi nhớ -> chỉ cần bấm Đăng nhập
+    AuthService.thongTinGhiNho().then((n) {
+      if (!mounted) return;
+      setState(() {
+        _emailCtrl.text = n.email;
+        _passCtrl.text = n.matKhau;
+        _ghiNho = n.bat;
+      });
+    });
+  }
 
   @override
   void dispose() {
@@ -40,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _dangDangNhap = true;
       _loi = null;
     });
-    final loi = await AuthService.login(email, pass);
+    final loi = await AuthService.login(email, pass, ghiNho: _ghiNho);
     if (!mounted) return;
     setState(() => _dangDangNhap = false);
     if (loi == null) {
@@ -122,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               children: [
                                 Text('Đăng nhập', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.mauChuChinh)),
                                 const SizedBox(height: 4),
-                                Text('Dùng tài khoản đã được cấp trên website', style: TextStyle(fontSize: 13, color: context.mauChuPhu)),
+                                Text('Dùng chung tài khoản với website', style: TextStyle(fontSize: 13, color: context.mauChuPhu)),
                                 const SizedBox(height: 18),
                                 TextField(
                                   controller: _emailCtrl,
@@ -177,7 +193,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ]),
                                         ),
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 4),
+                                CheckboxListTile(
+                                  value: _ghiNho,
+                                  onChanged: _dangDangNhap ? null : (v) => setState(() => _ghiNho = v ?? true),
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                  dense: true,
+                                  visualDensity: VisualDensity.compact,
+                                  title: Text('Ghi nhớ đăng nhập', style: TextStyle(fontSize: 13.5, color: context.mauChuChinh)),
+                                  subtitle: Text('Tự đăng nhập lại khi phiên hết hạn', style: TextStyle(fontSize: 11.5, color: context.mauChuPhu)),
+                                ),
+                                const SizedBox(height: 8),
                                 SizedBox(
                                   height: 52,
                                   child: ElevatedButton(
@@ -188,15 +215,48 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                TextButton(
-                                  onPressed: _dangDangNhap
-                                      ? null
-                                      : () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(builder: (_) => const WebViewScreen(url: '${AppConfig.baseUrl}/tai-khoan-quen-mat-khau.php', title: 'Quên mật khẩu')),
-                                          ),
-                                  child: const Text('Quên mật khẩu?'),
+                                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                                  TextButton(
+                                    onPressed: _dangDangNhap
+                                        ? null
+                                        : () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute(builder: (_) => const WebViewScreen(url: '${AppConfig.baseUrl}/tai-khoan-quen-mat-khau.php', title: 'Quên mật khẩu')),
+                                            ),
+                                    child: const Text('Quên mật khẩu?'),
+                                  ),
+                                  TextButton(
+                                    onPressed: _dangDangNhap
+                                        ? null
+                                        : () async {
+                                            final email = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => DoiMatKhauScreen(emailBanDau: _emailCtrl.text.trim(), tuManDangNhap: true)));
+                                            if (email != null && mounted) {
+                                              setState(() {
+                                                _emailCtrl.text = email;
+                                                _passCtrl.clear();
+                                                _loi = null;
+                                              });
+                                            }
+                                          },
+                                    child: const Text('Đổi mật khẩu'),
+                                  ),
+                                ]),
+                                const Divider(height: 18),
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _dangDangNhap ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DangKyScreen())),
+                                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                                    label: const Text('Đăng ký tài khoản mới'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.viettelRed,
+                                      side: const BorderSide(color: AppTheme.viettelRed, width: 1.3),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                    ),
+                                  ),
                                 ),
+                                const SizedBox(height: 6),
                               ],
                             ),
                           ),

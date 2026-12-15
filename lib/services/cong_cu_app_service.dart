@@ -31,14 +31,14 @@ class CongCuApp {
     'phong': Icons.font_download_rounded,
   };
   static const Map<String, List<Color>> _mau = {
-    'slide': [Color(0xFFFFB547), Color(0xFFE8590C)],
-    'pdf': [Color(0xFFFF4D6D), Color(0xFFC1121F)],
-    'scan': [Color(0xFF22C3A6), Color(0xFF0B7A68)],
-    'xoa-logo': [Color(0xFFA78BFA), Color(0xFF6D28D9)],
-    'chinh-anh': [Color(0xFFF472B6), Color(0xFFBE185D)],
-    'chuyen-doi': [Color(0xFF4F8CFF), Color(0xFF1D4ED8)],
-    'nen-pdf': [Color(0xFF38BDF8), Color(0xFF0369A1)],
-    'phong': [Color(0xFF64748B), Color(0xFF1E293B)],
+    'slide': [Color(0xFFFFCB45), Color(0xFFF7B52C)],
+    'pdf': [Color(0xFFF2545B), Color(0xFFDC3540)],
+    'scan': [Color(0xFF3FD1B8), Color(0xFF22B8A0)],
+    'xoa-logo': [Color(0xFFA48BF5), Color(0xFF8569E8)],
+    'chinh-anh': [Color(0xFFFF7A66), Color(0xFFF2584A)],
+    'chuyen-doi': [Color(0xFF5CC8F2), Color(0xFF3AB0E6)],
+    'nen-pdf': [Color(0xFF7FD9A2), Color(0xFF5CC688)],
+    'phong': [Color(0xFF3B4E63), Color(0xFF2D3E50)],
   };
 
   factory CongCuApp.fromJson(Map<String, dynamic> j) => CongCuApp(

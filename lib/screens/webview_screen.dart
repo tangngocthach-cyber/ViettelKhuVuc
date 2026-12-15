@@ -12,6 +12,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
@@ -92,7 +93,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   @override
   void initState() {
     super.initState();
-    _controller = WebViewController()
+    // v1.3.1: cho trang của hệ thống dùng CAMERA/MICRO (AI Scan quét bằng camera, ghi âm…) -
+    // mặc định WebView Android từ chối getUserMedia (NotAllowedError) nên trước đây bấm "Quét bằng camera" lại mở hộp chọn file.
+    _controller = WebViewController(onPermissionRequest: _xuLyQuyenTrang)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (url) {
@@ -245,6 +248,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     final platform = _controller.platform;
     if (platform is AndroidWebViewController) {
       platform.setGeolocationEnabled(true);
+      platform.setMediaPlaybackRequiresUserGesture(false); // video xem trước camera tự chạy
       // Cho phép ô <input type="file"> trên web hoạt động trong app (mặc định
       // WebView Android KHÔNG mở được hộp chọn file nếu app không xử lý).
       platform.setOnShowFileSelector(_chonFileChoWeb);
@@ -402,10 +406,51 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   // BỘ CÔNG CỤ XỬ LÝ FILE - chọn file cho web, nhận file kết quả từ web
   // ==========================================================================
 
+  /// Trang web xin quyền camera/micro: chỉ cấp cho trang HTTPS của hệ thống, sau khi máy đã cho phép app dùng camera/micro.
+  Future<void> _xuLyQuyenTrang(WebViewPermissionRequest yeuCau) async {
+    if (!_trangCuaSite) {
+      await yeuCau.deny();
+      return;
+    }
+    var duoc = true;
+    if (yeuCau.types.contains(WebViewPermissionResourceType.camera)) {
+      duoc = (await Permission.camera.request()).isGranted && duoc;
+    }
+    if (yeuCau.types.contains(WebViewPermissionResourceType.microphone)) {
+      duoc = (await Permission.microphone.request()).isGranted && duoc;
+    }
+    if (duoc) {
+      await yeuCau.grant();
+    } else {
+      await yeuCau.deny();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.'),
+          action: SnackBarAction(label: 'Mở cài đặt', onPressed: openAppSettings),
+        ));
+      }
+    }
+  }
+
   /// Mở hộp chọn file của máy khi trang web bấm vào ô chọn file.
+  /// Ô có capture (chụp ảnh/quay video) thì mở THẲNG camera của máy thay vì hộp chọn thư mục.
   Future<List<String>> _chonFileChoWeb(FileSelectorParams params) async {
     try {
       final loai = params.acceptTypes.join(',').toLowerCase();
+      final chiAnh = loai.isEmpty || loai.split(',').every((t) => t.trim().startsWith('image/') || t.trim().startsWith('.hei') || t.trim().startsWith('.jp') || t.trim().startsWith('.png'));
+      final chiVideo = loai.isNotEmpty && loai.split(',').every((t) => t.trim().startsWith('video/'));
+      if (params.isCaptureEnabled && (chiAnh || chiVideo)) {
+        if (!(await Permission.camera.request()).isGranted) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.')));
+          }
+          return [];
+        }
+        final chup = chiVideo
+            ? await ImagePicker().pickVideo(source: ImageSource.camera)
+            : await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 92, maxWidth: 3000, maxHeight: 3000);
+        return chup == null ? [] : [Uri.file(chup.path).toString()];
+      }
       FileType kieu = FileType.any;
       if (loai.isNotEmpty && loai.split(',').every((t) => t.trim().startsWith('image/') || t.trim().startsWith('.hei') || t.trim().startsWith('.tif'))) {
         kieu = FileType.image;

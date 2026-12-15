@@ -24,6 +24,78 @@ class AuthService {
   static const _keyChamTuAdmin = 'cham_tu_admin';
   static const _keyBiometricEnabled = 'sinh_trac_hoc_bat';
   static const _keyAvatar = 'user_avatar';
+  // v1.3.1: GHI NHỚ ĐĂNG NHẬP – giữ lại khi đăng xuất/hết phiên để đăng nhập lại 1 chạm hoặc tự đăng nhập lại
+  static const _keyNhoEmail = 'nho_email';
+  static const _keyNhoMatKhau = 'nho_mat_khau';
+  static const _keyNhoBat = 'nho_dang_nhap';
+
+  static Future<({String email, String matKhau, bool bat})> thongTinGhiNho() async {
+    final bat = (await _storage.read(key: _keyNhoBat)) != 'false';
+    return (email: await _storage.read(key: _keyNhoEmail) ?? '', matKhau: bat ? (await _storage.read(key: _keyNhoMatKhau) ?? '') : '', bat: bat);
+  }
+
+  static Future<void> _luuGhiNho(String email, String matKhau, bool bat) async {
+    await _storage.write(key: _keyNhoEmail, value: email);
+    await _storage.write(key: _keyNhoBat, value: '$bat');
+    if (bat) {
+      await _storage.write(key: _keyNhoMatKhau, value: matKhau);
+    } else {
+      await _storage.delete(key: _keyNhoMatKhau);
+    }
+  }
+
+  /// Ghi dữ liệu phiên đăng nhập trả về từ API (login / register dùng chung)
+  static Future<void> _luuPhien(Map data) async {
+    await _storage.write(key: _keyToken, value: data['token']);
+    await _storage.write(key: _keyUserId, value: '${data['user']['id']}');
+    await _storage.write(key: _keyUserName, value: data['user']['name'] ?? '');
+    await _storage.write(key: _keyUserEmail, value: data['user']['email'] ?? '');
+    await _storage.write(key: _keyUserPhone, value: data['user']['phone'] ?? '');
+    await _dongBoQuyenTuServer(data['token']);
+  }
+
+  /// Đăng ký tài khoản mới (cùng bảng tài khoản với website) rồi đăng nhập luôn. Trả null nếu thành công.
+  static Future<String?> register({required String name, required String email, String phone = '', required String password, bool ghiNho = true}) async {
+    try {
+      final res = await http
+          .post(Uri.parse(AppConfig.apiDangKy), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'name': name, 'email': email, 'phone': phone, 'password': password, 'device_info': 'Flutter Android'}))
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data['success'] == true) {
+        await _luuPhien(data);
+        await _luuGhiNho(email, password, ghiNho);
+        return null;
+      }
+      return data['message'] ?? 'Đăng ký chưa thành công, vui lòng thử lại.';
+    } catch (e) {
+      return 'Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.';
+    }
+  }
+
+  /// Đổi mật khẩu. Đang đăng nhập: dùng phiên hiện tại. Chưa đăng nhập (màn Đăng nhập): cần email + mật khẩu cũ.
+  /// Trả về (null = thành công | câu lỗi, câu thông báo)
+  static Future<(String?, String)> changePassword({String? email, required String matKhauCu, required String matKhauMoi}) async {
+    try {
+      final token = await getToken();
+      final res = await http
+          .post(
+            Uri.parse(AppConfig.apiDoiMatKhau),
+            headers: {'Content-Type': 'application/json', if (token != null && email == null) 'Authorization': 'Bearer $token'},
+            body: jsonEncode({'email': email ?? '', 'current_password': matKhauCu, 'new_password': matKhauMoi}),
+          )
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data['success'] == true) {
+        final nho = await thongTinGhiNho();
+        final emailDung = email ?? await _storage.read(key: _keyUserEmail) ?? '';
+        if (nho.bat && emailDung.isNotEmpty) await _luuGhiNho(emailDung, matKhauMoi, true);
+        return (null, '${data['message'] ?? 'Đổi mật khẩu thành công.'}');
+      }
+      return ('${data['message'] ?? 'Đổi mật khẩu chưa thành công.'}', '');
+    } catch (e) {
+      return ('Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.', '');
+    }
+  }
 
   /// v3.1: ảnh đại diện hiện tại (URL đầy đủ) - đồng bộ với trang Tài khoản trên Website.
   /// Màn hình nào cần hiện ảnh thì lắng nghe notifier này để tự cập nhật khi đổi ảnh.
@@ -85,7 +157,7 @@ class AuthService {
 
   /// Đăng nhập - gọi ĐÚNG API dùng chung tài khoản web, KHÔNG tự tạo tài khoản
   /// riêng cho app. Trả về null nếu thành công, hoặc chuỗi lỗi để hiển thị.
-  static Future<String?> login(String email, String password) async {
+  static Future<String?> login(String email, String password, {bool ghiNho = true}) async {
     try {
       final res = await http
           .post(
@@ -97,6 +169,7 @@ class AuthService {
 
       final data = jsonDecode(res.body);
       if (res.statusCode == 200 && data['success'] == true) {
+        await _luuGhiNho(email, password, ghiNho);
         await _storage.write(key: _keyToken, value: data['token']);
         await _storage.write(key: _keyUserId, value: '${data['user']['id']}');
         await _storage.write(key: _keyUserName, value: data['user']['name'] ?? '');
@@ -147,7 +220,11 @@ class AuthService {
         // Lỗi mạng khi đăng xuất không quan trọng - vẫn xóa token cục bộ để đăng xuất trên máy
       }
     }
+    // v1.3.1: xoá phiên nhưng GIỮ thông tin "Ghi nhớ đăng nhập" (email, mật khẩu nếu người dùng chọn ghi nhớ)
+    final nho = await thongTinGhiNho();
     await _storage.deleteAll();
+    avatarUrl.value = null;
+    if (nho.email.isNotEmpty) await _luuGhiNho(nho.email, nho.matKhau, nho.bat && nho.matKhau.isNotEmpty);
   }
 
   static Future<String?> getToken() async {
@@ -196,6 +273,11 @@ class AuthService {
     try {
       final res = await http.get(Uri.parse(AppConfig.apiMe), headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 10));
       if (res.statusCode == 401 || res.statusCode == 403) {
+        // v1.3.1: phiên hết hạn/bị thu hồi (VD đổi mật khẩu ở máy khác) -> nếu có "Ghi nhớ đăng nhập" thì tự đăng nhập lại, không bắt gõ lại
+        final nho = await thongTinGhiNho();
+        if (res.statusCode == 401 && nho.bat && nho.email.isNotEmpty && nho.matKhau.isNotEmpty) {
+          if (await login(nho.email, nho.matKhau) == null) return true;
+        }
         await logout();
         return false;
       }

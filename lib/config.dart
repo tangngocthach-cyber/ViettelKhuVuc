@@ -7,6 +7,8 @@ class AppConfig {
   static const String apiLogin = '$baseUrl/api/auth/login.php';
   static const String apiLogout = '$baseUrl/api/auth/logout.php';
   static const String apiMe = '$baseUrl/api/auth/me.php';
+  static const String apiDangKy = '$baseUrl/api/auth/register.php';
+  static const String apiDoiMatKhau = '$baseUrl/api/auth/change-password.php';
   static const String apiProducts = '$baseUrl/api/catalog/products.php';
   static const String apiNews = '$baseUrl/api/catalog/news.php';
   static const String apiChamTuTao = '$baseUrl/api/cham-tu/tao.php';

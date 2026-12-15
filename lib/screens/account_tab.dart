@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
+import 'tai_khoan_form_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -287,6 +288,14 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                     }),
                     onTap: _chonGiaoDien,
                   ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.key_rounded, color: AppTheme.viettelRed),
+                  title: const Text('Đổi mật khẩu'),
+                  subtitle: const Text('Dùng chung cho App và Website'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoiMatKhauScreen())),
                 ),
                 if (_coCamBienVanTay) ...[
                   const Divider(height: 1),

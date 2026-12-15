@@ -264,7 +264,17 @@ jobs:
         run: |
           PHIEN_BAN=$(grep '^version:' pubspec.yaml | awk '{print $2}')
           gh release delete app-moi-nhat --yes --cleanup-tag 2>/dev/null || true
+          # Ghi kèm KẾT QUẢ KIỂM TRA MÃ (flutter analyze) vào ghi chú bản phát hành để rà soát chất lượng từ xa
+          {
+            echo "Bản cài Android mới nhất ($PHIEN_BAN, commit ${GITHUB_SHA::7}). Tải: Viettelkhuvuc.apk"
+            echo ""
+            echo "## Kiểm tra mã (flutter analyze)"
+            echo "- Lỗi: $(grep -cE '^ *error ' /tmp/analyze_log.txt || true) · Cảnh báo: $(grep -cE '^ *warning ' /tmp/analyze_log.txt || true) · Gợi ý: $(grep -cE '^ *info ' /tmp/analyze_log.txt || true)"
+            echo '```'
+            grep -E '^ *(error|warning|info) ' /tmp/analyze_log.txt | head -400 | cut -c1-240 || true
+            echo '```'
+          } > /tmp/ghi_chu.md
           gh release create app-moi-nhat dist/Viettelkhuvuc.apk \
             --title "Viettel Khu Vực $PHIEN_BAN" \
-            --notes "Bản cài Android mới nhất ($PHIEN_BAN, commit ${GITHUB_SHA::7}). Tải: Viettelkhuvuc.apk" \
+            --notes-file /tmp/ghi_chu.md \
             --latest

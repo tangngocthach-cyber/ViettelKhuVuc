@@ -14,16 +14,16 @@ class GridModuleItem {
 
 /// v3.1: bảng màu gradient hiện đại cho ô icon – mỗi mục 1 màu cố định theo tên (không đổi giữa các lần mở app)
 class BangMauIcon {
+  // v1.3.1: bảng màu PHẲNG (flat) kiểu bộ icon tròn tham khảo – san hô, vàng nắng, xanh trời, bạc hà, xanh than, ngọc, cà chua, tím
   static const List<List<Color>> ds = [
-    [Color(0xFFFF4D6D), Color(0xFFD6002A)], // đỏ Viettel
-    [Color(0xFF4F8CFF), Color(0xFF1D4ED8)], // xanh dương
-    [Color(0xFF22C3A6), Color(0xFF0F8F7A)], // ngọc
-    [Color(0xFFA78BFA), Color(0xFF6D28D9)], // tím
-    [Color(0xFFFFB547), Color(0xFFF07B12)], // cam
-    [Color(0xFF38BDF8), Color(0xFF0369A1)], // xanh trời
-    [Color(0xFFF472B6), Color(0xFFBE185D)], // hồng
-    [Color(0xFF4ADE80), Color(0xFF15803D)], // xanh lá
-    [Color(0xFF94A3B8), Color(0xFF475569)], // xám thép
+    [Color(0xFFFF7A66), Color(0xFFF2584A)], // san hô
+    [Color(0xFFFFCB45), Color(0xFFF7B52C)], // vàng nắng
+    [Color(0xFF5CC8F2), Color(0xFF3AB0E6)], // xanh trời
+    [Color(0xFF7FD9A2), Color(0xFF5CC688)], // bạc hà
+    [Color(0xFF3B4E63), Color(0xFF2D3E50)], // xanh than
+    [Color(0xFF3FD1B8), Color(0xFF22B8A0)], // ngọc
+    [Color(0xFFF2545B), Color(0xFFDC3540)], // đỏ cà chua
+    [Color(0xFFA48BF5), Color(0xFF8569E8)], // tím
   ];
   static List<Color> theoTen(String ten) {
     var h = 0;
@@ -52,17 +52,17 @@ class IconGridView extends StatelessWidget {
     // thống, nhãn 2 dòng bị TRÀN (vạch vàng-đen "overflowed"). Nay tính
     // chiều cao ô theo đúng cỡ chữ thực tế: ô icon 66 + khoảng cách 8 +
     // 2 dòng chữ (13 x 1.25) + dư 6.
-    final coChu = MediaQuery.textScalerOf(context).scale(13);
-    final chieuCaoO = 74 + 9 + coChu * 1.25 * 2 + 6;
+    final coChu = MediaQuery.textScalerOf(context).scale(12);
+    final chieuCaoO = 60 + 8 + coChu * 1.25 * 2 + 6;
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       shrinkWrap: !cuonRieng,
       physics: cuonRieng ? null : const NeverScrollableScrollPhysics(),
       // responsive: điện thoại 3-4 cột, máy tính bảng (>600dp) 6 cột - không vỡ layout
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 122, // v3.1: ô icon to hơn (74px)
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 10,
+        maxCrossAxisExtent: 92, // v1.3.1: 4 ô/hàng trên điện thoại, icon tròn 60px cân đối
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 6,
         mainAxisExtent: chieuCaoO,
       ),
       itemCount: items.length,
@@ -120,53 +120,51 @@ class _TheModuleState extends State<_TheModule> {
           mainAxisSize: MainAxisSize.min,
           children: [
             // v3.1: ô icon hiện đại – gradient màu riêng, icon trắng đậm 34px, bóng màu mềm, viền sáng mảnh
+            // v1.3.1: icon PHẲNG tròn (flat) – nền màu đặc, biểu tượng trắng có "bóng đổ dài" chéo trong vòng tròn, bóng nền mềm
             Builder(builder: (context) {
               final mau = widget.item.mau ?? BangMauIcon.theoTen(widget.item.label);
               return Stack(clipBehavior: Clip.none, children: [
                 Container(
-                  width: 74,
-                  height: 74,
+                  width: 60,
+                  height: 60,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: mau),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white.withValues(alpha: toiDangSang ? .55 : .12), width: 1.2),
+                    shape: BoxShape.circle,
+                    color: mau.first,
                     boxShadow: [
-                      BoxShadow(color: mau.last.withValues(alpha: toiDangSang ? (_dangNhan ? .18 : .32) : .25), blurRadius: _dangNhan ? 6 : 14, offset: Offset(0, _dangNhan ? 2 : 7)),
+                      BoxShadow(color: Colors.black.withValues(alpha: toiDangSang ? (_dangNhan ? .06 : .13) : .35), blurRadius: _dangNhan ? 3 : 7, offset: Offset(0, _dangNhan ? 1 : 3)),
                     ],
                   ),
-                  child: Stack(children: [
-                    // vệt sáng chéo phía trên tạo chiều sâu kiểu "glass"
-                    Positioned(
-                      top: 0, left: 0, right: 0,
-                      child: Container(
-                        height: 34,
-                        decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: 0)]),
-                        ),
+                  child: ClipOval(
+                    child: Stack(alignment: Alignment.center, children: [
+                      // nửa dưới đậm hơn một chút – tạo khối kiểu flat
+                      Positioned(left: 0, right: 0, bottom: 0, height: 30, child: ColoredBox(color: mau.last)),
+                      Icon(
+                        widget.item.icon,
+                        color: Colors.white,
+                        size: 29,
+                        shadows: [for (var i = 1; i <= 14; i++) Shadow(color: Colors.black.withValues(alpha: .055), offset: Offset(i * 1.0, i * 1.0))],
                       ),
-                    ),
-                    Center(child: Icon(widget.item.icon, color: Colors.white, size: 34, shadows: [Shadow(color: Colors.black.withValues(alpha: .18), blurRadius: 4, offset: const Offset(0, 1.5))])),
-                  ]),
+                    ]),
+                  ),
                 ),
                 if (widget.item.nhan != null)
                   Positioned(
-                    top: -5, right: -6,
+                    top: -4, right: -8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .15), blurRadius: 4)]),
-                      child: Text(widget.item.nhan!, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: mau.last)),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(color: const Color(0xFF2D3E50), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white, width: 1.5)),
+                      child: Text(widget.item.nhan!, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
                     ),
                   ),
               ]);
             }),
-            const SizedBox(height: 9),
+            const SizedBox(height: 8),
             Text(
               widget.item.label,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.25),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
             ),
           ],
         ),
