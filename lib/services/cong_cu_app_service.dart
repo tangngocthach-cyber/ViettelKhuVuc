@@ -29,6 +29,7 @@ class CongCuApp {
     'chuyen-doi': Icons.swap_horiz_rounded,
     'nen-pdf': Icons.compress_rounded,
     'phong': Icons.font_download_rounded,
+    'so-chu': Icons.spellcheck_rounded,
   };
   static const Map<String, List<Color>> _mau = {
     'slide': [Color(0xFFFFCB45), Color(0xFFF7B52C)],
@@ -39,6 +40,7 @@ class CongCuApp {
     'chuyen-doi': [Color(0xFF5CC8F2), Color(0xFF3AB0E6)],
     'nen-pdf': [Color(0xFF7FD9A2), Color(0xFF5CC688)],
     'phong': [Color(0xFF3B4E63), Color(0xFF2D3E50)],
+    'so-chu': [Color(0xFFFF7A66), Color(0xFFF2584A)],
   };
 
   factory CongCuApp.fromJson(Map<String, dynamic> j) => CongCuApp(
@@ -64,6 +66,7 @@ class CongCuAppService {
     CongCuApp(ma: 'chuyen-doi', ten: 'Chuyển đổi định dạng', moTa: 'Ảnh, PDF, Word, Excel', url: '${AppConfig.baseUrl}/cong-cu-chuyen-doi.php?app=1'),
     CongCuApp(ma: 'nen-pdf', ten: 'Nén PDF', moTa: 'Giảm dung lượng PDF', url: '${AppConfig.baseUrl}/cong-cu-nen-pdf.php?app=1'),
     CongCuApp(ma: 'phong', ten: 'Kho phông chữ', moTa: 'Phông Việt, đổi mã VNI/TCVN3', url: '${AppConfig.baseUrl}/cong-cu-phong.php?app=1'),
+    CongCuApp(ma: 'so-chu', ten: 'Số thành chữ PRO', moTa: 'Đọc số, tiền tệ, Excel, Word, PDF', url: '${AppConfig.baseUrl}/cong-cu-so-thanh-chu.php?app=1'),
   ];
 
   /// Danh sách đã lưu trên máy (hoặc mặc định) – trả ngay, không chờ mạng
