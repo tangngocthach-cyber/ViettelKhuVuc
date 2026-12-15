@@ -132,6 +132,11 @@ class _CongDongTabState extends State<CongDongTab> {
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChamTuDanhSachScreen())),
     );
 
+    // v1.3.4: quản lý Vòng quay trúng thưởng & Game thi đua Tammi ngay trong app
+    const thiDua = [
+      GridModuleItem(icon: Icons.casino_outlined, label: 'Quản lý Quay số', url: AppConfig.urlQuanLyQuaySo, mau: [Color(0xFFFFCB45), Color(0xFFF7B52C)]),
+      GridModuleItem(icon: Icons.sports_esports_outlined, label: 'Quản lý Game Tammi', url: AppConfig.urlQuanLyGame, mau: [Color(0xFFA48BF5), Color(0xFF8569E8)]),
+    ];
     final hocTap = [
       const GridModuleItem(icon: Icons.school_outlined, label: 'E-Learning', url: AppConfig.urlKhoaHoc),
       const GridModuleItem(icon: Icons.history, label: 'Lịch sử học tập', url: AppConfig.urlLichSuHocTap),
@@ -203,6 +208,8 @@ class _CongDongTabState extends State<CongDongTab> {
             ],
             cuonRieng: false,
           ),
+          const TieuDeNhom('Thi đua & Quà tặng', moTa: 'Vòng quay, Game Tammi'),
+          IconGridView(items: thiDua, cuonRieng: false),
           const TieuDeNhom('Học tập & Tài liệu'),
           IconGridView(items: hocTap, cuonRieng: false),
           // v3.1: mỗi công cụ xử lý File là 1 app riêng trong Tiện ích (danh sách đồng bộ từ website)

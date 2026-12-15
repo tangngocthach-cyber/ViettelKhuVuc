@@ -90,6 +90,9 @@ class AppConfig {
   static const String urlBaoCaoThuCuoc = '$baseUrl/bao-cao-thu-cuoc.php';
   static const String urlChecklistHangNgay = '$baseUrl/checklist-hang-ngay.php';
   static const String urlTienIchNoiBo = '$baseUrl/tien-ich-noi-bo.php';
+  // v1.3.4: Thi đua & Quà tặng – đăng nhập bằng tài khoản "Quản lý quay số" (dùng chung) hoặc Admin chính
+  static const String urlQuanLyQuaySo = '$baseUrl/quan-ly-quay-so.php';
+  static const String urlQuanLyGame = '$baseUrl/quan-ly-game.php';
   /// Bộ công cụ xử lý File: xóa logo ảnh/video, chuyển đổi định dạng, nén PDF, chỉnh ảnh hàng loạt
   static const String urlCongCuFile = '$baseUrl/cong-cu-file.php';
   static const String urlKhoaHoc = '$baseUrl/khoa-hoc.php';
