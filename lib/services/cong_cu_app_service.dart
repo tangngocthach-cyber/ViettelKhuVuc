@@ -57,6 +57,14 @@ class CongCuApp {
 
 class CongCuAppService {
   static const _khoa = 'cong_cu_app_ds_v1';
+  static const _khoaDaThay = 'cong_cu_app_da_thay_v1'; // v1.3.3: mã công cụ website đã từng gửi về
+
+  /// v1.3.3: công cụ mới có sẵn trong app (vd "Số thành chữ PRO") vẫn hiện dù website chưa cập nhật danh sách.
+  /// Công cụ website đã từng gửi mà nay bỏ đi (Admin tắt) thì tôn trọng, không tự thêm lại.
+  static List<CongCuApp> _bu(List<CongCuApp> ds, Set<String> daThay) {
+    final co = ds.map((e) => e.ma).toSet();
+    return [...ds, ...macDinh.where((m) => !co.contains(m.ma) && !daThay.contains(m.ma))];
+  }
   static const List<CongCuApp> macDinh = [
     CongCuApp(ma: 'slide', ten: 'AI Slide Studio', moTa: 'Bài trình chiếu, thuyết minh', url: '${AppConfig.baseUrl}/cong-cu-slide.php?app=1'),
     CongCuApp(ma: 'pdf', ten: 'AI PDF Studio', moTa: 'Sửa văn bản, ký, OCR', url: '${AppConfig.baseUrl}/cong-cu-pdf.php?app=1'),
@@ -76,7 +84,7 @@ class CongCuAppService {
       final s = p.getString(_khoa);
       if (s == null) return macDinh;
       final ds = (jsonDecode(s) as List).map((e) => CongCuApp.fromJson(Map<String, dynamic>.from(e))).where(_hopLe).toList();
-      return ds.isEmpty ? macDinh : ds;
+      return ds.isEmpty ? macDinh : _bu(ds, (p.getStringList(_khoaDaThay) ?? const <String>[]).toSet());
     } catch (_) {
       return macDinh;
     }
@@ -93,7 +101,9 @@ class CongCuAppService {
       if (ds.isEmpty) return null;
       final p = await SharedPreferences.getInstance();
       await p.setString(_khoa, jsonEncode(ds.map((e) => e.toJson()).toList()));
-      return ds;
+      final daThay = {...(p.getStringList(_khoaDaThay) ?? const <String>[]), ...ds.map((e) => e.ma)};
+      await p.setStringList(_khoaDaThay, daThay.toList());
+      return _bu(ds, daThay);
     } catch (_) {
       return null;
     }
