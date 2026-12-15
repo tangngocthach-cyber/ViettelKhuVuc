@@ -439,7 +439,7 @@ class _TabHenGioState extends State<_TabHenGio> {
                     height: 42,
                     margin: const EdgeInsets.symmetric(horizontal: 6),
                     decoration: BoxDecoration(
-                      color: AppTheme.viettelRed.withOpacity(0.08),
+                      color: AppTheme.viettelRed.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -472,7 +472,7 @@ class _TabHenGioState extends State<_TabHenGio> {
                             style: TextStyle(
                               fontSize: dangChon ? 24 : 20,
                               fontWeight: dangChon ? FontWeight.bold : FontWeight.normal,
-                              color: dangChon ? AppTheme.viettelRed : Colors.grey.shade500.withOpacity(doMo),
+                              color: dangChon ? AppTheme.viettelRed : Colors.grey.shade500.withValues(alpha: doMo),
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -557,6 +557,7 @@ class _TabNgatQuangState extends State<_TabNgatQuang> {
   int _giayLamViecDat = 30;
   int _giayNghiDat = 15;
 
+  // ignore: unused_field
   bool _dangChay = false;
   _PhaTapLuyen _phaHienTai = _PhaTapLuyen.chuanBi;
   int _hiepHienTai = 1;

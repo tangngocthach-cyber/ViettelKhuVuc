@@ -211,6 +211,7 @@ class _OaBaiScreenState extends State<OaBaiScreen> {
   // ------------------------------------------------------------------ dựng khối
   TextStyle get _coBan => TextStyle(fontSize: 16, height: 1.7, color: context.mauChuChinh);
 
+  // ignore: unused_element_parameter
   List<InlineSpan> _runs(dynamic runs, {TextStyle? goc}) {
     if (runs is! List) return const [];
     final out = <InlineSpan>[];

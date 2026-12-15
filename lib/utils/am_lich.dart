@@ -18,6 +18,7 @@ class AmLich {
     return jd;
   }
 
+  // ignore: unused_element
   static List<int> _jdToDate(int jd) {
     int a, b, c;
     if (jd > 2299160) {

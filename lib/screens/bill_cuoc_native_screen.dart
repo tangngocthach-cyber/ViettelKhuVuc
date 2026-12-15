@@ -471,6 +471,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     return Uint8List.fromList(bo);
   }
 
+  // ignore: unused_element
   List<int> _taoLenhEscPos(({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) noiDung) {
     final bo = <int>[];
     bo.addAll([0x1B, 0x40]); // Reset máy in
