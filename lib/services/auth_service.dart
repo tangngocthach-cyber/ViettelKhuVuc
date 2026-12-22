@@ -13,6 +13,13 @@ class AuthService {
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
 
+  static String get _thietBi => switch (defaultTargetPlatform) {
+    TargetPlatform.android => 'Flutter Android',
+    TargetPlatform.iOS => 'Flutter iOS',
+    TargetPlatform.windows => 'Flutter Windows',
+    _ => 'Flutter ${defaultTargetPlatform.name}',
+  };
+
   static const _keyToken = 'auth_token';
   static const _keyUserId = 'user_id';
   static const _keyUserName = 'user_name';
@@ -58,7 +65,7 @@ class AuthService {
   static Future<String?> register({required String name, required String email, String phone = '', required String password, bool ghiNho = true}) async {
     try {
       final res = await http
-          .post(Uri.parse(AppConfig.apiDangKy), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'name': name, 'email': email, 'phone': phone, 'password': password, 'device_info': 'Flutter Android'}))
+          .post(Uri.parse(AppConfig.apiDangKy), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'name': name, 'email': email, 'phone': phone, 'password': password, 'device_info': _thietBi}))
           .timeout(const Duration(seconds: 15));
       final data = jsonDecode(res.body);
       if (res.statusCode == 200 && data['success'] == true) {
@@ -163,7 +170,7 @@ class AuthService {
           .post(
             Uri.parse(AppConfig.apiLogin),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'email': email, 'password': password, 'device_info': 'Flutter Android'}),
+            body: jsonEncode({'email': email, 'password': password, 'device_info': _thietBi}),
           )
           .timeout(const Duration(seconds: 15));
 
@@ -211,7 +218,7 @@ class AuthService {
     }
   }
 
-  static Future<void> logout() async {
+  static Future<void> logout({bool forgetPassword = false}) async {
     final token = await getToken();
     if (token != null) {
       try {
@@ -220,11 +227,15 @@ class AuthService {
         // Lỗi mạng khi đăng xuất không quan trọng - vẫn xóa token cục bộ để đăng xuất trên máy
       }
     }
-    // v1.3.1: xoá phiên nhưng GIỮ thông tin "Ghi nhớ đăng nhập" (email, mật khẩu nếu người dùng chọn ghi nhớ)
+    // Tránh điền lại mật khẩu sau khi người đang cầm máy thoát khỏi màn khóa.
+    final xoaMatKhau = forgetPassword || await isBiometricEnabled();
     final nho = await thongTinGhiNho();
     await _storage.deleteAll();
     avatarUrl.value = null;
-    if (nho.email.isNotEmpty) await _luuGhiNho(nho.email, nho.matKhau, nho.bat && nho.matKhau.isNotEmpty);
+    if (nho.email.isNotEmpty) {
+      await _luuGhiNho(nho.email, xoaMatKhau ? '' : nho.matKhau,
+          !xoaMatKhau && nho.bat && nho.matKhau.isNotEmpty);
+    }
   }
 
   static Future<String?> getToken() async {

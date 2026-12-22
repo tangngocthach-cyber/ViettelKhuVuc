@@ -1,7 +1,10 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'package:flutter/material.dart';
 import '../config.dart';
 import '../models/cham_tu.dart';
 import '../services/cham_tu_service.dart';
+import '../appearance.dart';
 import '../theme.dart';
 import 'webview_screen.dart';
 
@@ -52,7 +55,13 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
   Future<void> _moBanDoChonViTri() async {
     final ketQua = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => const WebViewScreen(url: AppConfig.urlChonViTriDonGian, title: 'Chọn vị trí trên bản đồ')),
+      MaterialPageRoute(
+        builder:
+            (_) => const WebViewScreen(
+              url: AppConfig.urlChonViTriDonGian,
+              title: 'Chọn vị trí trên bản đồ',
+            ),
+      ),
     );
     if (ketQua != null && mounted) {
       setState(() {
@@ -65,11 +74,15 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
   Future<void> _luu() async {
     if (_dangLuu) return;
     if (_loaiTuChon == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng chọn loại tủ.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Vui lòng chọn loại tủ.')));
       return;
     }
     if (_lat == null || _lng == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng chấm vị trí trên bản đồ.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng chấm vị trí trên bản đồ.')),
+      );
       return;
     }
 
@@ -90,7 +103,10 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
     if (!mounted) return;
     if (loi == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('✅ Đã cập nhật đề xuất.'), backgroundColor: Colors.green),
+        const SnackBar(
+          content: Text('✅ Đã cập nhật đề xuất.'),
+          backgroundColor: Colors.green,
+        ),
       );
       Navigator.pop(context, true);
     } else {
@@ -102,16 +118,31 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sửa đề xuất')),
+      appBar: AppBar(
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+        title: const Text('Sửa đề xuất'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('1. Chọn loại tủ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.mauChuPhu)),
+            Text(
+              '1. Chọn loại tủ',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: context.mauChuPhu,
+              ),
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(child: _theLoaiTu(LoaiTu.tuCung, Icons.electrical_services)),
+                Expanded(
+                  child: _theLoaiTu(LoaiTu.tuCung, Icons.electrical_services),
+                ),
                 const SizedBox(width: 12),
                 Expanded(child: _theLoaiTu(LoaiTu.tu8, Icons.dns)),
               ],
@@ -123,22 +154,39 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Mã tủ gốc (tủ cứng đấu nối tới)',
                   hintText: 'VD: TC-VH-015',
-                  prefixIcon: Icon(Icons.link, size: 20),
+                  prefixIcon: StudioIcon(Icons.link, size: 20),
                   border: OutlineInputBorder(),
                 ),
               ),
             ],
             const SizedBox(height: 22),
-            Text('2. Vị trí trên bản đồ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.mauChuPhu)),
+            Text(
+              '2. Vị trí trên bản đồ',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: context.mauChuPhu,
+              ),
+            ),
             const SizedBox(height: 10),
             _theViTri(),
             const SizedBox(height: 22),
-            Text('3. Ghi chú (không bắt buộc)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.mauChuPhu)),
+            Text(
+              '3. Ghi chú (không bắt buộc)',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: context.mauChuPhu,
+              ),
+            ),
             const SizedBox(height: 10),
             TextField(
               controller: _ghiChuCtrl,
               maxLines: 3,
-              decoration: const InputDecoration(hintText: 'VD: Tủ cần nâng cấp thêm khay...', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                hintText: 'VD: Tủ cần nâng cấp thêm khay...',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 28),
             SizedBox(
@@ -146,10 +194,28 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
               height: 50,
               child: ElevatedButton(
                 onPressed: _dangLuu ? null : _luu,
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.viettelRed),
-                child: _dangLuu
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
-                    : const Text('Lưu thay đổi', style: TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: Appearance.of(context).primary,
+                ),
+                child:
+                    _dangLuu
+                        ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.4,
+                          ),
+                        )
+                        : const Text(
+                          'Lưu thay đổi',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
               ),
             ),
           ],
@@ -166,15 +232,28 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 18),
         decoration: BoxDecoration(
-          color: dangChon ? AppTheme.viettelRed : context.mauNenO,
+          color: dangChon ? Appearance.of(context).primary : context.mauNenO,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: dangChon ? AppTheme.viettelRed : context.mauVien, width: 1.5),
+          border: Border.all(
+            color: dangChon ? Appearance.of(context).primary : context.mauVien,
+            width: 1.5,
+          ),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 30, color: dangChon ? Colors.white : context.mauChuPhu),
+            StudioIcon(
+              icon,
+              size: 30,
+              color: dangChon ? Colors.white : context.mauChuPhu,
+            ),
             const SizedBox(height: 6),
-            Text(LoaiTu.ten(ma), style: TextStyle(color: dangChon ? Colors.white : context.mauChuChinh, fontWeight: FontWeight.w600)),
+            Text(
+              LoaiTu.ten(ma),
+              style: TextStyle(
+                color: dangChon ? Colors.white : context.mauChuChinh,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),
@@ -184,27 +263,52 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
   Widget _theViTri() {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: context.mauNenO, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: context.mauNenO,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_lat != null && _lng != null)
-            Row(children: [
-              const Icon(Icons.location_on, color: Colors.green, size: 18),
-              const SizedBox(width: 6),
-              Expanded(child: Text('${_lat!.toStringAsFixed(6)}, ${_lng!.toStringAsFixed(6)}', style: const TextStyle(fontSize: 13))),
-            ])
+            Row(
+              children: [
+                const StudioIcon(
+                  Icons.location_on,
+                  color: Colors.green,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${_lat!.toStringAsFixed(6)}, ${_lng!.toStringAsFixed(6)}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            )
           else
-            Row(children: [
-              Icon(Icons.location_off_outlined, color: Colors.grey.shade500, size: 18),
-              const SizedBox(width: 6),
-              Text('Chưa chấm vị trí nào', style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
-            ]),
+            Row(
+              children: [
+                StudioIcon(
+                  Icons.location_off_outlined,
+                  color: Colors.grey.shade500,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Chưa chấm vị trí nào',
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                ),
+              ],
+            ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _moBanDoChonViTri,
-            icon: const Icon(Icons.map, size: 18),
-            label: Text(_lat != null ? 'Chọn lại vị trí' : 'Mở bản đồ chấm vị trí'),
+            icon: const StudioIcon(Icons.map, size: 18),
+            label: Text(
+              _lat != null ? 'Chọn lại vị trí' : 'Mở bản đồ chấm vị trí',
+            ),
           ),
         ],
       ),

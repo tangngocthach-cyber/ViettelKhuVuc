@@ -1,3 +1,5 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
@@ -16,6 +18,7 @@ import '../services/chon_tep_service.dart';
 import 'package:share_plus/share_plus.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
+import '../appearance.dart';
 import '../theme.dart';
 import '../utils/an_toan.dart';
 import 'webview_screen_windows.dart';
@@ -63,9 +66,11 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   late final WebViewController _controller;
   bool _dangTai = true;
   bool _loiMang = false;
-  bool _dangTaiFile = false; // đang tải file tài liệu về máy - hiện overlay loading riêng
+  bool _dangTaiFile =
+      false; // đang tải file tài liệu về máy - hiện overlay loading riêng
   bool _trangDaTaiXongLanNao = false; // reset mỗi khi bắt đầu tải trang mới
-  Timer? _watchdogTimer; // "bắt mạch" trang định kỳ - phát hiện trang bị treo trắng để tự tải lại
+  Timer?
+  _watchdogTimer; // "bắt mạch" trang định kỳ - phát hiện trang bị treo trắng để tự tải lại
   int _watchdogLoiLienTiep = 0;
 
   // Bộ công cụ xử lý File (trang web chạy xử lý nặng ngay trong WebView):
@@ -95,160 +100,217 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     super.initState();
     // v1.3.1: cho trang của hệ thống dùng CAMERA/MICRO (AI Scan quét bằng camera, ghi âm…) -
     // mặc định WebView Android từ chối getUserMedia (NotAllowedError) nên trước đây bấm "Quét bằng camera" lại mở hộp chọn file.
-    _controller = WebViewController(onPermissionRequest: _xuLyQuyenTrang)
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(
-        onPageStarted: (url) {
-          _capNhatTrangCuaSite(url);
-          _dungWatchdog(); // tạm ngưng "bắt mạch" trong lúc đang chuyển trang, tránh báo nhầm
-          if (!mounted) return;
-          setState(() {
-            _dangTai = true;
-            _loiMang = false;
-            _trangDaTaiXongLanNao = false;
-            _tienDoTai = 0;
-          });
-        },
-        onProgress: (p) {
-          if (mounted && p != _tienDoTai) setState(() => _tienDoTai = p);
-        },
-        onUrlChange: (change) => _capNhatTrangCuaSite(change.url),
-        onPageFinished: (url) {
-          _capNhatTrangCuaSite(url);
-          if (!url.contains('app-session-login') && (_lichSuTrang.isEmpty || _lichSuTrang.last != url)) {
-            _lichSuTrang.add(url);
-          }
-          if (!mounted) return;
-          setState(() {
-            _dangTai = false;
-            _trangDaTaiXongLanNao = true;
-          });
-          _batDauWatchdog();
-        },
-        onWebResourceError: (error) {
-          // SỬA LỖI THẬT ĐÃ GẶP: trước đây chỉ kiểm tra "trang đã từng tải
-          // xong lần nào chưa" - nhưng ngay sau khi tự tải lại (watchdog),
-          // trong khoảng thời gian ĐANG tải lại (trước khi tải xong lần
-          // MỚI này), NẾU có bất kỳ 1 tài nguyên phụ nào lỗi (1 file script,
-          // 1 lệnh gọi API bên trong trang, 1 ô ảnh bản đồ...) thì cờ "đã
-          // tải xong" vẫn đang là false -> bị hiểu NHẦM thành "toàn trang
-          // mất mạng", che mất nội dung trang CHÍNH dù nó có thể vẫn đang
-          // tải bình thường. Dùng thêm isForMainFrame - CHỈ coi là lỗi toàn
-          // trang khi lỗi xảy ra đúng cho bản thân trang chính, không phải
-          // 1 tài nguyên phụ bên trong.
-          final loiToanTrang = error.isForMainFrame ?? true;
-          if (loiToanTrang && !_trangDaTaiXongLanNao && mounted) {
-            setState(() {
-              _dangTai = false;
-              _loiMang = true;
-            });
-          }
-        },
-        onNavigationRequest: (request) async {
-          final uri = Uri.tryParse(request.url);
-          final host = uri?.host ?? '';
-          final path = (uri?.path ?? '').toLowerCase();
-          final scheme = (uri?.scheme ?? '').toLowerCase();
+    _controller =
+        WebViewController(onPermissionRequest: _xuLyQuyenTrang)
+          ..setJavaScriptMode(JavaScriptMode.unrestricted)
+          ..setNavigationDelegate(
+            NavigationDelegate(
+              onPageStarted: (url) {
+                _capNhatTrangCuaSite(url);
+                _dungWatchdog(); // tạm ngưng "bắt mạch" trong lúc đang chuyển trang, tránh báo nhầm
+                if (!mounted) return;
+                setState(() {
+                  _dangTai = true;
+                  _loiMang = false;
+                  _trangDaTaiXongLanNao = false;
+                  _tienDoTai = 0;
+                });
+              },
+              onProgress: (p) {
+                if (mounted && p != _tienDoTai) setState(() => _tienDoTai = p);
+              },
+              onUrlChange: (change) => _capNhatTrangCuaSite(change.url),
+              onPageFinished: (url) {
+                _capNhatTrangCuaSite(url);
+                if (!url.contains('app-session-login') &&
+                    (_lichSuTrang.isEmpty || _lichSuTrang.last != url)) {
+                  _lichSuTrang.add(url);
+                }
+                if (!mounted) return;
+                setState(() {
+                  _dangTai = false;
+                  _trangDaTaiXongLanNao = true;
+                });
+                _batDauWatchdog();
+              },
+              onWebResourceError: (error) {
+                // SỬA LỖI THẬT ĐÃ GẶP: trước đây chỉ kiểm tra "trang đã từng tải
+                // xong lần nào chưa" - nhưng ngay sau khi tự tải lại (watchdog),
+                // trong khoảng thời gian ĐANG tải lại (trước khi tải xong lần
+                // MỚI này), NẾU có bất kỳ 1 tài nguyên phụ nào lỗi (1 file script,
+                // 1 lệnh gọi API bên trong trang, 1 ô ảnh bản đồ...) thì cờ "đã
+                // tải xong" vẫn đang là false -> bị hiểu NHẦM thành "toàn trang
+                // mất mạng", che mất nội dung trang CHÍNH dù nó có thể vẫn đang
+                // tải bình thường. Dùng thêm isForMainFrame - CHỈ coi là lỗi toàn
+                // trang khi lỗi xảy ra đúng cho bản thân trang chính, không phải
+                // 1 tài nguyên phụ bên trong.
+                final loiToanTrang = error.isForMainFrame ?? true;
+                if (loiToanTrang && !_trangDaTaiXongLanNao && mounted) {
+                  setState(() {
+                    _dangTai = false;
+                    _loiMang = true;
+                  });
+                }
+              },
+              onNavigationRequest: (request) async {
+                final uri = Uri.tryParse(request.url);
+                final host = uri?.host ?? '';
+                final path = (uri?.path ?? '').toLowerCase();
+                final scheme = (uri?.scheme ?? '').toLowerCase();
 
-          // SỬA LỖI: link gọi điện / nhắn tin / email / Zalo / Google Maps
-          // (tel:, sms:, mailto:, zalo:, intent:...) trước đây bị WebView cố
-          // mở như trang web -> báo lỗi "ERR_UNKNOWN_URL_SCHEME", bấm không
-          // gọi được. Nay chuyển cho ứng dụng tương ứng trên máy xử lý.
-          if (uri != null && scheme.isNotEmpty && scheme != 'http' && scheme != 'https') {
-            const choPhepTrongWebView = ['about', 'data', 'blob', 'javascript'];
-            if (choPhepTrongWebView.contains(scheme)) return NavigationDecision.navigate;
-            var daMo = false;
-            try {
-              daMo = await launchUrl(uri, mode: LaunchMode.externalApplication);
-            } catch (e) {
-              daMo = false;
-            }
-            if (!daMo && mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Máy chưa có ứng dụng mở được liên kết này.')));
-            }
-            return NavigationDecision.prevent;
-          }
+                // SỬA LỖI: link gọi điện / nhắn tin / email / Zalo / Google Maps
+                // (tel:, sms:, mailto:, zalo:, intent:...) trước đây bị WebView cố
+                // mở như trang web -> báo lỗi "ERR_UNKNOWN_URL_SCHEME", bấm không
+                // gọi được. Nay chuyển cho ứng dụng tương ứng trên máy xử lý.
+                if (uri != null &&
+                    scheme.isNotEmpty &&
+                    scheme != 'http' &&
+                    scheme != 'https') {
+                  const choPhepTrongWebView = [
+                    'about',
+                    'data',
+                    'blob',
+                    'javascript',
+                  ];
+                  if (choPhepTrongWebView.contains(scheme))
+                    return NavigationDecision.navigate;
+                  var daMo = false;
+                  try {
+                    daMo = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                  } catch (e) {
+                    daMo = false;
+                  }
+                  if (!daMo && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Máy chưa có ứng dụng mở được liên kết này.',
+                        ),
+                      ),
+                    );
+                  }
+                  return NavigationDecision.prevent;
+                }
 
-          // SỬA LỖI: khung nhúng bên trong trang (video YouTube, bản đồ
-          // Google...) trước đây cũng bị coi là "link ra ngoài" -> tự bật
-          // trình duyệt ngoài ngay khi vừa mở trang. Chỉ xử lý trang chính.
-          if (!request.isMainFrame) return NavigationDecision.navigate;
+                // SỬA LỖI: khung nhúng bên trong trang (video YouTube, bản đồ
+                // Google...) trước đây cũng bị coi là "link ra ngoài" -> tự bật
+                // trình duyệt ngoài ngay khi vừa mở trang. Chỉ xử lý trang chính.
+                if (!request.isMainFrame) return NavigationDecision.navigate;
 
-          // Link ra domain KHÁC (VD notebooklm.google.com) -> Google chặn nhúng,
-          // mở bằng trình duyệt ngoài máy thay vì cố tải trong WebView.
-          // LƯU Ý BẢO MẬT: PHẢI so khớp domain CHÍNH XÁC (hoặc đúng subdomain có
-          // dấu chấm ở trước) - dùng endsWith('viettelkhuvuc.com') trước đây là
-          // SAI vì domain giả như "xviettelkhuvuc.com" (không có dấu chấm) cũng
-          // khớp điều kiện đó, cho phép trang lạ chạy JavaScript không giới hạn
-          // trong WebView và lợi dụng luồng "vé" đăng nhập tạm.
-          final laDomainCuaSite = host.isEmpty || AnToan.laHostCuaSite(host);
+                // Link ra domain KHÁC (VD notebooklm.google.com) -> Google chặn nhúng,
+                // mở bằng trình duyệt ngoài máy thay vì cố tải trong WebView.
+                // LƯU Ý BẢO MẬT: PHẢI so khớp domain CHÍNH XÁC (hoặc đúng subdomain có
+                // dấu chấm ở trước) - dùng endsWith('viettelkhuvuc.com') trước đây là
+                // SAI vì domain giả như "xviettelkhuvuc.com" (không có dấu chấm) cũng
+                // khớp điều kiện đó, cho phép trang lạ chạy JavaScript không giới hạn
+                // trong WebView và lợi dụng luồng "vé" đăng nhập tạm.
+                final laDomainCuaSite =
+                    host.isEmpty || AnToan.laHostCuaSite(host);
 
-          // Link TẢI FILE (dù cùng domain) -> WebView của Flutter KHÔNG tự tải
-          // file được (không có "Download Manager" như trình duyệt thường), nên
-          // phải tự tải trong app rồi mở bằng OpenFilex.
-          //
-          // LỖI THẬT ĐÃ GẶP (lần 2): trước đây CHỈ nhận diện đúng tên file
-          // "tai-lieu-tai-xuong.php" - nhưng hệ thống có NHIỀU trang tải file
-          // khác theo cùng quy ước đặt tên (VD "excel-tai-xuong.php" ở Kho Dữ
-          // liệu bán hàng) mà KHÔNG khớp điều kiện cũ, khiến các trang đó rơi
-          // vào nhánh "mở như trang web thường" - WebView cố hiển thị file
-          // Excel/PDF như 1 trang HTML, KHÔNG PHẢN HỒI GÌ (không lỗi, không
-          // tải - im lặng thất bại, đúng hiện tượng đã gặp).
-          //
-          // SỬA DỨT ĐIỂM: nhận diện theo QUY ƯỚC CHUNG "...tai-xuong.php"
-          // (mọi trang tải file trong hệ thống này đều đặt tên theo mẫu này)
-          // - áp dụng cho MỌI trang hiện có VÀ tương lai cùng quy ước, không
-          // cần liệt kê từng tên cụ thể nữa.
-          const duoiFileTai = ['.pdf', '.xlsx', '.xls', '.doc', '.docx', '.ppt', '.pptx', '.zip', '.csv', '.apk', '.rar', '.txt'];
-          final laLinkTaiFile = path.contains('tai-xuong.php') || path.contains('download.php') || duoiFileTai.any((duoi) => path.endsWith(duoi));
+                // Link TẢI FILE (dù cùng domain) -> WebView của Flutter KHÔNG tự tải
+                // file được (không có "Download Manager" như trình duyệt thường), nên
+                // phải tự tải trong app rồi mở bằng OpenFilex.
+                //
+                // LỖI THẬT ĐÃ GẶP (lần 2): trước đây CHỈ nhận diện đúng tên file
+                // "tai-lieu-tai-xuong.php" - nhưng hệ thống có NHIỀU trang tải file
+                // khác theo cùng quy ước đặt tên (VD "excel-tai-xuong.php" ở Kho Dữ
+                // liệu bán hàng) mà KHÔNG khớp điều kiện cũ, khiến các trang đó rơi
+                // vào nhánh "mở như trang web thường" - WebView cố hiển thị file
+                // Excel/PDF như 1 trang HTML, KHÔNG PHẢN HỒI GÌ (không lỗi, không
+                // tải - im lặng thất bại, đúng hiện tượng đã gặp).
+                //
+                // SỬA DỨT ĐIỂM: nhận diện theo QUY ƯỚC CHUNG "...tai-xuong.php"
+                // (mọi trang tải file trong hệ thống này đều đặt tên theo mẫu này)
+                // - áp dụng cho MỌI trang hiện có VÀ tương lai cùng quy ước, không
+                // cần liệt kê từng tên cụ thể nữa.
+                const duoiFileTai = [
+                  '.pdf',
+                  '.xlsx',
+                  '.xls',
+                  '.doc',
+                  '.docx',
+                  '.ppt',
+                  '.pptx',
+                  '.zip',
+                  '.csv',
+                  '.apk',
+                  '.rar',
+                  '.txt',
+                ];
+                final laLinkTaiFile =
+                    path.contains('tai-xuong.php') ||
+                    path.contains('download.php') ||
+                    duoiFileTai.any((duoi) => path.endsWith(duoi));
 
-          if (laLinkTaiFile) {
-            _moLinkTaiFileCoDangNhap(uri);
-            return NavigationDecision.prevent;
-          }
+                if (laLinkTaiFile) {
+                  _moLinkTaiFileCoDangNhap(uri);
+                  return NavigationDecision.prevent;
+                }
 
-          if (!laDomainCuaSite) {
-            if (uri != null) {
-              try {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              } catch (e) {
-                // Không mở được trình duyệt ngoài - bỏ qua
-              }
-            }
-            return NavigationDecision.prevent;
-          }
-          return NavigationDecision.navigate;
-        },
-      ))
-      // Kênh giao tiếp JS -> Flutter: trang Bản đồ Hộp cáp gọi qua kênh này
-      // để NHỜ FLUTTER lấy vị trí bằng thư viện native (geolocator), thay vì
-      // dùng navigator.geolocation của chính WebView - đã xác nhận thực tế
-      // KHÔNG đáng tin cậy trên WebView (dù app đã được cấp đủ quyền Vị trí ở
-      // Cài đặt máy, WebView vẫn báo "chưa cho phép" trong khi mở CÙNG trang
-      // bằng trình duyệt thường lại chạy đúng - đây là hạn chế riêng của
-      // WebView, không phải thiếu quyền hay sai code trang web).
-      ..addJavaScriptChannel('FlutterViTri', onMessageReceived: (_) {
-        if (_trangCuaSite) _layViTriChoWeb();
-      })
-      // Kênh riêng cho trang "Chọn vị trí Chấm tủ trên bản đồ" - khi người
-      // dùng chạm bản đồ chọn xong vị trí và bấm Xác nhận, trang web gọi qua
-      // kênh này gửi tọa độ về, Flutter nhận và ĐÓNG màn WebView luôn, trả
-      // kết quả về cho màn Chấm tủ phía trên (không cần thêm màn hình riêng).
-      ..addJavaScriptChannel('FlutterChonViTriCamTu', onMessageReceived: (msg) {
-        if (_trangCuaSite) _xacNhanViTriChamTu(msg.message);
-      })
-      // Bộ công cụ xử lý File: nhận file kết quả (gửi từng phần) và tín hiệu "đang xử lý"
-      ..addJavaScriptChannel('FlutterLuuFile', onMessageReceived: (msg) {
-        if (_trangCuaSite) _nhanManhFile(msg.message);
-      })
-      ..addJavaScriptChannel('FlutterDangXuLy', onMessageReceived: (msg) => _webDangXuLy = _trangCuaSite && msg.message == '1');
+                if (!laDomainCuaSite) {
+                  if (uri != null) {
+                    try {
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                    } catch (e) {
+                      // Không mở được trình duyệt ngoài - bỏ qua
+                    }
+                  }
+                  return NavigationDecision.prevent;
+                }
+                return NavigationDecision.navigate;
+              },
+            ),
+          )
+          // Kênh giao tiếp JS -> Flutter: trang Bản đồ Hộp cáp gọi qua kênh này
+          // để NHỜ FLUTTER lấy vị trí bằng thư viện native (geolocator), thay vì
+          // dùng navigator.geolocation của chính WebView - đã xác nhận thực tế
+          // KHÔNG đáng tin cậy trên WebView (dù app đã được cấp đủ quyền Vị trí ở
+          // Cài đặt máy, WebView vẫn báo "chưa cho phép" trong khi mở CÙNG trang
+          // bằng trình duyệt thường lại chạy đúng - đây là hạn chế riêng của
+          // WebView, không phải thiếu quyền hay sai code trang web).
+          ..addJavaScriptChannel(
+            'FlutterViTri',
+            onMessageReceived: (_) {
+              if (_trangCuaSite) _layViTriChoWeb();
+            },
+          )
+          // Kênh riêng cho trang "Chọn vị trí Chấm tủ trên bản đồ" - khi người
+          // dùng chạm bản đồ chọn xong vị trí và bấm Xác nhận, trang web gọi qua
+          // kênh này gửi tọa độ về, Flutter nhận và ĐÓNG màn WebView luôn, trả
+          // kết quả về cho màn Chấm tủ phía trên (không cần thêm màn hình riêng).
+          ..addJavaScriptChannel(
+            'FlutterChonViTriCamTu',
+            onMessageReceived: (msg) {
+              if (_trangCuaSite) _xacNhanViTriChamTu(msg.message);
+            },
+          )
+          // Bộ công cụ xử lý File: nhận file kết quả (gửi từng phần) và tín hiệu "đang xử lý"
+          ..addJavaScriptChannel(
+            'FlutterLuuFile',
+            onMessageReceived: (msg) {
+              if (_trangCuaSite) _nhanManhFile(msg.message);
+            },
+          )
+          ..addJavaScriptChannel(
+            'FlutterDangXuLy',
+            onMessageReceived:
+                (msg) => _webDangXuLy = _trangCuaSite && msg.message == '1',
+          );
 
     // Bật navigator.geolocation cho WebView - dùng làm PHƯƠNG ÁN DỰ PHÒNG nếu
     // trang được mở ngoài app (trình duyệt thường), không phải đường chính.
     final platform = _controller.platform;
     if (platform is AndroidWebViewController) {
       platform.setGeolocationEnabled(true);
-      platform.setMediaPlaybackRequiresUserGesture(false); // video xem trước camera tự chạy
+      platform.setMediaPlaybackRequiresUserGesture(
+        false,
+      ); // video xem trước camera tự chạy
       // Cho phép ô <input type="file"> trên web hoạt động trong app (mặc định
       // WebView Android KHÔNG mở được hộp chọn file nếu app không xử lý).
       platform.setOnShowFileSelector(_chonFileChoWeb);
@@ -266,18 +328,31 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       if (quyen == LocationPermission.denied) {
         quyen = await Geolocator.requestPermission();
       }
-      if (quyen == LocationPermission.denied || quyen == LocationPermission.deniedForever) {
-        _controller.runJavaScript("window.loiViTriTuApp && window.loiViTriTuApp('Bạn chưa cấp quyền Vị trí cho app.');");
+      if (quyen == LocationPermission.denied ||
+          quyen == LocationPermission.deniedForever) {
+        _controller.runJavaScript(
+          "window.loiViTriTuApp && window.loiViTriTuApp('Bạn chưa cấp quyền Vị trí cho app.');",
+        );
         return;
       }
       if (!await Geolocator.isLocationServiceEnabled()) {
-        _controller.runJavaScript("window.loiViTriTuApp && window.loiViTriTuApp('Vui lòng bật định vị (GPS) trên máy.');");
+        _controller.runJavaScript(
+          "window.loiViTriTuApp && window.loiViTriTuApp('Vui lòng bật định vị (GPS) trên máy.');",
+        );
         return;
       }
-      final viTri = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
-      _controller.runJavaScript('window.nhanViTriTuApp && window.nhanViTriTuApp(${viTri.latitude}, ${viTri.longitude});');
+      final viTri = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      _controller.runJavaScript(
+        'window.nhanViTriTuApp && window.nhanViTriTuApp(${viTri.latitude}, ${viTri.longitude});',
+      );
     } catch (e) {
-      _controller.runJavaScript("window.loiViTriTuApp && window.loiViTriTuApp('Không lấy được vị trí, kiểm tra lại GPS.');");
+      _controller.runJavaScript(
+        "window.loiViTriTuApp && window.loiViTriTuApp('Không lấy được vị trí, kiểm tra lại GPS.');",
+      );
     }
   }
 
@@ -327,8 +402,11 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       if (ticket == null) {
         throw Exception('Không lấy được vé đăng nhập tạm - kiểm tra lại mạng.');
       }
-      final duongDanCanTai = uriGoc.path + (uriGoc.query.isNotEmpty ? '?${uriGoc.query}' : '');
-      final urlQuaVe = Uri.parse('${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDanCanTai)}');
+      final duongDanCanTai =
+          uriGoc.path + (uriGoc.query.isNotEmpty ? '?${uriGoc.query}' : '');
+      final urlQuaVe = Uri.parse(
+        '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDanCanTai)}',
+      );
 
       client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 20);
@@ -336,7 +414,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       final response = await request.close();
 
       if (response.statusCode != 200) {
-        throw Exception('Máy chủ trả về lỗi ${response.statusCode}, không tải được file.');
+        throw Exception(
+          'Máy chủ trả về lỗi ${response.statusCode}, không tải được file.',
+        );
       }
 
       // Đọc toàn bộ nội dung file vào bộ nhớ - đủ dùng cho tài liệu/Excel
@@ -347,7 +427,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       }
       final duLieuFile = bytesBuilder.toBytes();
       if (duLieuFile.isEmpty) {
-        throw Exception('File tải về rỗng, có thể đã hết hạn hoặc không tồn tại.');
+        throw Exception(
+          'File tải về rỗng, có thể đã hết hạn hoặc không tồn tại.',
+        );
       }
 
       // Lấy TÊN FILE thật từ header Content-Disposition server trả về (nếu
@@ -355,7 +437,11 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       // OpenFilex mới biết mở bằng đúng ứng dụng tương ứng.
       // BẢO MẬT: làm sạch tên file (bỏ "../", ký tự cấm) trước khi ghép
       // đường dẫn - tránh ghi đè ra ngoài thư mục tạm.
-      final String tenFile = AnToan.tenFile(_layTenFileTuHeader(response.headers.value('content-disposition')) ?? _layTenFileTuUrl(uriGoc), macDinh: 'tai-lieu.pdf');
+      final String tenFile = AnToan.tenFile(
+        _layTenFileTuHeader(response.headers.value('content-disposition')) ??
+            _layTenFileTuUrl(uriGoc),
+        macDinh: 'tai-lieu.pdf',
+      );
 
       final thuMucTam = await getTemporaryDirectory();
       final duongDanLuu = '${thuMucTam.path}/$tenFile';
@@ -366,12 +452,22 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       setState(() => _dangTaiFile = false);
       final ketQuaMo = await OpenFilex.open(duongDanLuu);
       if (ketQuaMo.type != ResultType.done && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã tải xong nhưng không mở được file: ${ketQuaMo.message}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Đã tải xong nhưng không mở được file: ${ketQuaMo.message}',
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _dangTaiFile = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không tải được file, kiểm tra lại mạng và thử lại.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tải được file, kiểm tra lại mạng và thử lại.'),
+          ),
+        );
       }
     } finally {
       client?.close(force: true);
@@ -397,7 +493,8 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   /// Dự phòng khi không có tên file trong header - lấy từ đoạn cuối URL,
   /// đảm bảo LUÔN có phần đuôi file hợp lệ để OpenFilex mở đúng ứng dụng.
   String _layTenFileTuUrl(Uri uri) {
-    final phanCuoi = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'tai-lieu';
+    final phanCuoi =
+        uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'tai-lieu';
     final coDuoiFile = RegExp(r'\.[a-zA-Z0-9]{2,5}$').hasMatch(phanCuoi);
     return coDuoiFile ? phanCuoi : '$phanCuoi.pdf';
   }
@@ -424,10 +521,17 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     } else {
       await yeuCau.deny();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: const Text('Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.'),
-          action: SnackBarAction(label: 'Mở cài đặt', onPressed: openAppSettings),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.',
+            ),
+            action: SnackBarAction(
+              label: 'Mở cài đặt',
+              onPressed: openAppSettings,
+            ),
+          ),
+        );
       }
     }
   }
@@ -445,10 +549,35 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
         return p == null ? [] : [Uri.file(p).toString()];
       }
       final luaChon = <(String, IconData, String, String)>[
-        if (a.coAnh) ('anh', Icons.photo_library_rounded, nhieu ? 'Thư viện ảnh (chọn nhiều)' : 'Thư viện ảnh', 'Ảnh mới nhất lên đầu · theo album'),
-        if (a.coVideo) ('video', Icons.video_library_rounded, 'Thư viện video', 'Video mới nhất lên đầu'),
-        if (a.coAnh) ('chup', Icons.photo_camera_rounded, 'Chụp ảnh bằng camera', 'Chụp xong dùng ngay'),
-        ('tep', Icons.folder_open_rounded, 'Tệp trên máy', a.duoi.isEmpty || a.duoi.length > 8 ? 'Gần đây · Tải xuống · Zalo · Drive – sắp xếp, tìm kiếm' : 'Chỉ nhận: ${a.duoi.map((e) => '.$e').join(', ')}'),
+        if (a.coAnh)
+          (
+            'anh',
+            Icons.photo_library_rounded,
+            nhieu ? 'Thư viện ảnh (chọn nhiều)' : 'Thư viện ảnh',
+            'Ảnh mới nhất lên đầu · theo album',
+          ),
+        if (a.coVideo)
+          (
+            'video',
+            Icons.video_library_rounded,
+            'Thư viện video',
+            'Video mới nhất lên đầu',
+          ),
+        if (a.coAnh)
+          (
+            'chup',
+            Icons.photo_camera_rounded,
+            'Chụp ảnh bằng camera',
+            'Chụp xong dùng ngay',
+          ),
+        (
+          'tep',
+          Icons.folder_open_rounded,
+          'Tệp trên máy',
+          a.duoi.isEmpty || a.duoi.length > 8
+              ? 'Gần đây · Tải xuống · Zalo · Drive – sắp xếp, tìm kiếm'
+              : 'Chỉ nhận: ${a.duoi.map((e) => '.$e').join(', ')}',
+        ),
       ];
       String? nguon = luaChon.length == 1 ? 'tep' : null;
       if (nguon == null) {
@@ -456,18 +585,32 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
         nguon = await showModalBottomSheet<String>(
           context: context,
           showDragHandle: true,
-          builder: (ctx) => SafeArea(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final l in luaChon)
-                ListTile(
-                  leading: CircleAvatar(backgroundColor: Theme.of(ctx).colorScheme.primaryContainer, child: Icon(l.$2, color: Theme.of(ctx).colorScheme.primary)),
-                  title: Text(l.$3, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(l.$4),
-                  onTap: () => Navigator.pop(ctx, l.$1),
+          builder:
+              (ctx) => SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final l in luaChon)
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              Theme.of(ctx).colorScheme.primaryContainer,
+                          child: StudioIcon(
+                            l.$2,
+                            color: Theme.of(ctx).colorScheme.primary,
+                          ),
+                        ),
+                        title: Text(
+                          l.$3,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(l.$4),
+                        onTap: () => Navigator.pop(ctx, l.$1),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
                 ),
-              const SizedBox(height: 8),
-            ]),
-          ),
+              ),
         );
       }
       List<String> ds = [];
@@ -480,10 +623,20 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
           final p = await _chupCamera(false);
           ds = p == null ? [] : [p];
         case 'tep':
-          final (hop, bo) = await ChonTepService.chonTep(nhieu: nhieu, duoi: a.duoi, mime: a.mime);
+          final (hop, bo) = await ChonTepService.chonTep(
+            nhieu: nhieu,
+            duoi: a.duoi,
+            mime: a.mime,
+          );
           ds = hop;
           if (bo > 0 && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã bỏ qua $bo tệp không đúng loại (cần ${a.duoi.take(8).map((e) => '.$e').join(', ')}).')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Đã bỏ qua $bo tệp không đúng loại (cần ${a.duoi.take(8).map((e) => '.$e').join(', ')}).',
+                ),
+              ),
+            );
           }
         default:
           return [];
@@ -492,7 +645,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       return ds.map((p) => Uri.file(p).toString()).toList();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không mở được trình chọn file.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không mở được trình chọn file.')),
+        );
       }
       return [];
     }
@@ -502,29 +657,47 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   Future<String?> _chupCamera(bool video) async {
     if (!(await Permission.camera.request()).isGranted) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Chưa cho phép dùng camera. Vào Cài đặt › Ứng dụng › Viettel Khu Vực › Quyền để bật Camera.',
+            ),
+          ),
+        );
       }
       return null;
     }
-    final chup = video
-        ? await ImagePicker().pickVideo(source: ImageSource.camera)
-        : await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 92, maxWidth: 3000, maxHeight: 3000);
+    final chup =
+        video
+            ? await ImagePicker().pickVideo(source: ImageSource.camera)
+            : await ImagePicker().pickImage(
+              source: ImageSource.camera,
+              imageQuality: 92,
+              maxWidth: 3000,
+              maxHeight: 3000,
+            );
     return chup?.path;
   }
 
   /// Nhận 1 phần file (JSON {id, ten, mime, i, n, data(base64)}) - xếp hàng tuần tự
   /// để các phần luôn được ghi đúng thứ tự.
   void _nhanManhFile(String chuoi) {
-    _hangDoiNhanFile = _hangDoiNhanFile.then((_) => _ghiManhFile(chuoi)).catchError((Object e) {
-      for (final f in _fileDangNhan.values) {
-        f.sink.close();
-      }
-      _fileDangNhan.clear();
-      if (mounted) {
-        setState(() => _dangTaiFile = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lưu file kết quả bị lỗi, vui lòng thử lại.')));
-      }
-    });
+    _hangDoiNhanFile = _hangDoiNhanFile
+        .then((_) => _ghiManhFile(chuoi))
+        .catchError((Object e) {
+          for (final f in _fileDangNhan.values) {
+            f.sink.close();
+          }
+          _fileDangNhan.clear();
+          if (mounted) {
+            setState(() => _dangTaiFile = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Lưu file kết quả bị lỗi, vui lòng thử lại.'),
+              ),
+            );
+          }
+        });
   }
 
   Future<void> _ghiManhFile(String chuoi) async {
@@ -535,11 +708,19 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     var f = _fileDangNhan[id];
     if (f == null) {
       if (i != 0) return;
-      final thuMuc = Directory('${(await getTemporaryDirectory()).path}/cong-cu-file');
+      final thuMuc = Directory(
+        '${(await getTemporaryDirectory()).path}/cong-cu-file',
+      );
       await thuMuc.create(recursive: true);
       final ten = _tenFileAnToan('${d['ten']}');
       final duongDan = '${thuMuc.path}/$ten';
-      f = _FileNhanTuWeb(ten: ten, mime: '${d['mime']}', tong: n, duongDan: duongDan, sink: File(duongDan).openWrite());
+      f = _FileNhanTuWeb(
+        ten: ten,
+        mime: '${d['mime']}',
+        tong: n,
+        duongDan: duongDan,
+        sink: File(duongDan).openWrite(),
+      );
       _fileDangNhan[id] = f;
       if (mounted) setState(() => _dangTaiFile = true);
     }
@@ -560,37 +741,55 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     if (!mounted) return;
     await showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.check_circle, color: Colors.green),
-              title: Text(f.ten, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: const Text('Đã tạo xong file'),
+      builder:
+          (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const StudioIcon(
+                    Icons.check_circle,
+                    color: Colors.green,
+                  ),
+                  title: Text(
+                    f.ten,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: const Text('Đã tạo xong file'),
+                ),
+                ListTile(
+                  leading: const StudioIcon(Icons.open_in_new),
+                  title: const Text('Mở file'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final kq = await OpenFilex.open(f.duongDan);
+                    if (kq.type != ResultType.done && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Không có ứng dụng mở được file này: ${kq.message}',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const StudioIcon(Icons.share),
+                  title: const Text(
+                    'Lưu vào máy / Chia sẻ (Zalo, Drive, Files...)',
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await Share.shareXFiles([
+                      XFile(f.duongDan, mimeType: f.mime, name: f.ten),
+                    ]);
+                  },
+                ),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.open_in_new),
-              title: const Text('Mở file'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final kq = await OpenFilex.open(f.duongDan);
-                if (kq.type != ResultType.done && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không có ứng dụng mở được file này: ${kq.message}')));
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.share),
-              title: const Text('Lưu vào máy / Chia sẻ (Zalo, Drive, Files...)'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await Share.shareXFiles([XFile(f.duongDan, mimeType: f.mime, name: f.ten)]);
-              },
-            ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -612,7 +811,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   void _batDauWatchdog() {
     _dungWatchdog();
     _watchdogLoiLienTiep = 0;
-    _watchdogTimer = Timer.periodic(const Duration(seconds: 6), (_) => _kiemTraTrangConSong());
+    _watchdogTimer = Timer.periodic(
+      const Duration(seconds: 6),
+      (_) => _kiemTraTrangConSong(),
+    );
   }
 
   void _dungWatchdog() {
@@ -621,9 +823,12 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   }
 
   Future<void> _kiemTraTrangConSong() async {
-    if (!mounted || _dangTai || _loiMang || _dangTaiFile || _webDangXuLy) return;
+    if (!mounted || _dangTai || _loiMang || _dangTaiFile || _webDangXuLy)
+      return;
     try {
-      await _controller.runJavaScriptReturningResult('1+1').timeout(const Duration(seconds: 5));
+      await _controller
+          .runJavaScriptReturningResult('1+1')
+          .timeout(const Duration(seconds: 5));
       _watchdogLoiLienTiep = 0;
     } catch (e) {
       _watchdogLoiLienTiep++;
@@ -661,7 +866,8 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     // trở lên bắt buộc phải xin cấp quyền lúc app đang chạy mới thật sự có
     // quyền, nếu không WebView sẽ luôn báo "chưa cho phép truy cập vị trí" dù
     // người dùng có bật định vị ngoài Cài đặt máy đi nữa (lỗi thật đã gặp).
-    if (widget.url.contains('ban-do-hop-cap') || widget.url.contains('ban-do-khach-hang')) {
+    if (widget.url.contains('ban-do-hop-cap') ||
+        widget.url.contains('ban-do-khach-hang')) {
       final ketQua = await Permission.location.request();
       // QUAN TRỌNG: nếu người dùng đã bấm "Từ chối" ở LẦN THỬ TRƯỚC (trước khi
       // có tính năng xin quyền này), Android tự chuyển sang "từ chối VĨNH
@@ -671,24 +877,28 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       if (ketQua.isPermanentlyDenied && mounted) {
         await showDialog(
           context: context,
-          builder: (_) => AlertDialog(
-            title: const Text('Cần quyền Vị trí'),
-            content: const Text(
-              'App đã từng bị từ chối quyền Vị trí ở lần trước, nên Android sẽ '
-              'không tự hỏi lại nữa. Bấm "Mở Cài đặt" bên dưới, chọn mục '
-              '"Quyền" (Permissions) → "Vị trí" (Location) → chọn "Cho phép".',
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Để sau')),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  openAppSettings();
-                },
-                child: const Text('Mở Cài đặt'),
+          builder:
+              (_) => AlertDialog(
+                title: const Text('Cần quyền Vị trí'),
+                content: const Text(
+                  'App đã từng bị từ chối quyền Vị trí ở lần trước, nên Android sẽ '
+                  'không tự hỏi lại nữa. Bấm "Mở Cài đặt" bên dưới, chọn mục '
+                  '"Quyền" (Permissions) → "Vị trí" (Location) → chọn "Cho phép".',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Để sau'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      openAppSettings();
+                    },
+                    child: const Text('Mở Cài đặt'),
+                  ),
+                ],
               ),
-            ],
-          ),
         );
       }
     }
@@ -706,7 +916,8 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
 
     final ticket = await AuthService.getWebTicket();
     if (ticket != null) {
-      final urlQuaVe = '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(Uri.parse(widget.url).path + (Uri.parse(widget.url).query.isNotEmpty ? "?${Uri.parse(widget.url).query}" : ""))}';
+      final urlQuaVe =
+          '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(Uri.parse(widget.url).path + (Uri.parse(widget.url).query.isNotEmpty ? "?${Uri.parse(widget.url).query}" : ""))}';
       _controller.loadRequest(Uri.parse(urlQuaVe));
     } else {
       // Không xin được vé (VD mất mạng) - vẫn mở trang thường, chỉ là chưa có phiên đăng nhập web
@@ -743,23 +954,41 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          flexibleSpace: const StudioBackdrop(
+            compact: true,
+            child: SizedBox.expand(),
+          ),
+
+          title: Text(
+            widget.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [
-            IconButton(tooltip: 'Tải lại', icon: const Icon(Icons.refresh), onPressed: () => _controller.reload()),
+            IconButton(
+              tooltip: 'Tải lại',
+              icon: const StudioIcon(Icons.refresh),
+              onPressed: () => _controller.reload(),
+            ),
             if (_lichSuTrang.length > 1)
-              IconButton(tooltip: 'Đóng', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
+              IconButton(
+                tooltip: 'Đóng',
+                icon: const StudioIcon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(2.5),
             child: SizedBox(
               height: 2.5,
-              child: (_dangTai && !_loiMang)
-                  ? LinearProgressIndicator(
-                      value: _tienDoTai > 5 ? _tienDoTai / 100 : null,
-                      backgroundColor: Colors.white24,
-                      color: Colors.white,
-                    )
-                  : const SizedBox.shrink(),
+              child:
+                  (_dangTai && !_loiMang)
+                      ? LinearProgressIndicator(
+                        value: _tienDoTai > 5 ? _tienDoTai / 100 : null,
+                        backgroundColor: Colors.white24,
+                        color: Colors.white,
+                      )
+                      : const SizedBox.shrink(),
             ),
           ),
         ),
@@ -770,20 +999,27 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
               // Vòng xoay giữa màn CHỈ hiện lúc tải lần đầu (trang còn trắng);
               // các lần chuyển trang sau chỉ dùng thanh mảnh trên cùng, không
               // che nội dung đang đọc.
-              if (_dangTai && !_loiMang && _lichSuTrang.isEmpty) const Center(child: CircularProgressIndicator(color: AppTheme.viettelRed)),
+              if (_dangTai && !_loiMang && _lichSuTrang.isEmpty)
+                Center(
+                  child: CircularProgressIndicator(
+                    color: Appearance.of(context).accent,
+                  ),
+                ),
               if (_dangTaiFile)
                 Container(
                   color: Colors.black45,
-                  child: const Center(
+                  child: Center(
                     child: Card(
                       child: Padding(
-                        padding: EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(24),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircularProgressIndicator(color: AppTheme.viettelRed),
-                            SizedBox(height: 14),
-                            Text('Đang tải file...'),
+                            CircularProgressIndicator(
+                              color: Appearance.of(context).accent,
+                            ),
+                            const SizedBox(height: 14),
+                            const Text('Đang tải file...'),
                           ],
                         ),
                       ),
@@ -800,23 +1036,42 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                         Container(
                           width: 84,
                           height: 84,
-                          decoration: BoxDecoration(color: AppTheme.viettelRed.withValues(alpha: .1), shape: BoxShape.circle),
-                          child: const Icon(Icons.wifi_off_rounded, size: 42, color: AppTheme.viettelRed),
+                          decoration: BoxDecoration(
+                            color: Appearance.of(
+                              context,
+                            ).accent.withValues(alpha: .1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: StudioIcon(
+                            Icons.wifi_off_rounded,
+                            size: 42,
+                            color: Appearance.of(context).accent,
+                          ),
                         ),
                         const SizedBox(height: 16),
-                        Text('Không tải được trang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: context.mauChuChinh)),
+                        Text(
+                          'Không tải được trang',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: context.mauChuChinh,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         Text(
                           'Kiểm tra lại kết nối Internet (Wi-Fi hoặc 4G/5G) rồi thử lại.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: context.mauChuPhu, fontSize: 13.5),
+                          style: TextStyle(
+                            color: context.mauChuPhu,
+                            fontSize: 13.5,
+                          ),
                         ),
                         const SizedBox(height: 18),
                         SizedBox(
                           width: 200,
                           child: ElevatedButton.icon(
                             onPressed: _taiTrangCoDangNhap,
-                            icon: const Icon(Icons.refresh),
+                            icon: const StudioIcon(Icons.refresh),
                             label: const Text('Thử lại'),
                           ),
                         ),
@@ -840,5 +1095,11 @@ class _FileNhanTuWeb {
   final String duongDan;
   final IOSink sink;
   int daNhan = 0;
-  _FileNhanTuWeb({required this.ten, required this.mime, required this.tong, required this.duongDan, required this.sink});
+  _FileNhanTuWeb({
+    required this.ten,
+    required this.mime,
+    required this.tong,
+    required this.duongDan,
+    required this.sink,
+  });
 }

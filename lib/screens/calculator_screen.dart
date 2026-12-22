@@ -1,6 +1,8 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../theme.dart';
+import '../appearance.dart';
 import '../utils/bieu_thuc_toan.dart';
 
 /// Máy tính đa năng - gồm 2 tab lớn:
@@ -16,7 +18,8 @@ class CalculatorScreen extends StatefulWidget {
   State<CalculatorScreen> createState() => _CalculatorScreenState();
 }
 
-class _CalculatorScreenState extends State<CalculatorScreen> with SingleTickerProviderStateMixin {
+class _CalculatorScreenState extends State<CalculatorScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -36,8 +39,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> with SingleTickerPr
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+
         title: const Text('Máy tính'),
-        backgroundColor: AppTheme.viettelRed,
+        backgroundColor: Appearance.of(context).primary,
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
@@ -48,12 +56,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> with SingleTickerPr
           // chắc chắn tuyệt đối, không phụ thuộc hoàn toàn vào theme.
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
-          tabs: const [
-            Tab(text: 'Máy tính'),
-            Tab(text: 'Chuyển đổi'),
-          ],
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.normal,
+            fontSize: 15,
+          ),
+          tabs: const [Tab(text: 'Máy tính'), Tab(text: 'Chuyển đổi')],
         ),
       ),
       body: TabBarView(
@@ -78,9 +89,11 @@ class _TabMayTinh extends StatefulWidget {
 class _TabMayTinhState extends State<_TabMayTinh> {
   String _bieuThuc = '';
   String _xemTruoc = '';
-  bool _vuaBamBang = false; // vừa bấm "=" xong - bấm số tiếp theo sẽ XÓA màn hình thay vì nối thêm
+  bool _vuaBamBang =
+      false; // vừa bấm "=" xong - bấm số tiếp theo sẽ XÓA màn hình thay vì nối thêm
   bool _cheDoKhoaHoc = false;
-  final List<String> _lichSu = []; // mỗi phần tử dạng "biểu thức = kết quả", MỚI NHẤT ở đầu danh sách
+  final List<String> _lichSu =
+      []; // mỗi phần tử dạng "biểu thức = kết quả", MỚI NHẤT ở đầu danh sách
 
   /// Đổi ký hiệu hiển thị (×÷) sang ký hiệu Dart hiểu được RỒI đưa cho bộ
   /// tính biểu thức - tách biệt "hiển thị cho người dùng" và "cú pháp máy
@@ -157,14 +170,16 @@ class _TabMayTinhState extends State<_TabMayTinh> {
       final ketQuaChuoi = _dinhDangSo(kq);
       setState(() {
         _lichSu.insert(0, '$_bieuThuc = $ketQuaChuoi');
-        if (_lichSu.length > 100) _lichSu.removeLast(); // giới hạn lịch sử, tránh phình bộ nhớ vô hạn
+        if (_lichSu.length > 100)
+          _lichSu.removeLast(); // giới hạn lịch sử, tránh phình bộ nhớ vô hạn
         _bieuThuc = ketQuaChuoi;
         _xemTruoc = '';
         _vuaBamBang = true;
       });
     } catch (e) {
       setState(() {
-        _xemTruoc = 'Lỗi: ${e is BieuThucToanException ? e.thongBao : "biểu thức không hợp lệ"}';
+        _xemTruoc =
+            'Lỗi: ${e is BieuThucToanException ? e.thongBao : "biểu thức không hợp lệ"}';
       });
     }
   }
@@ -174,54 +189,81 @@ class _TabMayTinhState extends State<_TabMayTinh> {
       context: context,
       backgroundColor: const Color(0xFF1C1C1E),
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.3,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (ctx, scrollController) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  const Text('Lịch sử tính toán', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                  const Spacer(),
-                  if (_lichSu.isNotEmpty)
-                    TextButton(
-                      onPressed: () {
-                        setState(() => _lichSu.clear());
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Xóa hết', style: TextStyle(color: AppTheme.viettelRedLight)),
-                    ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _lichSu.isEmpty
-                  ? const Center(child: Text('Chưa có phép tính nào.', style: TextStyle(color: Colors.grey)))
-                  : ListView.builder(
-                      controller: scrollController,
-                      itemCount: _lichSu.length,
-                      itemBuilder: (ctx, i) => ListTile(
-                        title: Text(_lichSu[i], style: const TextStyle(color: Colors.white)),
-                        onTap: () {
-                          // Bấm vào 1 dòng lịch sử -> lấy lại KẾT QUẢ của dòng đó để tính tiếp
-                          final ketQua = _lichSu[i].split('=').last.trim();
-                          setState(() {
-                            _bieuThuc = ketQua;
-                            _vuaBamBang = true;
-                            _capNhatXemTruoc();
-                          });
-                          Navigator.pop(ctx);
-                        },
+      builder:
+          (ctx) => DraggableScrollableSheet(
+            initialChildSize: 0.6,
+            minChildSize: 0.3,
+            maxChildSize: 0.9,
+            expand: false,
+            builder:
+                (ctx, scrollController) => Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          const Text(
+                            'Lịch sử tính toán',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (_lichSu.isNotEmpty)
+                            TextButton(
+                              onPressed: () {
+                                setState(() => _lichSu.clear());
+                                Navigator.pop(ctx);
+                              },
+                              child: Text(
+                                'Xóa hết',
+                                style: TextStyle(
+                                  color: Appearance.of(context).glow,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-            ),
-          ],
-        ),
-      ),
+                    Expanded(
+                      child:
+                          _lichSu.isEmpty
+                              ? const Center(
+                                child: Text(
+                                  'Chưa có phép tính nào.',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              )
+                              : ListView.builder(
+                                controller: scrollController,
+                                itemCount: _lichSu.length,
+                                itemBuilder:
+                                    (ctx, i) => ListTile(
+                                      title: Text(
+                                        _lichSu[i],
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      onTap: () {
+                                        // Bấm vào 1 dòng lịch sử -> lấy lại KẾT QUẢ của dòng đó để tính tiếp
+                                        final ketQua =
+                                            _lichSu[i].split('=').last.trim();
+                                        setState(() {
+                                          _bieuThuc = ketQua;
+                                          _vuaBamBang = true;
+                                          _capNhatXemTruoc();
+                                        });
+                                        Navigator.pop(ctx);
+                                      },
+                                    ),
+                              ),
+                    ),
+                  ],
+                ),
+          ),
     );
   }
 
@@ -252,17 +294,23 @@ class _TabMayTinhState extends State<_TabMayTinh> {
                 Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.history, color: Colors.grey),
+                      icon: const StudioIcon(Icons.history, color: Colors.grey),
                       tooltip: 'Lịch sử',
                       onPressed: _lichSu.isEmpty ? null : _moLichSu,
                     ),
                     const Spacer(),
                     Row(
                       children: [
-                        Text('Khoa học', style: TextStyle(color: Colors.grey.shade400, fontSize: 12.5)),
+                        Text(
+                          'Khoa học',
+                          style: TextStyle(
+                            color: Colors.grey.shade400,
+                            fontSize: 12.5,
+                          ),
+                        ),
                         Switch(
                           value: _cheDoKhoaHoc,
-                          activeColor: AppTheme.viettelRed,
+                          activeColor: Appearance.of(context).primary,
                           onChanged: (v) {
                             HapticFeedback.selectionClick();
                             setState(() => _cheDoKhoaHoc = v);
@@ -278,7 +326,11 @@ class _TabMayTinhState extends State<_TabMayTinh> {
                   alignment: Alignment.centerRight,
                   child: Text(
                     _bieuThuc.isEmpty ? '0' : _bieuThuc,
-                    style: TextStyle(color: Colors.grey.shade400, fontSize: _cheDoKhoaHoc ? 20 : 26, fontWeight: FontWeight.w400),
+                    style: TextStyle(
+                      color: Colors.grey.shade400,
+                      fontSize: _cheDoKhoaHoc ? 20 : 26,
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -287,18 +339,69 @@ class _TabMayTinhState extends State<_TabMayTinh> {
                   alignment: Alignment.centerRight,
                   child: Text(
                     _xemTruoc,
-                    style: TextStyle(color: Colors.white, fontSize: _cheDoKhoaHoc ? 36 : 48, fontWeight: FontWeight.w300),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: _cheDoKhoaHoc ? 36 : 48,
+                      fontWeight: FontWeight.w300,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           if (_cheDoKhoaHoc) _hangKhoaHoc(),
-          _hangNut(['C', '⌫', '%', '÷'], mauDacBiet: {3: AppTheme.viettelRed}, mauThuong: Colors.grey.shade600, onTapList: [_xoaHet, _xoaMotKyTu, () => _bamPhim('%'), () => _bamPhim('÷')]),
-          _hangNut(['7', '8', '9', '×'], mauDacBiet: {3: AppTheme.viettelRed}, onTapList: [() => _bamPhim('7'), () => _bamPhim('8'), () => _bamPhim('9'), () => _bamPhim('×')]),
-          _hangNut(['4', '5', '6', '-'], mauDacBiet: {3: AppTheme.viettelRed}, onTapList: [() => _bamPhim('4'), () => _bamPhim('5'), () => _bamPhim('6'), () => _bamPhim('-')]),
-          _hangNut(['1', '2', '3', '+'], mauDacBiet: {3: AppTheme.viettelRed}, onTapList: [() => _bamPhim('1'), () => _bamPhim('2'), () => _bamPhim('3'), () => _bamPhim('+')]),
-          _hangNut(['0', '.', '=', ''], rongIndex: 0, mauDacBiet: {2: AppTheme.viettelRed}, onTapList: [() => _bamPhim('0'), () => _bamPhim('.'), _tinhKetQua, () {}]),
+          _hangNut(
+            ['C', '⌫', '%', '÷'],
+            mauDacBiet: {3: Appearance.of(context).primary},
+            mauThuong: Colors.grey.shade600,
+            onTapList: [
+              _xoaHet,
+              _xoaMotKyTu,
+              () => _bamPhim('%'),
+              () => _bamPhim('÷'),
+            ],
+          ),
+          _hangNut(
+            ['7', '8', '9', '×'],
+            mauDacBiet: {3: Appearance.of(context).primary},
+            onTapList: [
+              () => _bamPhim('7'),
+              () => _bamPhim('8'),
+              () => _bamPhim('9'),
+              () => _bamPhim('×'),
+            ],
+          ),
+          _hangNut(
+            ['4', '5', '6', '-'],
+            mauDacBiet: {3: Appearance.of(context).primary},
+            onTapList: [
+              () => _bamPhim('4'),
+              () => _bamPhim('5'),
+              () => _bamPhim('6'),
+              () => _bamPhim('-'),
+            ],
+          ),
+          _hangNut(
+            ['1', '2', '3', '+'],
+            mauDacBiet: {3: Appearance.of(context).primary},
+            onTapList: [
+              () => _bamPhim('1'),
+              () => _bamPhim('2'),
+              () => _bamPhim('3'),
+              () => _bamPhim('+'),
+            ],
+          ),
+          _hangNut(
+            ['0', '.', '=', ''],
+            rongIndex: 0,
+            mauDacBiet: {2: Appearance.of(context).primary},
+            onTapList: [
+              () => _bamPhim('0'),
+              () => _bamPhim('.'),
+              _tinhKetQua,
+              () {},
+            ],
+          ),
           const SizedBox(height: 8),
         ],
       ),
@@ -309,24 +412,43 @@ class _TabMayTinhState extends State<_TabMayTinh> {
   /// nhỏ (4 nút/hàng) để không làm màn hình quá chật trên điện thoại nhỏ.
   Widget _hangKhoaHoc() {
     Widget nut(String nhan, String chen) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            child: SizedBox(
-              height: 42,
-              child: OutlinedButton(
-                onPressed: () => _bamPhim(chen),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.grey.shade700)),
-                child: Text(nhan, style: const TextStyle(fontSize: 13)),
-              ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+        child: SizedBox(
+          height: 42,
+          child: OutlinedButton(
+            onPressed: () => _bamPhim(chen),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.grey.shade700),
             ),
+            child: Text(nhan, style: const TextStyle(fontSize: 13)),
           ),
-        );
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 9),
       child: Column(
         children: [
-          Row(children: [nut('sin', 'sin'), nut('cos', 'cos'), nut('tan', 'tan'), nut('(', '('), nut(')', ')')]),
-          Row(children: [nut('log', 'log'), nut('ln', 'ln'), nut('√', '√'), nut('^', '^'), nut('π', '3.14159265')]),
+          Row(
+            children: [
+              nut('sin', 'sin'),
+              nut('cos', 'cos'),
+              nut('tan', 'tan'),
+              nut('(', '('),
+              nut(')', ')'),
+            ],
+          ),
+          Row(
+            children: [
+              nut('log', 'log'),
+              nut('ln', 'ln'),
+              nut('√', '√'),
+              nut('^', '^'),
+              nut('π', '3.14159265'),
+            ],
+          ),
         ],
       ),
     );
@@ -343,9 +465,16 @@ class _TabMayTinhState extends State<_TabMayTinh> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: List.generate(nhans.length, (i) {
-          if (nhans[i].isEmpty) return const Spacer(); // ô trống để giữ bố cục lưới đều
-          final nut = _NutMayTinh(nhans[i], mau: mauDacBiet?[i] ?? mauThuong, onTap: onTapList[i]);
-          return rongIndex == i ? Expanded(flex: 2, child: nut) : Expanded(child: nut);
+          if (nhans[i].isEmpty)
+            return const Spacer(); // ô trống để giữ bố cục lưới đều
+          final nut = _NutMayTinh(
+            nhans[i],
+            mau: mauDacBiet?[i] ?? mauThuong,
+            onTap: onTapList[i],
+          );
+          return rongIndex == i
+              ? Expanded(flex: 2, child: nut)
+              : Expanded(child: nut);
         }),
       ),
     );
@@ -371,7 +500,14 @@ class _NutMayTinh extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Center(
-              child: Text(nhan, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w500)),
+              child: Text(
+                nhan,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),
@@ -410,9 +546,10 @@ class _TabChuyenDoiState extends State<_TabChuyenDoi> {
                   ButtonSegment(value: 2, label: Text('VAT')),
                 ],
                 selected: {_loaiDangChon},
-                onSelectionChanged: (s) => setState(() => _loaiDangChon = s.first),
+                onSelectionChanged:
+                    (s) => setState(() => _loaiDangChon = s.first),
                 style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: AppTheme.viettelRed,
+                  selectedBackgroundColor: Appearance.of(context).primary,
                   selectedForegroundColor: Colors.white,
                   foregroundColor: Colors.white70,
                 ),
@@ -437,15 +574,41 @@ class _TabChuyenDoiState extends State<_TabChuyenDoi> {
 /// cặp đơn vị (sẽ phải viết N² công thức nếu làm vậy).
 class _NhomDonVi {
   final String ten;
-  final Map<String, double> heSoVeGoc; // đơn vị -> hệ số quy về gốc chung của nhóm
+  final Map<String, double>
+  heSoVeGoc; // đơn vị -> hệ số quy về gốc chung của nhóm
   const _NhomDonVi(this.ten, this.heSoVeGoc);
 }
 
 const _cacNhomDonVi = [
-  _NhomDonVi('Chiều dài', {'Mét (m)': 1, 'Ki-lô-mét (km)': 1000, 'Cen-ti-mét (cm)': 0.01, 'Mi-li-mét (mm)': 0.001, 'Dặm (mile)': 1609.344, 'Feet (ft)': 0.3048, 'Inch (in)': 0.0254}),
-  _NhomDonVi('Khối lượng', {'Ki-lô-gam (kg)': 1, 'Gam (g)': 0.001, 'Tấn': 1000, 'Pound (lb)': 0.45359237, 'Ounce (oz)': 0.0283495231}),
-  _NhomDonVi('Thể tích', {'Lít (l)': 1, 'Mi-li-lít (ml)': 0.001, 'Mét khối (m³)': 1000, 'Gallon (Mỹ)': 3.785411784}),
-  _NhomDonVi('Diện tích', {'Mét vuông (m²)': 1, 'Héc-ta (ha)': 10000, 'Ki-lô-mét vuông (km²)': 1000000, 'Sào Bắc Bộ (360m²)': 360, 'Công (1.000m²)': 1000}),
+  _NhomDonVi('Chiều dài', {
+    'Mét (m)': 1,
+    'Ki-lô-mét (km)': 1000,
+    'Cen-ti-mét (cm)': 0.01,
+    'Mi-li-mét (mm)': 0.001,
+    'Dặm (mile)': 1609.344,
+    'Feet (ft)': 0.3048,
+    'Inch (in)': 0.0254,
+  }),
+  _NhomDonVi('Khối lượng', {
+    'Ki-lô-gam (kg)': 1,
+    'Gam (g)': 0.001,
+    'Tấn': 1000,
+    'Pound (lb)': 0.45359237,
+    'Ounce (oz)': 0.0283495231,
+  }),
+  _NhomDonVi('Thể tích', {
+    'Lít (l)': 1,
+    'Mi-li-lít (ml)': 0.001,
+    'Mét khối (m³)': 1000,
+    'Gallon (Mỹ)': 3.785411784,
+  }),
+  _NhomDonVi('Diện tích', {
+    'Mét vuông (m²)': 1,
+    'Héc-ta (ha)': 10000,
+    'Ki-lô-mét vuông (km²)': 1000000,
+    'Sào Bắc Bộ (360m²)': 360,
+    'Công (1.000m²)': 1000,
+  }),
 ];
 
 class _DoiDonVi extends StatefulWidget {
@@ -482,7 +645,11 @@ class _DoiDonViState extends State<_DoiDonVi> {
             decoration: _oTrangTri('Loại đơn vị'),
             dropdownColor: const Color(0xFF1C1C1E),
             style: const TextStyle(color: Colors.white),
-            items: List.generate(_cacNhomDonVi.length, (i) => DropdownMenuItem(value: i, child: Text(_cacNhomDonVi[i].ten))),
+            items: List.generate(
+              _cacNhomDonVi.length,
+              (i) =>
+                  DropdownMenuItem(value: i, child: Text(_cacNhomDonVi[i].ten)),
+            ),
             onChanged: (v) {
               setState(() {
                 _nhomIndex = v!;
@@ -509,17 +676,29 @@ class _DoiDonViState extends State<_DoiDonVi> {
                   dropdownColor: const Color(0xFF1C1C1E),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   isExpanded: true,
-                  items: dsDonVi.map((d) => DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis))).toList(),
+                  items:
+                      dsDonVi
+                          .map(
+                            (d) => DropdownMenuItem(
+                              value: d,
+                              child: Text(d, overflow: TextOverflow.ellipsis),
+                            ),
+                          )
+                          .toList(),
                   onChanged: (v) => setState(() => _tuDonVi = v!),
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.swap_horiz, color: AppTheme.viettelRed),
-                onPressed: () => setState(() {
-                  final tam = _tuDonVi;
-                  _tuDonVi = _denDonVi;
-                  _denDonVi = tam;
-                }),
+                icon: StudioIcon(
+                  Icons.swap_horiz,
+                  color: Appearance.of(context).glow,
+                ),
+                onPressed:
+                    () => setState(() {
+                      final tam = _tuDonVi;
+                      _tuDonVi = _denDonVi;
+                      _denDonVi = tam;
+                    }),
               ),
               Expanded(
                 child: DropdownButtonFormField<String>(
@@ -528,7 +707,15 @@ class _DoiDonViState extends State<_DoiDonVi> {
                   dropdownColor: const Color(0xFF1C1C1E),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   isExpanded: true,
-                  items: dsDonVi.map((d) => DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis))).toList(),
+                  items:
+                      dsDonVi
+                          .map(
+                            (d) => DropdownMenuItem(
+                              value: d,
+                              child: Text(d, overflow: TextOverflow.ellipsis),
+                            ),
+                          )
+                          .toList(),
                   onChanged: (v) => setState(() => _denDonVi = v!),
                 ),
               ),
@@ -538,10 +725,17 @@ class _DoiDonViState extends State<_DoiDonVi> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: AppTheme.viettelRed.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: Appearance.of(context).glow.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Text(
               '${_oNhap.text} $_tuDonVi\n=  ${_ketQua.toStringAsFixed(6).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')} $_denDonVi',
-              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -551,13 +745,16 @@ class _DoiDonViState extends State<_DoiDonVi> {
 }
 
 InputDecoration _oTrangTri(String nhan) => InputDecoration(
-      labelText: nhan,
-      labelStyle: TextStyle(color: Colors.grey.shade400),
-      filled: true,
-      fillColor: const Color(0xFF1C1C1E),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    );
+  labelText: nhan,
+  labelStyle: TextStyle(color: Colors.grey.shade400),
+  filled: true,
+  fillColor: const Color(0xFF1C1C1E),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide.none,
+  ),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+);
 
 /// Tỷ giá THAM KHẢO (quy đổi ra 1 VNĐ) - máy tính là công cụ OFFLINE hoàn
 /// toàn, KHÔNG gọi API tỷ giá thời gian thực (tránh phụ thuộc mạng cho 1
@@ -600,12 +797,27 @@ class _DoiTienTeState extends State<_DoiTienTe> {
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Row(
               children: [
-                const Icon(Icons.info_outline, color: Colors.amber, size: 18),
+                const StudioIcon(
+                  Icons.info_outline,
+                  color: Colors.amber,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Tỷ giá THAM KHẢO, không cập nhật thời gian thực (công cụ hoạt động offline).', style: TextStyle(color: Colors.amber.shade200, fontSize: 12))),
+                Expanded(
+                  child: Text(
+                    'Tỷ giá THAM KHẢO, không cập nhật thời gian thực (công cụ hoạt động offline).',
+                    style: TextStyle(
+                      color: Colors.amber.shade200,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -623,18 +835,26 @@ class _DoiTienTeState extends State<_DoiTienTe> {
             decoration: _oTrangTri('Từ loại tiền'),
             dropdownColor: const Color(0xFF1C1C1E),
             style: const TextStyle(color: Colors.white),
-            items: dsTien.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+            items:
+                dsTien
+                    .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                    .toList(),
             onChanged: (v) => setState(() => _tuTien = v!),
           ),
           const SizedBox(height: 10),
           Center(
             child: IconButton(
-              icon: const Icon(Icons.swap_vert, color: AppTheme.viettelRed, size: 28),
-              onPressed: () => setState(() {
-                final tam = _tuTien;
-                _tuTien = _denTien;
-                _denTien = tam;
-              }),
+              icon: StudioIcon(
+                Icons.swap_vert,
+                color: Appearance.of(context).glow,
+                size: 28,
+              ),
+              onPressed:
+                  () => setState(() {
+                    final tam = _tuTien;
+                    _tuTien = _denTien;
+                    _denTien = tam;
+                  }),
             ),
           ),
           const SizedBox(height: 10),
@@ -643,17 +863,27 @@ class _DoiTienTeState extends State<_DoiTienTe> {
             decoration: _oTrangTri('Sang loại tiền'),
             dropdownColor: const Color(0xFF1C1C1E),
             style: const TextStyle(color: Colors.white),
-            items: dsTien.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+            items:
+                dsTien
+                    .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                    .toList(),
             onChanged: (v) => setState(() => _denTien = v!),
           ),
           const SizedBox(height: 24),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: AppTheme.viettelRed.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: Appearance.of(context).glow.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Text(
               '≈ ${_ketQua.toStringAsFixed(2)} ${_denTien.split(' ').first}',
-              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -676,9 +906,12 @@ class _TinhVatState extends State<_TinhVat> {
   final _oVat = TextEditingController(text: '10');
   final _oChietKhau = TextEditingController(text: '0');
 
-  double get _giaGoc => double.tryParse(_oGiaGoc.text.replaceAll(',', '.')) ?? 0;
-  double get _phanTramVat => double.tryParse(_oVat.text.replaceAll(',', '.')) ?? 0;
-  double get _phanTramChietKhau => double.tryParse(_oChietKhau.text.replaceAll(',', '.')) ?? 0;
+  double get _giaGoc =>
+      double.tryParse(_oGiaGoc.text.replaceAll(',', '.')) ?? 0;
+  double get _phanTramVat =>
+      double.tryParse(_oVat.text.replaceAll(',', '.')) ?? 0;
+  double get _phanTramChietKhau =>
+      double.tryParse(_oChietKhau.text.replaceAll(',', '.')) ?? 0;
 
   double get _tienChietKhau => _giaGoc * _phanTramChietKhau / 100;
   double get _giaSauChietKhau => _giaGoc - _tienChietKhau;
@@ -715,7 +948,9 @@ class _TinhVatState extends State<_TinhVat> {
               Expanded(
                 child: TextField(
                   controller: _oChietKhau,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   style: const TextStyle(color: Colors.white),
                   decoration: _oTrangTri('Chiết khấu (%)'),
                   onChanged: (_) => setState(() {}),
@@ -725,7 +960,9 @@ class _TinhVatState extends State<_TinhVat> {
               Expanded(
                 child: TextField(
                   controller: _oVat,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   style: const TextStyle(color: Colors.white),
                   decoration: _oTrangTri('Thuế VAT (%)'),
                   onChanged: (_) => setState(() {}),
@@ -737,15 +974,30 @@ class _TinhVatState extends State<_TinhVat> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1C1C1E),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
               children: [
                 _dongKetQua('Giá gốc', _tienTe(_giaGoc)),
-                _dongKetQua('Tiền chiết khấu (-)', _tienTe(_tienChietKhau), mau: Colors.orange.shade300),
+                _dongKetQua(
+                  'Tiền chiết khấu (-)',
+                  _tienTe(_tienChietKhau),
+                  mau: Colors.orange.shade300,
+                ),
                 _dongKetQua('Giá sau chiết khấu', _tienTe(_giaSauChietKhau)),
-                _dongKetQua('Tiền thuế VAT (+)', _tienTe(_tienVat), mau: Colors.blue.shade300),
+                _dongKetQua(
+                  'Tiền thuế VAT (+)',
+                  _tienTe(_tienVat),
+                  mau: Colors.blue.shade300,
+                ),
                 const Divider(color: Colors.grey),
-                _dongKetQua('Thành tiền cuối cùng', _tienTe(_giaCuoiCung), noiBat: true),
+                _dongKetQua(
+                  'Thành tiền cuối cùng',
+                  _tienTe(_giaCuoiCung),
+                  noiBat: true,
+                ),
               ],
             ),
           ),
@@ -754,14 +1006,34 @@ class _TinhVatState extends State<_TinhVat> {
     );
   }
 
-  Widget _dongKetQua(String nhan, String giaTri, {Color? mau, bool noiBat = false}) {
+  Widget _dongKetQua(
+    String nhan,
+    String giaTri, {
+    Color? mau,
+    bool noiBat = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(nhan, style: TextStyle(color: noiBat ? Colors.white : Colors.grey.shade400, fontSize: noiBat ? 16 : 14, fontWeight: noiBat ? FontWeight.bold : null)),
-          Text(giaTri, style: TextStyle(color: mau ?? (noiBat ? AppTheme.viettelRedLight : Colors.white), fontSize: noiBat ? 20 : 15, fontWeight: noiBat ? FontWeight.bold : FontWeight.w600)),
+          Text(
+            nhan,
+            style: TextStyle(
+              color: noiBat ? Colors.white : Colors.grey.shade400,
+              fontSize: noiBat ? 16 : 14,
+              fontWeight: noiBat ? FontWeight.bold : null,
+            ),
+          ),
+          Text(
+            giaTri,
+            style: TextStyle(
+              color:
+                  mau ?? (noiBat ? Appearance.of(context).glow : Colors.white),
+              fontSize: noiBat ? 20 : 15,
+              fontWeight: noiBat ? FontWeight.bold : FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

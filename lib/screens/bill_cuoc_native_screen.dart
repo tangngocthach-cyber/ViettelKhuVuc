@@ -1,3 +1,5 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -11,6 +13,7 @@ import '../config.dart';
 import '../models/bill_cuoc_khach_hang.dart';
 import '../services/auth_service.dart';
 import '../services/bill_cuoc_service.dart';
+import '../appearance.dart';
 import '../theme.dart';
 
 class BillCuocNativeScreen extends StatefulWidget {
@@ -27,15 +30,18 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   int? _kyIdDangChon;
   String? _tvvDangChon;
   bool? _daThuDangChon; // null = tất cả, true = đã thu, false = chưa thu
-  String _locLyDoDangChon = ''; // '' = tất cả, 'da' = đã cập nhật, 'chua' = chưa cập nhật lý do - ĐỒNG BỘ với bản web
+  String _locLyDoDangChon =
+      ''; // '' = tất cả, 'da' = đã cập nhật, 'chua' = chưa cập nhật lý do - ĐỒNG BỘ với bản web
   int _trangHienTai = 1;
   int _tongSoTrang = 1;
   final _oTimKiem = TextEditingController();
   final Set<int> _idDaChon = {};
   bool _dangTai = false;
-  bool _boLocMoRong = false; // mặc định THU GỌN - đỡ chiếm chỗ màn hình, bấm mũi tên để mở ra khi cần đổi bộ lọc
+  bool _boLocMoRong =
+      false; // mặc định THU GỌN - đỡ chiếm chỗ màn hình, bấm mũi tên để mở ra khi cần đổi bộ lọc
   bool _dangMoTrinhDuyet = false;
-  Timer? _hienGioTimKiem; // trì hoãn tìm kiếm - gõ là tự tìm, không cần bấm Enter
+  Timer?
+  _hienGioTimKiem; // trì hoãn tìm kiếm - gõ là tự tìm, không cần bấm Enter
 
   // ---- Trạng thái máy in nhiệt Bluetooth Low Energy (BLE) ----
   // ĐỔI TỪ Bluetooth cổ điển (Classic/SPP) SANG BLE - bằng chứng thật: in
@@ -123,21 +129,37 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     // như "không tìm thấy khách hàng" gây hiểu nhầm (lỗi thật đã gặp).
     if (ketQua.loi != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('⚠️ ${ketQua.loi}'), backgroundColor: Colors.red.shade700, duration: const Duration(seconds: 6)),
+        SnackBar(
+          content: Text('⚠️ ${ketQua.loi}'),
+          backgroundColor: Colors.red.shade700,
+          duration: const Duration(seconds: 6),
+        ),
       );
     }
   }
 
   Future<void> _moTrangInNgoai(String hanhDong, {String? xuat}) async {
     if (_idDaChon.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng chọn ít nhất 1 khách hàng.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng chọn ít nhất 1 khách hàng.')),
+      );
       return;
     }
     setState(() => _dangMoTrinhDuyet = true);
-    final link = await BillCuocService.taoLinkInNgoai(hanhDong: hanhDong, kyId: _kyIdDangChon!, khIds: _idDaChon.toList(), xuat: xuat);
+    final link = await BillCuocService.taoLinkInNgoai(
+      hanhDong: hanhDong,
+      kyId: _kyIdDangChon!,
+      khIds: _idDaChon.toList(),
+      xuat: xuat,
+    );
     setState(() => _dangMoTrinhDuyet = false);
     if (link == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không tạo được liên kết in, vui lòng thử lại.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tạo được liên kết in, vui lòng thử lại.'),
+          ),
+        );
       return;
     }
     // QUAN TRỌNG: mở bằng externalApplication - tức TRÌNH DUYỆT THẬT của máy
@@ -147,7 +169,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không mở được trình duyệt.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không mở được trình duyệt.')),
+      );
     }
   }
 
@@ -157,24 +181,49 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   void _chonKieuXuat(String hanhDong, String tenLoai) {
     showModalBottomSheet(
       context: context,
-      builder: (_) => SafeArea(
-        child: Wrap(children: [
-          Padding(padding: const EdgeInsets.all(14), child: Text('Xuất $tenLoai', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-          ListTile(
-            leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-            title: const Text('Xuất / In file PDF'),
-            subtitle: const Text('Mở Chrome, tự bật hộp thoại in - chọn "Lưu thành PDF"'),
-            onTap: () { Navigator.pop(context); _moTrangInNgoai(hanhDong, xuat: 'pdf'); },
+      builder:
+          (_) => SafeArea(
+            child: Wrap(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Xuất $tenLoai',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const StudioIcon(
+                    Icons.picture_as_pdf,
+                    color: Colors.red,
+                  ),
+                  title: const Text('Xuất / In file PDF'),
+                  subtitle: const Text(
+                    'Mở Chrome, tự bật hộp thoại in - chọn "Lưu thành PDF"',
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _moTrangInNgoai(hanhDong, xuat: 'pdf');
+                  },
+                ),
+                ListTile(
+                  leading: const StudioIcon(Icons.image, color: Colors.blue),
+                  title: const Text('Xuất file ảnh JPG'),
+                  subtitle: const Text(
+                    'Mở Chrome, tự tải về ảnh JPG từng trang',
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _moTrangInNgoai(hanhDong, xuat: 'jpg');
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.image, color: Colors.blue),
-            title: const Text('Xuất file ảnh JPG'),
-            subtitle: const Text('Mở Chrome, tự tải về ảnh JPG từng trang'),
-            onTap: () { Navigator.pop(context); _moTrangInNgoai(hanhDong, xuat: 'jpg'); },
-          ),
-          const SizedBox(height: 8),
-        ]),
-      ),
     );
   }
 
@@ -191,17 +240,29 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// thứ khác đều đúng, KHÔNG liên quan gì tới máy in hay code Bluetooth.
   /// Trả về true nếu đã có đủ quyền, false nếu bị từ chối.
   Future<bool> _xinQuyenBluetooth() async {
-    final ketQua = await [Permission.bluetoothConnect, Permission.bluetoothScan].request();
-    final duQuyen = (ketQua[Permission.bluetoothConnect]?.isGranted ?? true) &&
+    final ketQua =
+        await [Permission.bluetoothConnect, Permission.bluetoothScan].request();
+    final duQuyen =
+        (ketQua[Permission.bluetoothConnect]?.isGranted ?? true) &&
         (ketQua[Permission.bluetoothScan]?.isGranted ?? true);
     if (!duQuyen && mounted) {
       final biTuChoiVinhVien = ketQua.values.any((s) => s.isPermanentlyDenied);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(biTuChoiVinhVien
-            ? 'Ứng dụng chưa được cấp quyền Bluetooth. Vào Cài đặt máy > Ứng dụng > Viettel Khu Vực > Quyền, bật quyền Bluetooth rồi thử lại.'
-            : 'Cần cấp quyền Bluetooth để kết nối máy in.'),
-        action: biTuChoiVinhVien ? SnackBarAction(label: 'Mở Cài đặt', onPressed: openAppSettings) : null,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            biTuChoiVinhVien
+                ? 'Ứng dụng chưa được cấp quyền Bluetooth. Vào Cài đặt máy > Ứng dụng > Viettel Khu Vực > Quyền, bật quyền Bluetooth rồi thử lại.'
+                : 'Cần cấp quyền Bluetooth để kết nối máy in.',
+          ),
+          action:
+              biTuChoiVinhVien
+                  ? SnackBarAction(
+                    label: 'Mở Cài đặt',
+                    onPressed: openAppSettings,
+                  )
+                  : null,
+        ),
+      );
     }
     return duQuyen;
   }
@@ -211,12 +272,20 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
     final trangThaiAdapter = await FlutterBluePlus.adapterState.first;
     if (trangThaiAdapter != BluetoothAdapterState.on) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng bật Bluetooth trên máy trước.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng bật Bluetooth trên máy trước.'),
+          ),
+        );
       return;
     }
 
     setState(() => _dsMayInTimThay = []);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('⏳ Đang tìm máy in Bluetooth gần đây...')));
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⏳ Đang tìm máy in Bluetooth gần đây...')),
+      );
 
     final dangKy = FlutterBluePlus.scanResults.listen((ds) {
       if (mounted) setState(() => _dsMayInTimThay = ds);
@@ -226,42 +295,62 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       await Future.delayed(const Duration(seconds: 6));
     } finally {
       await dangKy.cancel();
-      try { await FlutterBluePlus.stopScan(); } catch (_) {}
+      try {
+        await FlutterBluePlus.stopScan();
+      } catch (_) {}
     }
 
     if (!mounted) return;
     if (_dsMayInTimThay.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Không tìm thấy máy in Bluetooth nào gần đây. Đảm bảo máy in đã bật và ở gần điện thoại.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Không tìm thấy máy in Bluetooth nào gần đây. Đảm bảo máy in đã bật và ở gần điện thoại.',
+          ),
+        ),
+      );
       return;
     }
     showModalBottomSheet(
       context: context,
-      builder: (_) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const Padding(padding: EdgeInsets.all(12), child: Text('Chọn máy in tìm thấy', style: TextStyle(fontWeight: FontWeight.bold))),
-            for (final kq in _dsMayInTimThay)
-              ListTile(
-                leading: const Icon(Icons.print),
-                title: Text(kq.device.platformName.isNotEmpty
-                    ? kq.device.platformName
-                    : (kq.advertisementData.advName.isNotEmpty ? kq.advertisementData.advName : '(Không có tên)')),
-                subtitle: Text(kq.device.remoteId.toString()),
-                onTap: () async {
-                  Navigator.pop(context);
-                  await _ketNoiMayIn(kq.device);
-                },
-              ),
-          ],
-        ),
-      ),
+      builder:
+          (_) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'Chọn máy in tìm thấy',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                for (final kq in _dsMayInTimThay)
+                  ListTile(
+                    leading: const StudioIcon(Icons.print),
+                    title: Text(
+                      kq.device.platformName.isNotEmpty
+                          ? kq.device.platformName
+                          : (kq.advertisementData.advName.isNotEmpty
+                              ? kq.advertisementData.advName
+                              : '(Không có tên)'),
+                    ),
+                    subtitle: Text(kq.device.remoteId.toString()),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await _ketNoiMayIn(kq.device);
+                    },
+                  ),
+              ],
+            ),
+          ),
     );
   }
 
-  Future<void> _ketNoiMayIn(BluetoothDevice thietBi, {bool luuLaiMacDinh = true}) async {
+  Future<void> _ketNoiMayIn(
+    BluetoothDevice thietBi, {
+    bool luuLaiMacDinh = true,
+  }) async {
     setState(() => _dangKetNoiMayIn = true);
     try {
       // Ngắt kết nối cũ trước (nếu có) rồi kết nối lại + tự dò đúng
@@ -277,24 +366,38 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
         await prefs.setString(_khoaTenMayInDaLuu, thietBi.platformName);
       }
       if (mounted && luuLaiMacDinh) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok
-            ? '✅ Đã kết nối: ${thietBi.platformName.isNotEmpty ? thietBi.platformName : thietBi.remoteId}'
-            : '❌ Kết nối thất bại, thử lại.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? '✅ Đã kết nối: ${thietBi.platformName.isNotEmpty ? thietBi.platformName : thietBi.remoteId}'
+                  : '❌ Kết nối thất bại, thử lại.',
+            ),
+          ),
+        );
       }
     } catch (e) {
       setState(() => _dangKetNoiMayIn = false);
       // Khi TỰ ĐỘNG kết nối lại lúc mở app mà thất bại (VD máy in đang tắt) -
       // không hiện lỗi làm phiền, chỉ im lặng - CNKD tự bấm "Kết nối" lại khi
       // cần. Chỉ hiện lỗi khi TỰ TAY bấm chọn máy in.
-      if (mounted && luuLaiMacDinh) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Lỗi kết nối: $e')));
+      if (mounted && luuLaiMacDinh)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('❌ Lỗi kết nối: $e')));
     }
   }
 
-  String _dinhDangTien(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.');
+  String _dinhDangTien(int v) => v.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (m) => '.',
+  );
 
   /// Thân phiếu chính + phần đuôi xé lưu (theo đúng yêu cầu) - CNKD tự giữ
   /// phần đuôi để ghi chú/gạch nợ khách đã thu, tách bằng đường kẻ đứt.
-  ({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) _soanNoiDungHoaDon(BillCuocKhachHang kh) {
+  ({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) _soanNoiDungHoaDon(
+    BillCuocKhachHang kh,
+  ) {
     final tongNo = kh.tongCuoc + kh.noTruoc;
     final than = [
       _DongInNhiet('VIETTEL VĨNH HƯNG', dam: true, to: true),
@@ -307,7 +410,11 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       _DongInNhiet('Nợ trước: ${_dinhDangTien(kh.noTruoc)} đ'),
       _DongInNhiet('Cước kỳ này: ${_dinhDangTien(kh.tongCuoc)} đ'),
       _DongInNhiet('------------------------------'),
-      _DongInNhiet('TỔNG THANH TOÁN: ${_dinhDangTien(tongNo)} đ', dam: true, to: true),
+      _DongInNhiet(
+        'TỔNG THANH TOÁN: ${_dinhDangTien(tongNo)} đ',
+        dam: true,
+        to: true,
+      ),
       _DongInNhiet('------------------------------'),
       _DongInNhiet('NV địa bàn: ${kh.tenTvv}'),
       _DongInNhiet('SĐT liên hệ: ${kh.soDienThoaiTvv}', dam: true),
@@ -338,9 +445,11 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// sửa (trước đó bản app và web bị LỆCH NHAU - app vẫn giữ UTF-8 trong khi
   /// web đã đổi - đây là lỗi thật khiến app "vẫn lỗi font" dù web đã sửa).
   String _boDauTiengVietChoMayIn(String s) {
-    const co = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ'
+    const co =
+        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ'
         'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ';
-    const khong = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'
+    const khong =
+        'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'
         'AAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUYYYYYD';
     final buf = StringBuffer();
     for (final ch in s.split('')) {
@@ -362,7 +471,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// sau đó chuyển ảnh thành lệnh in dạng điểm ảnh - máy in chỉ "in y hệt
   /// như ảnh", không cần hiểu chữ gì cả. NHỜ VẬY GIỜ GIỮ ĐƯỢC ĐẦY ĐỦ DẤU
   /// TIẾNG VIỆT (không cần bỏ dấu như cách in bằng chữ trước đây nữa).
-  Future<Uint8List> _taoAnhBitmapHoaDon(({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) noiDung) async {
+  Future<Uint8List> _taoAnhBitmapHoaDon(
+    ({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) noiDung,
+  ) async {
     final dsDong = [...noiDung.than, _DongInNhiet(''), ...noiDung.duoi];
     return _taoAnhTuDanhSachDong(dsDong, coLogo: true);
   }
@@ -372,7 +483,10 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// dạng điểm ảnh. Tách riêng hàm này để CÓ THỂ TEST ĐÚNG PIPELINE VẼ ẢNH
   /// THẬT với nội dung tối giản, phân biệt được lỗi nằm ở khâu VẼ ẢNH hay
   /// khâu GỬI ẢNH (xem `_inThuAnh`).
-  Future<Uint8List> _taoAnhTuDanhSachDong(List<_DongInNhiet> dsDong, {required bool coLogo}) async {
+  Future<Uint8List> _taoAnhTuDanhSachDong(
+    List<_DongInNhiet> dsDong, {
+    required bool coLogo,
+  }) async {
     const double rong = 384; // 58mm ở 203dpi - khớp đúng bản web
 
     ui.Image? logoImg;
@@ -407,23 +521,40 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
         continue;
       }
       final tp = TextPainter(
-        text: TextSpan(text: d.text, style: TextStyle(color: Colors.black, fontSize: size, fontWeight: weight)),
+        text: TextSpan(
+          text: d.text,
+          style: TextStyle(
+            color: Colors.black,
+            fontSize: size,
+            fontWeight: weight,
+          ),
+        ),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
       );
       tp.layout(maxWidth: rong - 20);
       layout.add((tp: tp, y: y));
-      y += tp.height + 10; // dùng CHIỀU CAO THẬT (đã tính đúng số dòng đã bọc chữ)
+      y +=
+          tp.height +
+          10; // dùng CHIỀU CAO THẬT (đã tính đúng số dòng đã bọc chữ)
     }
     final double cao = y + 16;
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, rong, cao));
-    canvas.drawRect(Rect.fromLTWH(0, 0, rong, cao), Paint()..color = Colors.white);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, rong, cao),
+      Paint()..color = Colors.white,
+    );
     if (logoImg != null) {
       canvas.drawImageRect(
         logoImg,
-        Rect.fromLTWH(0, 0, logoImg.width.toDouble(), logoImg.height.toDouble()),
+        Rect.fromLTWH(
+          0,
+          0,
+          logoImg.width.toDouble(),
+          logoImg.height.toDouble(),
+        ),
         Rect.fromLTWH((rong - rongLogo) / 2, 10, rongLogo, caoLogo),
         Paint(),
       );
@@ -444,11 +575,15 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     final caoInt = cao.toInt();
     final wByte = (rongInt + 7) ~/ 8;
     final duLieu = Uint8List(wByte * caoInt);
-    int soDiemDen = 0; // ĐẾM SỐ ĐIỂM ĐEN THỰC TẾ - để phát hiện ảnh trắng hoàn toàn
+    int soDiemDen =
+        0; // ĐẾM SỐ ĐIỂM ĐEN THỰC TẾ - để phát hiện ảnh trắng hoàn toàn
     for (int yy = 0; yy < caoInt; yy++) {
       for (int xx = 0; xx < rongInt; xx++) {
         final idx = (yy * rongInt + xx) * 4;
-        final r = pixels[idx], g = pixels[idx + 1], b = pixels[idx + 2], a = pixels[idx + 3];
+        final r = pixels[idx],
+            g = pixels[idx + 1],
+            b = pixels[idx + 2],
+            a = pixels[idx + 3];
         final doSang = (r + g + b) / 3;
         if (a > 128 && doSang < 180) {
           duLieu[yy * wByte + (xx >> 3)] |= (1 << (7 - (xx % 8)));
@@ -460,19 +595,38 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     // có dòng chữ không rỗng trong danh sách - đây chính là dấu hiệu lỗi ở
     // khâu VẼ ẢNH (Canvas render), không phải lỗi gửi Bluetooth.
     if (soDiemDen == 0 && dsDong.any((d) => d.text.isNotEmpty)) {
-      debugPrint('⚠️ CẢNH BÁO: ảnh vẽ ra TRẮNG HOÀN TOÀN dù có ${dsDong.length} dòng chữ - lỗi ở khâu vẽ Canvas.');
+      debugPrint(
+        '⚠️ CẢNH BÁO: ảnh vẽ ra TRẮNG HOÀN TOÀN dù có ${dsDong.length} dòng chữ - lỗi ở khâu vẽ Canvas.',
+      );
     }
 
     final bo = <int>[];
     bo.addAll([0x1B, 0x40, 0x1B, 0x61, 0x01]);
-    bo.addAll([0x1D, 0x76, 0x30, 0x00, wByte & 0xFF, (wByte >> 8) & 0xFF, caoInt & 0xFF, (caoInt >> 8) & 0xFF]);
+    bo.addAll([
+      0x1D,
+      0x76,
+      0x30,
+      0x00,
+      wByte & 0xFF,
+      (wByte >> 8) & 0xFF,
+      caoInt & 0xFF,
+      (caoInt >> 8) & 0xFF,
+    ]);
     bo.addAll(duLieu);
-    bo.addAll([0x0A, 0x0A, 0x0A, 0x0A, 0x0A]); // feed giấy trống để xé tay, không cắt tự động
+    bo.addAll([
+      0x0A,
+      0x0A,
+      0x0A,
+      0x0A,
+      0x0A,
+    ]); // feed giấy trống để xé tay, không cắt tự động
     return Uint8List.fromList(bo);
   }
 
   // ignore: unused_element
-  List<int> _taoLenhEscPos(({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) noiDung) {
+  List<int> _taoLenhEscPos(
+    ({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) noiDung,
+  ) {
     final bo = <int>[];
     bo.addAll([0x1B, 0x40]); // Reset máy in
     bo.addAll([0x1B, 0x61, 0x01]); // Căn giữa
@@ -485,6 +639,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
         if (d.dam) bo.addAll([0x1B, 0x45, 0x00]);
       }
     }
+
     inCacDong(noiDung.than);
     bo.addAll([0x0A, 0x0A]);
     inCacDong(noiDung.duoi);
@@ -504,23 +659,40 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
     final luu = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Sửa SĐT/Địa chỉ: ${kh.tenKhachHang}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: oSoDt, decoration: const InputDecoration(labelText: 'Số điện thoại khách hàng'), keyboardType: TextInputType.phone),
-              const SizedBox(height: 10),
-              TextField(controller: oDiaChi, decoration: const InputDecoration(labelText: 'Địa chỉ'), maxLines: 2),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text('Sửa SĐT/Địa chỉ: ${kh.tenKhachHang}'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: oSoDt,
+                    decoration: const InputDecoration(
+                      labelText: 'Số điện thoại khách hàng',
+                    ),
+                    keyboardType: TextInputType.phone,
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: oDiaChi,
+                    decoration: const InputDecoration(labelText: 'Địa chỉ'),
+                    maxLines: 2,
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Hủy'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Lưu'),
+              ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Lưu')),
-        ],
-      ),
     );
     if (luu != true || !mounted) return;
     final loi = await BillCuocService.suaThongTinLienHe(
@@ -529,7 +701,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       diaChiTbc: oDiaChi.text.trim(),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi == null ? '✅ Đã lưu thay đổi.' : '❌ $loi')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(loi == null ? '✅ Đã lưu thay đổi.' : '❌ $loi')),
+    );
     if (loi == null) _timKhachHang(trang: _trangHienTai);
   }
 
@@ -548,67 +722,143 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
     final luu = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('Lý do chưa thu: ${kh.tenKhachHang}'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<int?>(
-                  value: lyDoDangChon,
-                  decoration: const InputDecoration(labelText: 'Lý do chưa thu (nếu có)'),
-                  items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('-- Không ghi lý do --')),
-                    ...dsLyDo.map((ld) => DropdownMenuItem<int?>(value: ld.id, child: Text(ld.lyDo, overflow: TextOverflow.ellipsis))),
-                  ],
-                  onChanged: (v) => setDialogState(() => lyDoDangChon = v),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: oMoTaLyDo,
-                  decoration: const InputDecoration(labelText: 'Mô tả chi tiết', hintText: 'VD: Đã liên hệ 2 lần, khách hẹn thứ 6 tuần sau'),
-                  maxLines: 2,
-                ),
-                const Divider(height: 24),
-                Row(children: const [Icon(Icons.history, size: 16), SizedBox(width: 6), Text('Lịch sử cập nhật (ai đã cập nhật, khi nào)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13))]),
-                const SizedBox(height: 6),
-                if (lichSu.isEmpty)
-                  const Text('Chưa có lượt cập nhật nào.', style: TextStyle(fontSize: 12, color: Colors.grey))
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: lichSu.map((ls) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: RichText(
-                            text: TextSpan(
-                              style: TextStyle(fontSize: 12, color: context.mauChuChinh),
-                              children: [
-                                TextSpan(text: '${ls['nguoi_cap_nhat']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: ' đã đổi ${ls['truong']} — ${ls['thoi_gian']}\n'),
-                                TextSpan(text: ls['gia_tri_cu'], style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey)),
-                                const TextSpan(text: '  →  '),
-                                TextSpan(text: ls['gia_tri_moi'], style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600)),
-                              ],
+      builder:
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (context, setDialogState) => AlertDialog(
+                  title: Text('Lý do chưa thu: ${kh.tenKhachHang}'),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DropdownButtonFormField<int?>(
+                          value: lyDoDangChon,
+                          decoration: const InputDecoration(
+                            labelText: 'Lý do chưa thu (nếu có)',
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('-- Không ghi lý do --'),
+                            ),
+                            ...dsLyDo.map(
+                              (ld) => DropdownMenuItem<int?>(
+                                value: ld.id,
+                                child: Text(
+                                  ld.lyDo,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged:
+                              (v) => setDialogState(() => lyDoDangChon = v),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: oMoTaLyDo,
+                          decoration: const InputDecoration(
+                            labelText: 'Mô tả chi tiết',
+                            hintText:
+                                'VD: Đã liên hệ 2 lần, khách hẹn thứ 6 tuần sau',
+                          ),
+                          maxLines: 2,
+                        ),
+                        const Divider(height: 24),
+                        Row(
+                          children: const [
+                            StudioIcon(Icons.history, size: 16),
+                            SizedBox(width: 6),
+                            Text(
+                              'Lịch sử cập nhật (ai đã cập nhật, khi nào)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (lichSu.isEmpty)
+                          const Text(
+                            'Chưa có lượt cập nhật nào.',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          )
+                        else
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 180),
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children:
+                                    lichSu
+                                        .map(
+                                          (ls) => Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 8,
+                                            ),
+                                            child: RichText(
+                                              text: TextSpan(
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: context.mauChuChinh,
+                                                ),
+                                                children: [
+                                                  TextSpan(
+                                                    text:
+                                                        '${ls['nguoi_cap_nhat']}',
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                  TextSpan(
+                                                    text:
+                                                        ' đã đổi ${ls['truong']} — ${ls['thoi_gian']}\n',
+                                                  ),
+                                                  TextSpan(
+                                                    text: ls['gia_tri_cu'],
+                                                    style: const TextStyle(
+                                                      decoration:
+                                                          TextDecoration
+                                                              .lineThrough,
+                                                      color: Colors.grey,
+                                                    ),
+                                                  ),
+                                                  const TextSpan(text: '  →  '),
+                                                  TextSpan(
+                                                    text: ls['gia_tri_moi'],
+                                                    style: const TextStyle(
+                                                      color: Colors.green,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                              ),
                             ),
                           ),
-                        )).toList(),
-                      ),
+                      ],
                     ),
                   ),
-              ],
-            ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Hủy'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Lưu'),
+                    ),
+                  ],
+                ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Lưu')),
-          ],
-        ),
-      ),
     );
     if (luu != true || !mounted) return;
     final loi = await BillCuocService.capNhatLyDoChuaThu(
@@ -617,7 +867,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       moTaLyDo: oMoTaLyDo.text.trim(),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi == null ? '✅ Đã lưu thay đổi.' : '❌ $loi')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(loi == null ? '✅ Đã lưu thay đổi.' : '❌ $loi')),
+    );
     if (loi == null) _timKhachHang(trang: _trangHienTai);
   }
 
@@ -626,26 +878,39 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     final toanBo = [...noiDung.than, _DongInNhiet(''), ...noiDung.duoi];
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Xem trước nội dung in'),
-        content: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Image.memory(base64Decode(_logoVietTelBase64), width: 140),
-            const SizedBox(height: 10),
-            Text(
-              toanBo.map((d) => d.text).join('\n'),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+      builder:
+          (_) => AlertDialog(
+            title: const Text('Xem trước nội dung in'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.memory(base64Decode(_logoVietTelBase64), width: 140),
+                  const SizedBox(height: 10),
+                  Text(
+                    toanBo.map((d) => d.text).join('\n'),
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng')),
-          FilledButton(
-            onPressed: () { Navigator.pop(context); _inHoaDonNhiet(kh); },
-            child: const Text('In ngay'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Đóng'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _inHoaDonNhiet(kh);
+                },
+                child: const Text('In ngay'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -657,7 +922,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   Future<bool> _ngatRoiKetNoiLai(BluetoothDevice? thietBi) async {
     final device = thietBi ?? _mayInDangKetNoi;
     if (device == null) return false;
-    try { await device.disconnect(); } catch (_) {}
+    try {
+      await device.disconnect();
+    } catch (_) {}
     await Future.delayed(const Duration(milliseconds: 200));
     try {
       await device.connect(timeout: const Duration(seconds: 10));
@@ -696,24 +963,41 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// bản Web đã chứng minh in ổn định (`KICH_THUOC_GOI = 100` trong
   /// in-nhiet.js) - BLE có giới hạn kích thước gói tin (MTU) nhỏ hơn nhiều
   /// so với Bluetooth cổ điển, gói quá lớn dễ bị từ chối hoặc cắt mất.
-  Future<int> _guiByteChiaGoiDemSo(List<int> duLieu, {int kichThuocGoi = 100, int treGiuaGoiMs = 15}) async {
+  Future<int> _guiByteChiaGoiDemSo(
+    List<int> duLieu, {
+    int kichThuocGoi = 100,
+    int treGiuaGoiMs = 15,
+  }) async {
     if (_dacTinhIn == null) return 0;
     int daGui = 0;
     for (int i = 0; i < duLieu.length; i += kichThuocGoi) {
-      final ketThuc = (i + kichThuocGoi < duLieu.length) ? i + kichThuocGoi : duLieu.length;
+      final ketThuc =
+          (i + kichThuocGoi < duLieu.length) ? i + kichThuocGoi : duLieu.length;
       try {
-        await _dacTinhIn!.write(duLieu.sublist(i, ketThuc), withoutResponse: false);
+        await _dacTinhIn!.write(
+          duLieu.sublist(i, ketThuc),
+          withoutResponse: false,
+        );
       } catch (_) {
         return daGui;
       }
       daGui = ketThuc;
-      if (ketThuc < duLieu.length) await Future.delayed(Duration(milliseconds: treGiuaGoiMs));
+      if (ketThuc < duLieu.length)
+        await Future.delayed(Duration(milliseconds: treGiuaGoiMs));
     }
     return daGui;
   }
 
-  Future<bool> _guiByteChiaGoi(List<int> duLieu, {int kichThuocGoi = 100, int treGiuaGoiMs = 15}) async {
-    final daGui = await _guiByteChiaGoiDemSo(duLieu, kichThuocGoi: kichThuocGoi, treGiuaGoiMs: treGiuaGoiMs);
+  Future<bool> _guiByteChiaGoi(
+    List<int> duLieu, {
+    int kichThuocGoi = 100,
+    int treGiuaGoiMs = 15,
+  }) async {
+    final daGui = await _guiByteChiaGoiDemSo(
+      duLieu,
+      kichThuocGoi: kichThuocGoi,
+      treGiuaGoiMs: treGiuaGoiMs,
+    );
     return daGui == duLieu.length;
   }
 
@@ -745,14 +1029,22 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
   Future<void> _inHoaDonNhiet(BillCuocKhachHang kh) async {
     if (_mayInDangKetNoi == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng kết nối máy in trước.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng kết nối máy in trước.')),
+      );
       return;
     }
     final ok = await _inHoaDonNhietTra(kh);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok
-          ? '✅ Đã gửi lệnh in.'
-          : '❌ Gửi lệnh in thất bại. Đã tự dọn lại bộ đệm máy in - thử bấm in lại lần nữa; nếu vẫn lỗi, kiểm tra còn giấy/còn pin không.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? '✅ Đã gửi lệnh in.'
+                : '❌ Gửi lệnh in thất bại. Đã tự dọn lại bộ đệm máy in - thử bấm in lại lần nữa; nếu vẫn lỗi, kiểm tra còn giấy/còn pin không.',
+          ),
+        ),
+      );
     }
   }
 
@@ -768,7 +1060,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
       var daGui = await _guiByteChiaGoiDemSo(lenh);
       if (daGui == lenh.length) {
-        await BillCuocService.ghiLogInNhiet(kh.id); // đồng bộ "đã in" với bản web
+        await BillCuocService.ghiLogInNhiet(
+          kh.id,
+        ); // đồng bộ "đã in" với bản web
         return true;
       }
 
@@ -804,13 +1098,20 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// trước khi nhận hóa đơn tiếp theo. Hiện tiến độ trực tiếp trên nút bấm.
   Future<void> _inNhietHangLoat() async {
     if (_mayInDangKetNoi == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng kết nối máy in trước.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng kết nối máy in trước.')),
+      );
       return;
     }
-    final dsKhachDaChon = _dsKhachHang.where((kh) => _idDaChon.contains(kh.id)).toList();
+    final dsKhachDaChon =
+        _dsKhachHang.where((kh) => _idDaChon.contains(kh.id)).toList();
     if (dsKhachDaChon.isEmpty) return;
 
-    setState(() { _dangInHangLoat = true; _khachDangInHangLoat = 0; _tongKhachInHangLoat = dsKhachDaChon.length; });
+    setState(() {
+      _dangInHangLoat = true;
+      _khachDangInHangLoat = 0;
+      _tongKhachInHangLoat = dsKhachDaChon.length;
+    });
     var soThanhCong = 0;
     final dsLoi = <String>[];
     for (final kh in dsKhachDaChon) {
@@ -829,21 +1130,33 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     }
 
     if (!mounted) return;
-    setState(() { _dangInHangLoat = false; _idDaChon.clear(); });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(dsLoi.isEmpty
-          ? '✅ Đã in xong $soThanhCong/${dsKhachDaChon.length} khách.'
-          : '⚠️ In được $soThanhCong/${dsKhachDaChon.length} khách. Lỗi: ${dsLoi.join(", ")}'),
-      duration: const Duration(seconds: 5),
-    ));
+    setState(() {
+      _dangInHangLoat = false;
+      _idDaChon.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          dsLoi.isEmpty
+              ? '✅ Đã in xong $soThanhCong/${dsKhachDaChon.length} khách.'
+              : '⚠️ In được $soThanhCong/${dsKhachDaChon.length} khách. Lỗi: ${dsLoi.join(", ")}',
+        ),
+        duration: const Duration(seconds: 5),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+
         title: const Text('Bill cước & Thông báo nợ'),
-        backgroundColor: const Color(0xFFEE0033),
+        backgroundColor: Appearance.of(context).primary,
         foregroundColor: Colors.white,
       ),
       body: Column(
@@ -861,14 +1174,31 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
   Widget _khungBoLoc() {
     String kyHienTai = '--';
-    for (final k in _dsKy) { if (k.id == _kyIdDangChon) { kyHienTai = k.tenKy; break; } }
+    for (final k in _dsKy) {
+      if (k.id == _kyIdDangChon) {
+        kyHienTai = k.tenKy;
+        break;
+      }
+    }
     String tvvHienTai = 'Tất cả CNKD';
     if (_tvvDangChon != null) {
       tvvHienTai = _tvvDangChon!;
-      for (final t in _dsTvv) { if (t.maTvv == _tvvDangChon) { tvvHienTai = t.tenTvv.isEmpty ? t.maTvv : t.tenTvv; break; } }
+      for (final t in _dsTvv) {
+        if (t.maTvv == _tvvDangChon) {
+          tvvHienTai = t.tenTvv.isEmpty ? t.maTvv : t.tenTvv;
+          break;
+        }
+      }
     }
-    final trangThaiHienTai = _daThuDangChon == null ? 'Tất cả trạng thái' : (_daThuDangChon! ? 'Đã thu' : 'Chưa thu');
-    final tomTatLyDo = switch (_locLyDoDangChon) { 'da' => ' · Đã có lý do', 'chua' => ' · Chưa có lý do', _ => '' };
+    final trangThaiHienTai =
+        _daThuDangChon == null
+            ? 'Tất cả trạng thái'
+            : (_daThuDangChon! ? 'Đã thu' : 'Chưa thu');
+    final tomTatLyDo = switch (_locLyDoDangChon) {
+      'da' => ' · Đã có lý do',
+      'chua' => ' · Chưa có lý do',
+      _ => '',
+    };
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
@@ -882,66 +1212,147 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(children: [
-                const Icon(Icons.filter_list, size: 18, color: Colors.grey),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text('$kyHienTai · $tvvHienTai · $trangThaiHienTai$tomTatLyDo', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: context.mauChuChinh)),
-                ),
-                Icon(_boLocMoRong ? Icons.expand_less : Icons.expand_more, color: Colors.grey),
-              ]),
+              child: Row(
+                children: [
+                  const StudioIcon(
+                    Icons.filter_list,
+                    size: 18,
+                    color: Colors.grey,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '$kyHienTai · $tvvHienTai · $trangThaiHienTai$tomTatLyDo',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.mauChuChinh,
+                      ),
+                    ),
+                  ),
+                  StudioIcon(
+                    _boLocMoRong ? Icons.expand_less : Icons.expand_more,
+                    color: Colors.grey,
+                  ),
+                ],
+              ),
             ),
           ),
           if (_boLocMoRong) ...[
             const SizedBox(height: 4),
-            Row(children: [
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  value: _kyIdDangChon,
-                  decoration: const InputDecoration(labelText: 'Kỳ cước', isDense: true, border: OutlineInputBorder()),
-                  items: _dsKy.map((k) => DropdownMenuItem(value: k.id, child: Text(k.tenKy))).toList(),
-                  onChanged: (v) { setState(() { _kyIdDangChon = v; _tvvDangChon = null; _idDaChon.clear(); }); _timKhachHang(); },
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    value: _kyIdDangChon,
+                    decoration: const InputDecoration(
+                      labelText: 'Kỳ cước',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items:
+                        _dsKy
+                            .map(
+                              (k) => DropdownMenuItem(
+                                value: k.id,
+                                child: Text(k.tenKy),
+                              ),
+                            )
+                            .toList(),
+                    onChanged: (v) {
+                      setState(() {
+                        _kyIdDangChon = v;
+                        _tvvDangChon = null;
+                        _idDaChon.clear();
+                      });
+                      _timKhachHang();
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  value: _tvvDangChon,
-                  decoration: const InputDecoration(labelText: 'CNKD', isDense: true, border: OutlineInputBorder()),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('-- Tất cả --')),
-                    ..._dsTvv.map((t) => DropdownMenuItem(value: t.maTvv, child: Text(t.tenTvv.isEmpty ? t.maTvv : t.tenTvv))),
-                  ],
-                  onChanged: (v) { setState(() => _tvvDangChon = v); _timKhachHang(); },
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _tvvDangChon,
+                    decoration: const InputDecoration(
+                      labelText: 'CNKD',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('-- Tất cả --'),
+                      ),
+                      ..._dsTvv.map(
+                        (t) => DropdownMenuItem(
+                          value: t.maTvv,
+                          child: Text(t.tenTvv.isEmpty ? t.maTvv : t.tenTvv),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _tvvDangChon = v);
+                      _timKhachHang();
+                    },
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             const SizedBox(height: 8),
-            Row(children: [
-              Expanded(
-                child: DropdownButtonFormField<bool?>(
-                  value: _daThuDangChon,
-                  decoration: const InputDecoration(labelText: 'Trạng thái thu', isDense: true, border: OutlineInputBorder()),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('-- Tất cả --')),
-                    DropdownMenuItem(value: false, child: Text('Chưa thu')),
-                    DropdownMenuItem(value: true, child: Text('Đã thu')),
-                  ],
-                  onChanged: (v) { setState(() => _daThuDangChon = v); _timKhachHang(); },
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<bool?>(
+                    value: _daThuDangChon,
+                    decoration: const InputDecoration(
+                      labelText: 'Trạng thái thu',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: null,
+                        child: Text('-- Tất cả --'),
+                      ),
+                      DropdownMenuItem(value: false, child: Text('Chưa thu')),
+                      DropdownMenuItem(value: true, child: Text('Đã thu')),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _daThuDangChon = v);
+                      _timKhachHang();
+                    },
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             const SizedBox(height: 8),
             // Lọc theo tình trạng lý do chưa thu - 3 trạng thái, ĐỒNG BỘ với
             // bản web. Chọn "Đã cập nhật"/"Chưa cập nhật" tự động ép trạng
             // thái về "Chưa thu" (lý do chỉ có ý nghĩa với khách chưa thu).
-            Text('Lý do chưa thu', style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w600)),
+            Text(
+              'Lý do chưa thu',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey.shade600,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 4),
             SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: '', label: Text('Tất cả', style: TextStyle(fontSize: 12))),
-                ButtonSegment(value: 'da', label: Text('Đã cập nhật', style: TextStyle(fontSize: 12))),
-                ButtonSegment(value: 'chua', label: Text('Chưa cập nhật', style: TextStyle(fontSize: 12))),
+                ButtonSegment(
+                  value: '',
+                  label: Text('Tất cả', style: TextStyle(fontSize: 12)),
+                ),
+                ButtonSegment(
+                  value: 'da',
+                  label: Text('Đã cập nhật', style: TextStyle(fontSize: 12)),
+                ),
+                ButtonSegment(
+                  value: 'chua',
+                  label: Text('Chưa cập nhật', style: TextStyle(fontSize: 12)),
+                ),
               ],
               selected: {_locLyDoDangChon},
               onSelectionChanged: (s) {
@@ -961,14 +1372,23 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
               hintText: 'Tìm theo tên khách hàng, số thuê bao, SĐT...',
               isDense: true,
               border: const OutlineInputBorder(),
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _oTimKiem.clear(); _timKhachHang(); }),
+              prefixIcon: const StudioIcon(Icons.search),
+              suffixIcon: IconButton(
+                icon: const StudioIcon(Icons.clear),
+                onPressed: () {
+                  _oTimKiem.clear();
+                  _timKhachHang();
+                },
+              ),
             ),
             onChanged: (_) {
               // Trì hoãn 500ms sau khi gõ xong mới thật sự tìm - tránh gọi API
               // liên tục theo từng ký tự gõ (giật/lag), vẫn cảm giác "tự tìm".
               _hienGioTimKiem?.cancel();
-              _hienGioTimKiem = Timer(const Duration(milliseconds: 500), _timKhachHang);
+              _hienGioTimKiem = Timer(
+                const Duration(milliseconds: 500),
+                _timKhachHang,
+              );
             },
             onSubmitted: (_) => _timKhachHang(),
           ),
@@ -989,19 +1409,33 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       bo.addAll(utf8.encode('${DateTime.now()}\n\n\n'));
 
       if (!await _damBaoConKetNoi()) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ In thử: mất kết nối, không kết nối lại được.')));
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('❌ In thử: mất kết nối, không kết nối lại được.'),
+            ),
+          );
         return;
       }
       final daGui = await _guiByteChiaGoiDemSo(bo);
       final ok = daGui == bo.length;
       if (!ok) await _buDuByteConThieu(bo.length - daGui);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok
-            ? '✅ In thử thành công.'
-            : '❌ In thử thất bại - đã tự dọn bộ đệm, thử bấm lại lần nữa.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? '✅ In thử thành công.'
+                  : '❌ In thử thất bại - đã tự dọn bộ đệm, thử bấm lại lần nữa.',
+            ),
+          ),
+        );
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Lỗi khi in thử: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('❌ Lỗi khi in thử: $e')));
     }
   }
 
@@ -1016,23 +1450,34 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   Future<void> _inThuAnh() async {
     if (_mayInDangKetNoi == null) return;
     try {
-      final lenh = await _taoAnhTuDanhSachDong(
-        [_DongInNhiet('TEST ANH 123', dam: true, to: true)],
-        coLogo: false,
-      );
+      final lenh = await _taoAnhTuDanhSachDong([
+        _DongInNhiet('TEST ANH 123', dam: true, to: true),
+      ], coLogo: false);
       if (!await _damBaoConKetNoi()) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ Test in ảnh: mất kết nối.')));
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('❌ Test in ảnh: mất kết nối.')),
+          );
         return;
       }
       final daGui = await _guiByteChiaGoiDemSo(lenh);
       final ok = daGui == lenh.length;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok
-            ? 'Đã gửi xong - kiểm tra giấy: có hiện chữ "TEST ANH 123" không?'
-            : '❌ Gửi dở dang ($daGui/${lenh.length} byte) - chưa kết luận được, thử lại.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? 'Đã gửi xong - kiểm tra giấy: có hiện chữ "TEST ANH 123" không?'
+                  : '❌ Gửi dở dang ($daGui/${lenh.length} byte) - chưa kết luận được, thử lại.',
+            ),
+          ),
+        );
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Lỗi khi test in ảnh: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('❌ Lỗi khi test in ảnh: $e')));
     }
   }
 
@@ -1044,45 +1489,73 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   Future<void> _resetMayIn() async {
     if (_mayInDangKetNoi == null) return;
     if (!await _damBaoConKetNoi()) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ Mất kết nối, không kết nối lại được.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('❌ Mất kết nối, không kết nối lại được.'),
+          ),
+        );
       return;
     }
     // 70KB đệm rỗng - vượt qua cả hóa đơn nặng nhất mà app từng gửi (~30KB),
     // đảm bảo xóa sạch mọi ảnh dở dang còn sót trong bộ đếm của máy in.
     await _guiByteChiaGoiDemSo(List<int>.filled(70000, 0x00));
     await _guiByteChiaGoi(Uint8List.fromList([0x1B, 0x40]));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Đã gửi lệnh dọn bộ đệm máy in. Thử in lại xem đã hết lỗi chưa.')));
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '✅ Đã gửi lệnh dọn bộ đệm máy in. Thử in lại xem đã hết lỗi chưa.',
+          ),
+        ),
+      );
   }
 
   Widget _khungMayIn() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
-      child: Row(children: [
-        Icon(Icons.bluetooth, color: _mayInDangKetNoi != null ? Colors.blue : Colors.grey),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            _mayInDangKetNoi != null ? 'Máy in: ${_mayInDangKetNoi!.platformName.isNotEmpty ? _mayInDangKetNoi!.platformName : _mayInDangKetNoi!.remoteId}' : 'Chưa kết nối máy in nhiệt',
-            style: const TextStyle(fontSize: 12.5),
-            overflow: TextOverflow.ellipsis,
+      decoration: BoxDecoration(
+        color: Colors.blue.shade50,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          StudioIcon(
+            Icons.bluetooth,
+            color: _mayInDangKetNoi != null ? Colors.blue : Colors.grey,
           ),
-        ),
-        if (_mayInDangKetNoi != null)
-          TextButton(onPressed: _inThu, child: const Text('In thử')),
-        if (_mayInDangKetNoi != null)
-          TextButton(onPressed: _inThuAnh, child: const Text('Test in ảnh')),
-        if (_mayInDangKetNoi != null)
-          TextButton(onPressed: _resetMayIn, child: const Text('Reset máy in')),
-        TextButton(
-          onPressed: _dangKetNoiMayIn ? null : _chonMayIn,
-          child: Text(_dangKetNoiMayIn ? 'Đang kết nối...' : (_mayInDangKetNoi != null ? 'Đổi máy in' : 'Kết nối')),
-        ),
-      ]),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              _mayInDangKetNoi != null
+                  ? 'Máy in: ${_mayInDangKetNoi!.platformName.isNotEmpty ? _mayInDangKetNoi!.platformName : _mayInDangKetNoi!.remoteId}'
+                  : 'Chưa kết nối máy in nhiệt',
+              style: const TextStyle(fontSize: 12.5),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (_mayInDangKetNoi != null)
+            TextButton(onPressed: _inThu, child: const Text('In thử')),
+          if (_mayInDangKetNoi != null)
+            TextButton(onPressed: _inThuAnh, child: const Text('Test in ảnh')),
+          if (_mayInDangKetNoi != null)
+            TextButton(
+              onPressed: _resetMayIn,
+              child: const Text('Reset máy in'),
+            ),
+          TextButton(
+            onPressed: _dangKetNoiMayIn ? null : _chonMayIn,
+            child: Text(
+              _dangKetNoiMayIn
+                  ? 'Đang kết nối...'
+                  : (_mayInDangKetNoi != null ? 'Đổi máy in' : 'Kết nối'),
+            ),
+          ),
+        ],
+      ),
     );
   }
-
 
   Widget _danhSachKhachHang() {
     if (_dsKhachHang.isEmpty && !_dangTai) {
@@ -1091,9 +1564,14 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
         child: ListView(
           children: const [
             SizedBox(height: 120),
-            Icon(Icons.search_off, size: 48, color: Colors.grey),
+            StudioIcon(Icons.search_off, size: 48, color: Colors.grey),
             SizedBox(height: 8),
-            Center(child: Text('Không tìm thấy khách hàng nào.', style: TextStyle(color: Colors.grey))),
+            Center(
+              child: Text(
+                'Không tìm thấy khách hàng nào.',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ),
           ],
         ),
       );
@@ -1101,92 +1579,203 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     return RefreshIndicator(
       onRefresh: _timKhachHang,
       child: ListView.builder(
-      itemCount: _dsKhachHang.length,
-      itemBuilder: (_, i) {
-        final kh = _dsKhachHang[i];
-        final daChon = _idDaChon.contains(kh.id);
-        return CheckboxListTile(
-          value: daChon,
-          onChanged: (v) => setState(() { v == true ? _idDaChon.add(kh.id) : _idDaChon.remove(kh.id); }),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Tên khách hàng chiếm TRỌN 1 dòng riêng - LỖI THẬT ĐÃ GẶP: nhét
-              // chung 1 hàng với 3 huy hiệu (Đã/Chưa thu, Bill, Nhiệt) khiến
-              // phần chữ tên bị co lại quá hẹp, tên dài (VD "Bộ Chỉ Huy Quân Sự
-              // Tỉnh") bị xuống dòng từng chữ một, cực kỳ khó nhìn. Giờ tên
-              // luôn đủ rộng cả dòng, cắt "..." nếu quá dài thay vì xuống dòng.
-              Text(kh.tenKhachHang, style: const TextStyle(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 3),
-              // Các huy hiệu chuyển XUỐNG DÒNG RIÊNG, dùng Wrap để tự xuống
-              // dòng tiếp nếu màn hình quá hẹp không đủ chỗ cho cả 3 huy hiệu.
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: kh.daThu ? Colors.green.shade100 : Colors.orange.shade100, borderRadius: BorderRadius.circular(4)),
-                    child: Text(kh.daThu ? 'Đã thu' : 'Chưa thu', style: TextStyle(fontSize: 11, color: kh.daThu ? Colors.green.shade800 : Colors.orange.shade900, fontWeight: FontWeight.bold)),
-                  ),
-                  if (kh.soLanDaInBill > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.green.shade100, borderRadius: BorderRadius.circular(4)),
-                      child: Text('Bill x${kh.soLanDaInBill}', style: TextStyle(fontSize: 11, color: Colors.green.shade800, fontWeight: FontWeight.bold)),
-                    ),
-                  if (kh.soLanDaInNhiet > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.blue.shade100, borderRadius: BorderRadius.circular(4)),
-                      child: Text('Nhiệt x${kh.soLanDaInNhiet}', style: TextStyle(fontSize: 11, color: Colors.blue.shade800, fontWeight: FontWeight.bold)),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${kh.soTb} · ${kh.tenTvv}\n${_dinhDangTien(kh.tongCuoc)}đ'
-                  '${kh.noTruoc > 0 ? ' · Nợ trước: ${_dinhDangTien(kh.noTruoc)}đ' : ''}'),
-              // Badge lý do chưa thu + màu theo mức độ rủi ro - ĐỒNG BỘ với
-              // bản web (chỉ hiện khi khách CHƯA thu và ĐÃ có lý do).
-              if (!kh.daThu && kh.tenLyDo != null && kh.tenLyDo!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Builder(builder: (context) {
-                    final rr = nhanMucDoRuiRo(kh.mucDoRuiRo);
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: Color(rr.mau).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                      child: Text('${kh.tenLyDo} · RR: ${rr.nhan}', style: TextStyle(fontSize: 11, color: Color(rr.mau), fontWeight: FontWeight.w600)),
-                    );
-                  }),
+        itemCount: _dsKhachHang.length,
+        itemBuilder: (_, i) {
+          final kh = _dsKhachHang[i];
+          final daChon = _idDaChon.contains(kh.id);
+          return CheckboxListTile(
+            value: daChon,
+            onChanged:
+                (v) => setState(() {
+                  v == true ? _idDaChon.add(kh.id) : _idDaChon.remove(kh.id);
+                }),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Tên khách hàng chiếm TRỌN 1 dòng riêng - LỖI THẬT ĐÃ GẶP: nhét
+                // chung 1 hàng với 3 huy hiệu (Đã/Chưa thu, Bill, Nhiệt) khiến
+                // phần chữ tên bị co lại quá hẹp, tên dài (VD "Bộ Chỉ Huy Quân Sự
+                // Tỉnh") bị xuống dòng từng chữ một, cực kỳ khó nhìn. Giờ tên
+                // luôn đủ rộng cả dòng, cắt "..." nếu quá dài thay vì xuống dòng.
+                Text(
+                  kh.tenKhachHang,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-            ],
-          ),
-          isThreeLine: true,
-          secondary: PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            onSelected: (chon) {
-              switch (chon) {
-                case 'sua': _suaThongTinLienHe(kh); break;
-                case 'ly_do': _capNhatLyDoChuaThu(kh); break;
-                case 'xem': _xemTruocHoaDon(kh); break;
-                case 'in': _inHoaDonNhiet(kh); break;
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'sua', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Sửa SĐT/địa chỉ'), contentPadding: EdgeInsets.zero, dense: true)),
-              const PopupMenuItem(value: 'ly_do', child: ListTile(leading: Icon(Icons.comment_outlined), title: Text('Lý do chưa thu'), contentPadding: EdgeInsets.zero, dense: true)),
-              const PopupMenuItem(value: 'xem', child: ListTile(leading: Icon(Icons.visibility), title: Text('Xem trước hóa đơn nhiệt'), contentPadding: EdgeInsets.zero, dense: true)),
-              const PopupMenuItem(value: 'in', child: ListTile(leading: Icon(Icons.print), title: Text('In nhiệt khách này'), contentPadding: EdgeInsets.zero, dense: true)),
-            ],
-          ),
-        );
-      },
+                const SizedBox(height: 3),
+                // Các huy hiệu chuyển XUỐNG DÒNG RIÊNG, dùng Wrap để tự xuống
+                // dòng tiếp nếu màn hình quá hẹp không đủ chỗ cho cả 3 huy hiệu.
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            kh.daThu
+                                ? Colors.green.shade100
+                                : Colors.orange.shade100,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        kh.daThu ? 'Đã thu' : 'Chưa thu',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color:
+                              kh.daThu
+                                  ? Colors.green.shade800
+                                  : Colors.orange.shade900,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (kh.soLanDaInBill > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade100,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Bill x${kh.soLanDaInBill}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.green.shade800,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    if (kh.soLanDaInNhiet > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade100,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Nhiệt x${kh.soLanDaInNhiet}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.blue.shade800,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${kh.soTb} · ${kh.tenTvv}\n${_dinhDangTien(kh.tongCuoc)}đ'
+                  '${kh.noTruoc > 0 ? ' · Nợ trước: ${_dinhDangTien(kh.noTruoc)}đ' : ''}',
+                ),
+                // Badge lý do chưa thu + màu theo mức độ rủi ro - ĐỒNG BỘ với
+                // bản web (chỉ hiện khi khách CHƯA thu và ĐÃ có lý do).
+                if (!kh.daThu && kh.tenLyDo != null && kh.tenLyDo!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Builder(
+                      builder: (context) {
+                        final rr = nhanMucDoRuiRo(kh.mucDoRuiRo);
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Color(rr.mau).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${kh.tenLyDo} · RR: ${rr.nhan}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(rr.mau),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+            isThreeLine: true,
+            secondary: PopupMenuButton<String>(
+              icon: const StudioIcon(Icons.more_vert),
+              onSelected: (chon) {
+                switch (chon) {
+                  case 'sua':
+                    _suaThongTinLienHe(kh);
+                    break;
+                  case 'ly_do':
+                    _capNhatLyDoChuaThu(kh);
+                    break;
+                  case 'xem':
+                    _xemTruocHoaDon(kh);
+                    break;
+                  case 'in':
+                    _inHoaDonNhiet(kh);
+                    break;
+                }
+              },
+              itemBuilder:
+                  (_) => [
+                    const PopupMenuItem(
+                      value: 'sua',
+                      child: ListTile(
+                        leading: StudioIcon(Icons.edit_outlined),
+                        title: Text('Sửa SĐT/địa chỉ'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'ly_do',
+                      child: ListTile(
+                        leading: StudioIcon(Icons.comment_outlined),
+                        title: Text('Lý do chưa thu'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'xem',
+                      child: ListTile(
+                        leading: StudioIcon(Icons.visibility),
+                        title: Text('Xem trước hóa đơn nhiệt'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'in',
+                      child: ListTile(
+                        leading: StudioIcon(Icons.print),
+                        title: Text('In nhiệt khách này'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                  ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1195,17 +1784,29 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
       color: context.mauNenO,
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(
-          icon: const Icon(Icons.chevron_left),
-          onPressed: _trangHienTai > 1 ? () => _timKhachHang(trang: _trangHienTai - 1) : null,
-        ),
-        Text('Trang $_trangHienTai / $_tongSoTrang', style: const TextStyle(fontWeight: FontWeight.w600)),
-        IconButton(
-          icon: const Icon(Icons.chevron_right),
-          onPressed: _trangHienTai < _tongSoTrang ? () => _timKhachHang(trang: _trangHienTai + 1) : null,
-        ),
-      ]),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            icon: const StudioIcon(Icons.chevron_left),
+            onPressed:
+                _trangHienTai > 1
+                    ? () => _timKhachHang(trang: _trangHienTai - 1)
+                    : null,
+          ),
+          Text(
+            'Trang $_trangHienTai / $_tongSoTrang',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          IconButton(
+            icon: const StudioIcon(Icons.chevron_right),
+            onPressed:
+                _trangHienTai < _tongSoTrang
+                    ? () => _timKhachHang(trang: _trangHienTai + 1)
+                    : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -1213,63 +1814,93 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (_idDaChon.isNotEmpty && _mayInDangKetNoi != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Colors.blue.shade700),
-                  icon: _dangInHangLoat
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.print, size: 18),
-                  label: Text(_dangInHangLoat
-                      ? 'Đang in $_khachDangInHangLoat/$_tongKhachInHangLoat...'
-                      : 'In nhiệt ${_idDaChon.length} khách đã chọn'),
-                  onPressed: _dangInHangLoat ? null : _inNhietHangLoat,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_idDaChon.isNotEmpty && _mayInDangKetNoi != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.blue.shade700,
+                    ),
+                    icon:
+                        _dangInHangLoat
+                            ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                            : const StudioIcon(Icons.print, size: 18),
+                    label: Text(
+                      _dangInHangLoat
+                          ? 'Đang in $_khachDangInHangLoat/$_tongKhachInHangLoat...'
+                          : 'In nhiệt ${_idDaChon.length} khách đã chọn',
+                    ),
+                    onPressed: _dangInHangLoat ? null : _inNhietHangLoat,
+                  ),
                 ),
               ),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const StudioIcon(Icons.print, size: 18),
+                    label: const Text('Thông báo cước'),
+                    onPressed:
+                        _dangMoTrinhDuyet
+                            ? null
+                            : () => _chonKieuXuat('in_bill', 'Thông báo cước'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFB71C1C),
+                    ),
+                    icon: const StudioIcon(Icons.warning_amber, size: 18),
+                    label: const Text('Thông báo nợ'),
+                    onPressed:
+                        _dangMoTrinhDuyet
+                            ? null
+                            : () =>
+                                _chonKieuXuat('in_thongbao', 'Thông báo nợ'),
+                  ),
+                ),
+              ],
             ),
-          Row(children: [
-            Expanded(
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.print, size: 18),
-                label: const Text('Thông báo cước'),
-                onPressed: _dangMoTrinhDuyet ? null : () => _chonKieuXuat('in_bill', 'Thông báo cước'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.green.shade800,
+                ),
+                icon: const StudioIcon(Icons.file_download, size: 18),
+                label: const Text('Xuất Excel danh sách đang lọc'),
+                onPressed: _kyIdDangChon == null ? null : _xuatExcel,
               ),
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB71C1C)),
-                icon: const Icon(Icons.warning_amber, size: 18),
-                label: const Text('Thông báo nợ'),
-                onPressed: _dangMoTrinhDuyet ? null : () => _chonKieuXuat('in_thongbao', 'Thông báo nợ'),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFB8860B),
+                ),
+                icon: const StudioIcon(Icons.comment_outlined, size: 18),
+                label: const Text('Xuất Excel KH đã cập nhật lý do'),
+                onPressed: _kyIdDangChon == null ? null : _xuatExcelLyDo,
               ),
             ),
-          ]),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.green.shade800),
-              icon: const Icon(Icons.file_download, size: 18),
-              label: const Text('Xuất Excel danh sách đang lọc'),
-              onPressed: _kyIdDangChon == null ? null : _xuatExcel,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB8860B)),
-              icon: const Icon(Icons.comment_outlined, size: 18),
-              label: const Text('Xuất Excel KH đã cập nhật lý do'),
-              onPressed: _kyIdDangChon == null ? null : _xuatExcelLyDo,
-            ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -1279,17 +1910,25 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   Future<void> _xuatExcel() async {
     final ticket = await AuthService.getWebTicket();
     if (ticket == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không tạo được liên kết xuất file, thử lại.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tạo được liên kết xuất file, thử lại.'),
+          ),
+        );
       return;
     }
     var duongDan = '/bill-cuoc.php?xuat_toan_bo_excel=1&ky_id=$_kyIdDangChon';
     if (_tvvDangChon != null) duongDan += '&tvv=$_tvvDangChon';
-    final link = '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDan)}';
+    final link =
+        '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDan)}';
     final uri = Uri.parse(link);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không mở được trình duyệt.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không mở được trình duyệt.')),
+      );
     }
   }
 
@@ -1300,17 +1939,25 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   Future<void> _xuatExcelLyDo() async {
     final ticket = await AuthService.getWebTicket();
     if (ticket == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không tạo được liên kết xuất file, thử lại.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tạo được liên kết xuất file, thử lại.'),
+          ),
+        );
       return;
     }
     var duongDan = '/bill-cuoc.php?xuat_ly_do_excel=1&ky_id=$_kyIdDangChon';
     if (_tvvDangChon != null) duongDan += '&tvv=$_tvvDangChon';
-    final link = '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDan)}';
+    final link =
+        '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDan)}';
     final uri = Uri.parse(link);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không mở được trình duyệt.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không mở được trình duyệt.')),
+      );
     }
   }
 }
@@ -1321,4 +1968,3 @@ class _DongInNhiet {
   final bool to;
   _DongInNhiet(this.text, {this.dam = false, this.to = false});
 }
-

@@ -1,353 +1,640 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-import 'package:flutter/material.dart';
-import 'package:webview_windows/webview_windows.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:geolocator/geolocator.dart';
-import '../config.dart';
-import '../utils/an_toan.dart';
-import '../services/auth_service.dart';
-import '../theme.dart';
+import 'dart:math';
 
-/// PHIÊN BẢN WINDOWS của màn hình WebView dùng chung - viết RIÊNG vì
-/// `webview_windows` (dùng lõi Edge WebView2 có sẵn trên Windows 10/11) có
-/// API HOÀN TOÀN KHÁC `webview_flutter` (dùng cho Android): không có
-/// `NavigationDelegate`/`addJavaScriptChannel` nhiều kênh như bên Android,
-/// chỉ có DUY NHẤT 1 kênh `webMessage` chung cho mọi tin nhắn từ JavaScript.
-///
-/// GIẢI PHÁP CHO KÊNH JS: các trang PHP hiện có gọi thẳng
-/// `FlutterViTri.postMessage(...)` và `FlutterChonViTriCamTu.postMessage(...)`
-/// (đúng chuẩn API của webview_flutter bên Android) - trên Windows, các biến
-/// global này KHÔNG TỒN TẠI. Để KHÔNG PHẢI SỬA CODE PHP, ta TIÊM (inject)
-/// một đoạn JavaScript polyfill ngay sau khi trang tải xong, tạo ra 2 biến
-/// giả `window.FlutterViTri` / `window.FlutterChonViTriCamTu` có cùng
-/// phương thức `.postMessage()`, bên trong gọi
-/// `window.chrome.webview.postMessage(...)` (API thật của WebView2) kèm tên
-/// kênh để phân biệt khi nhận lại bên Dart.
-///
-/// GIỚI HẠN ĐÃ BIẾT (so với bản Android) - CẦN THEO DÕI THÊM QUA THỰC TẾ SỬ
-/// DỤNG, chưa có môi trường Windows để tự kiểm thử trực tiếp:
-///  - Chưa có cơ chế "bắt mạch" (watchdog) phát hiện trang treo trắng như
-///    bản Android - PC thường có RAM dồi dào hơn điện thoại nên rủi ro treo
-///    vì hết bộ nhớ thấp hơn nhiều, nhưng vẫn có thể xảy ra với mạng yếu.
-///  - Lấy vị trí (GPS) qua geolocator trên Windows dùng Windows Location
-///    Services - CHÍNH XÁC THẤP HƠN NHIỀU so với chip GPS điện thoại (có thể
-///    chỉ định vị theo khu vực/thành phố dựa trên IP nếu máy không có phần
-///    cứng định vị) - phù hợp để THAM KHẢO, không nên dùng cho việc chấm tọa
-///    độ chính xác cao ngoài thực địa (vốn là việc của App điện thoại).
+import 'package:file_selector/file_selector.dart' show getSaveLocation;
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_windows/webview_windows.dart';
+
+import '../config.dart';
+import '../services/auth_service.dart';
+import '../utils/an_toan.dart';
+
 class WebViewScreenWindows extends StatefulWidget {
+  const WebViewScreenWindows({
+    super.key,
+    required this.url,
+    required this.title,
+  });
   final String url;
   final String title;
-  const WebViewScreenWindows({super.key, required this.url, required this.title});
 
   @override
   State<WebViewScreenWindows> createState() => _WebViewScreenWindowsState();
 }
 
 class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
-  final WebviewController _controller = WebviewController();
-  bool _dangKhoiTao = true;
-  bool _dangTai = true;
-  bool _loiMang = false;
-  bool _dangTaiFile = false;
-  StreamSubscription? _subLoading;
-  StreamSubscription? _subUrl;
-  StreamSubscription? _subMessage;
-  StreamSubscription? _subHistory;
+  static Future<void>? _environment;
+  static final _login = Uri.parse(AppConfig.urlSessionLogin);
+  static final _runtime = Uri.parse(
+    'https://developer.microsoft.com/microsoft-edge/webview2/',
+  );
+  static const _deadline = Duration(seconds: 30);
+  static const _maxSize = 256 * 1024 * 1024;
+  static const _filePattern =
+      r'\.(pdf|xlsx?|docx?|pptx?|zip|csv|apk|rar|txt|png|jpg|jpeg|webp)$';
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  WebviewController? _view;
+  Timer? _watchdog;
+  HttpClient? _transfer;
+  int _generation = 0;
+  bool _busy = true;
+  bool _back = false;
+  bool _next = false;
+  bool _needsRuntime = false;
+  bool _locating = false;
+  bool _asking = false;
+  String? _error;
+  String? _document;
+  Uri? _page;
+
+  static bool _trusted(Uri? url) =>
+      url != null &&
+      AnToan.laUrlHttpsCuaSite(url) &&
+      url.port == 443 &&
+      url.userInfo.isEmpty &&
+      !url.path.startsWith('//');
+
+  static bool _download(Uri url) =>
+      RegExp(_filePattern, caseSensitive: false).hasMatch(url.path) ||
+      url.path.endsWith('/download.php') ||
+      url.path.endsWith('/tai-xuong.php');
+
+  // The same WebView2 environment serves all tabs. Program Files is read-only.
+  static Future<void> _prepareEnvironment() async {
+    final support = await getApplicationSupportDirectory();
+    final folder = await Directory(
+      '${support.path}\\WebView2',
+    ).create(recursive: true);
+    await WebviewController.initializeEnvironment(userDataPath: folder.path);
+  }
 
   @override
   void initState() {
     super.initState();
-    _khoiTao();
+    _start();
   }
 
-  Future<void> _khoiTao() async {
-    try {
-      await _controller.initialize();
-
-      // Theo dõi trạng thái tải trang
-      _subLoading = _controller.loadingState.listen((state) {
-        if (!mounted) return;
-        setState(() => _dangTai = state == LoadingState.loading);
-        if (state == LoadingState.navigationCompleted) {
-          _tiemPolyfillJs();
-        }
-      });
-
-      // Theo dõi URL để chặn điều hướng ra ngoài domain (tương đương
-      // onNavigationRequest bên Android) - webview_windows KHÔNG có sự kiện
-      // "trước khi điều hướng" (before-navigate) ở phiên bản hiện tại, nên
-      // chỉ có thể phát hiện SAU KHI đã điều hướng rồi kiểm tra domain, sau
-      // đó BẬT LẠI trang gốc nếu phát hiện đi lạc - chấp nhận được vì hành
-      // vi vẫn đúng ý (không kẹt ở trang lạ), chỉ khác 1 nhịp rất ngắn.
-      _subUrl = _controller.url.listen((url) => _kiemTraDieuHuong(url));
-
-      // Nhận tin nhắn từ JS (đã qua polyfill ở trên) - phân biệt theo "channel"
-      _subMessage = _controller.webMessage.listen(_xuLyTinNhanTuJs);
-
-      await _controller.setBackgroundColor(Colors.white);
-      await _controller.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
-
-      setState(() => _dangKhoiTao = false);
-      await _taiTrangCoDangNhap();
-    } catch (e) {
-      // Máy KHÔNG cài WebView2 Runtime (hiếm gặp trên Windows 10/11 bản cập
-      // nhật đầy đủ vì Microsoft đã tích hợp sẵn từ 2021, nhưng máy cũ/bản
-      // rút gọn có thể thiếu) - báo lỗi rõ ràng thay vì màn trắng khó hiểu.
-      if (mounted) setState(() { _dangKhoiTao = false; _loiMang = true; });
+  void _release() {
+    _watchdog?.cancel();
+    for (final sub in _subscriptions) {
+      sub.cancel();
     }
-  }
-
-  /// Tiêm polyfill để các trang PHP hiện có gọi FlutterViTri.postMessage(...)
-  /// và FlutterChonViTriCamTu.postMessage(...) hoạt động được trên Windows
-  /// mà KHÔNG CẦN SỬA CODE PHP - chuyển tiếp qua window.chrome.webview
-  /// (API thật của WebView2) kèm tên kênh để Dart phân biệt khi nhận lại.
-  Future<void> _tiemPolyfillJs() async {
-    try {
-      await _controller.executeScript('''
-        if (window.chrome && window.chrome.webview && !window.__daTiemPolyfillFlutter) {
-          window.__daTiemPolyfillFlutter = true;
-          window.FlutterViTri = { postMessage: function(msg) {
-            window.chrome.webview.postMessage(JSON.stringify({channel: 'FlutterViTri', data: msg}));
-          }};
-          window.FlutterChonViTriCamTu = { postMessage: function(msg) {
-            window.chrome.webview.postMessage(JSON.stringify({channel: 'FlutterChonViTriCamTu', data: msg}));
-          }};
-        }
-      ''');
-    } catch (e) {
-      // Trang chưa sẵn sàng nhận script (hiếm) - bỏ qua, không chặn hiển thị trang
-    }
-  }
-
-  void _xuLyTinNhanTuJs(dynamic tinNhanTho) {
-    try {
-      final goi = jsonDecode(tinNhanTho is String ? tinNhanTho : jsonEncode(tinNhanTho));
-      final channel = goi['channel'];
-      final data = goi['data'];
-      if (channel == 'FlutterViTri') {
-        _layViTriChoWeb();
-      } else if (channel == 'FlutterChonViTriCamTu') {
-        _xacNhanViTriChamTu(data is String ? data : jsonEncode(data));
-      }
-    } catch (e) {
-      // Tin nhắn không đúng định dạng mong đợi - bỏ qua an toàn
-    }
-  }
-
-  Future<void> _layViTriChoWeb() async {
-    try {
-      var quyen = await Geolocator.checkPermission();
-      if (quyen == LocationPermission.denied) {
-        quyen = await Geolocator.requestPermission();
-      }
-      if (quyen == LocationPermission.denied || quyen == LocationPermission.deniedForever) {
-        await _controller.executeScript("window.loiViTriTuApp && window.loiViTriTuApp('Bạn chưa cấp quyền Vị trí cho ứng dụng trong Cài đặt Windows.');");
-        return;
-      }
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        await _controller.executeScript("window.loiViTriTuApp && window.loiViTriTuApp('Vui lòng bật Dịch vụ định vị (Location Services) trong Cài đặt Windows.');");
-        return;
-      }
-      final viTri = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium));
-      await _controller.executeScript('window.nhanViTriTuApp && window.nhanViTriTuApp(${viTri.latitude}, ${viTri.longitude});');
-    } catch (e) {
-      await _controller.executeScript("window.loiViTriTuApp && window.loiViTriTuApp('Không lấy được vị trí trên máy này.');");
-    }
-  }
-
-  void _xacNhanViTriChamTu(String jsonChuoi) {
-    try {
-      final data = jsonDecode(jsonChuoi);
-      if (data['thanh_cong'] == true) {
-        if (mounted) Navigator.pop(context, true);
-        return;
-      }
-      final lat = double.tryParse('${data['lat']}');
-      final lng = double.tryParse('${data['lng']}');
-      if (lat != null && lng != null && mounted) {
-        Navigator.pop(context, {'lat': lat, 'lng': lng});
-      }
-    } catch (e) {
-      // Dữ liệu gửi về không hợp lệ - bỏ qua
-    }
-  }
-
-  /// Kiểm tra URL hiện tại có đi lạc khỏi domain của site không - nếu có,
-  /// mở bằng trình duyệt ngoài (Edge/Chrome mặc định máy) rồi quay lại trang
-  /// trước đó trong WebView (webview_windows chưa có API chặn TRƯỚC khi
-  /// điều hướng như webview_flutter, chỉ phát hiện được SAU khi đã chuyển).
-  bool _dangXuLyDieuHuongLa = false;
-  Future<void> _kiemTraDieuHuong(String url) async {
-    if (_dangXuLyDieuHuongLa) return;
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    final host = uri.host;
-    final path = uri.path.toLowerCase();
-
-    // Cùng danh sách/logic domain đã dùng ở bản Android - PHẢI khớp domain
-    // CHÍNH XÁC (hoặc đúng subdomain), không dùng endsWith thô để tránh lỗ
-    // hổng domain giả (xem ghi chú bảo mật ở webview_screen.dart bản Android).
-    final laDomainCuaSite = host.isEmpty || AnToan.laHostCuaSite(host);
-
-    const duoiFileTai = ['.pdf', '.xlsx', '.xls', '.doc', '.docx', '.ppt', '.pptx', '.zip', '.csv', '.apk', '.rar', '.txt'];
-    final laLinkTaiFile = path.contains('tai-xuong.php') || path.contains('download.php') || duoiFileTai.any((duoi) => path.endsWith(duoi));
-
-    if (laLinkTaiFile) {
-      _dangXuLyDieuHuongLa = true;
-      await _moLinkTaiFileCoDangNhap(uri);
-      await _controller.goBack();
-      _dangXuLyDieuHuongLa = false;
-      return;
-    }
-
-    if (!laDomainCuaSite) {
-      _dangXuLyDieuHuongLa = true;
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-      await _controller.goBack();
-      _dangXuLyDieuHuongLa = false;
-    }
-  }
-
-  Future<void> _moLinkTaiFileCoDangNhap(Uri uriGoc) async {
-    if (_dangTaiFile) return;
-    setState(() => _dangTaiFile = true);
-    HttpClient? client;
-    try {
-      final ticket = await AuthService.getWebTicket();
-      if (ticket == null) throw Exception('Không lấy được vé đăng nhập tạm - kiểm tra lại mạng.');
-      final duongDanCanTai = uriGoc.path + (uriGoc.query.isNotEmpty ? '?${uriGoc.query}' : '');
-      final urlQuaVe = Uri.parse('${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(duongDanCanTai)}');
-
-      client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 20);
-      final request = await client.getUrl(urlQuaVe);
-      final response = await request.close();
-      if (response.statusCode != 200) throw Exception('Máy chủ trả về lỗi ${response.statusCode}.');
-
-      final bytesBuilder = BytesBuilder();
-      await for (final phanDoan in response) { bytesBuilder.add(phanDoan); }
-      final duLieuFile = bytesBuilder.toBytes();
-      if (duLieuFile.isEmpty) throw Exception('File tải về rỗng.');
-
-      // BẢO MẬT: làm sạch tên file (bỏ "..\\", ký tự cấm) trước khi ghép đường dẫn
-      final String tenFile = AnToan.tenFile(_layTenFileTuHeader(response.headers.value('content-disposition')) ?? _layTenFileTuUrl(uriGoc), macDinh: 'tai-lieu.pdf');
-      final thuMucTam = await getTemporaryDirectory();
-      final duongDanLuu = '${thuMucTam.path}\\$tenFile';
-      await File(duongDanLuu).writeAsBytes(duLieuFile);
-
-      if (!mounted) return;
-      setState(() => _dangTaiFile = false);
-      final ketQuaMo = await OpenFilex.open(duongDanLuu);
-      if (ketQuaMo.type != ResultType.done && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã tải xong nhưng không mở được file: ${ketQuaMo.message}')));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _dangTaiFile = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không tải được file, kiểm tra lại mạng và thử lại.')));
-      }
-    } finally {
-      client?.close(force: true);
-    }
-  }
-
-  String? _layTenFileTuHeader(String? header) {
-    if (header == null) return null;
-    final khopUtf8 = RegExp(r"filename\*=UTF-8''([^;]+)").firstMatch(header);
-    if (khopUtf8 != null) {
-      try { return Uri.decodeComponent(khopUtf8.group(1)!.trim()); } catch (e) {}
-    }
-    final khopThuong = RegExp(r'filename="?([^";]+)"?').firstMatch(header);
-    return khopThuong?.group(1)?.trim();
-  }
-
-  String _layTenFileTuUrl(Uri uri) {
-    final phanCuoi = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'tai-lieu';
-    final coDuoiFile = RegExp(r'\.[a-zA-Z0-9]{2,5}$').hasMatch(phanCuoi);
-    return coDuoiFile ? phanCuoi : '$phanCuoi.pdf';
-  }
-
-  Future<void> _taiTrangCoDangNhap() async {
-    final ticket = await AuthService.getWebTicket();
-    try {
-      if (ticket != null) {
-        final u = Uri.parse(widget.url);
-        final urlQuaVe = '${AppConfig.urlSessionLogin}?ticket=$ticket&redirect=${Uri.encodeComponent(u.path + (u.query.isNotEmpty ? "?${u.query}" : ""))}';
-        await _controller.loadUrl(urlQuaVe);
-      } else {
-        await _controller.loadUrl(widget.url);
-      }
-      if (mounted) setState(() => _loiMang = false);
-    } catch (e) {
-      if (mounted) setState(() { _dangTai = false; _loiMang = true; });
-    }
+    _subscriptions.clear();
+    _view?.dispose().catchError((Object _) {});
+    _view = null;
+    _page = null;
+    _document = null;
   }
 
   @override
   void dispose() {
-    _subLoading?.cancel();
-    _subUrl?.cancel();
-    _subMessage?.cancel();
-    _subHistory?.cancel();
-    _controller.dispose();
+    _generation++;
+    _transfer?.close(force: true);
+    _release();
     super.dispose();
+  }
+
+  void _fail(String message) {
+    if (!mounted) return;
+    _watchdog?.cancel();
+    _document = null;
+    setState(() {
+      _error = message;
+      _busy = false;
+    });
+  }
+
+  void _wait() {
+    _watchdog?.cancel();
+    _watchdog = Timer(_deadline, () {
+      _generation++;
+      _release();
+      _fail(
+        'Trang chưa phản hồi sau 30 giây. Hãy kiểm tra kết nối rồi thử lại.',
+      );
+    });
+  }
+
+  Future<void> _start() async {
+    final generation = ++_generation;
+    _release();
+    setState(() {
+      _busy = true;
+      _back = _next = _needsRuntime = false;
+      _error = null;
+    });
+    final destination = Uri.tryParse(widget.url);
+    if (destination == null || !_trusted(destination)) {
+      _fail('Đường dẫn này nằm ngoài hệ thống Viettel Khu Vực.');
+      return;
+    }
+    _wait();
+    try {
+      final version = await WebviewController.getWebViewVersion();
+      if (generation != _generation) return;
+      if (version == null || version.isEmpty) {
+        _needsRuntime = true;
+        _fail(
+          'Cài Microsoft Edge WebView2 Runtime để xem nội dung này. Sau khi cài, chọn Thử lại.',
+        );
+        return;
+      }
+      final ready = _environment ??= _prepareEnvironment();
+      try {
+        await ready;
+      } catch (_) {
+        if (identical(_environment, ready)) _environment = null;
+        rethrow;
+      }
+      if (generation != _generation) return;
+      final view = WebviewController();
+      await view.initialize();
+      if (generation != _generation) {
+        await view.dispose();
+        return;
+      }
+      _view = view;
+      await view.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
+      await view.setBackgroundColor(Colors.white);
+      final ticket = await AuthService.getWebTicket();
+      if (generation != _generation) return;
+      // Do not inherit a different user's session when a new ticket is unavailable.
+      if (ticket == null) await view.clearCookies();
+      await view.clearCache();
+      if (generation != _generation) return;
+      _subscriptions.addAll([
+        view.historyChanged.listen((history) {
+          if (_view != view) return;
+          setState(() {
+            _back = history.canGoBack;
+            _next = history.canGoForward;
+          });
+        }),
+        view.url.listen((raw) {
+          if (_view != view || raw == 'about:blank') return;
+          final url = Uri.tryParse(raw);
+          if (!_trusted(url)) {
+            _document = null;
+            view.stop().catchError((Object _) {});
+            _fail('Đã dừng chuyển đến trang ngoài hệ thống.');
+            return;
+          }
+          _page = url;
+        }),
+        view.onLoadError.listen((status) {
+          if (_view == view &&
+              status != WebErrorStatus.WebErrorStatusOperationCanceled) {
+            _fail(
+              'Không thể kết nối với trang này. Hãy kiểm tra mạng rồi thử lại.',
+            );
+          }
+        }),
+        view.loadingState.listen((state) {
+          if (_view != view || _error != null) return;
+          if (state == LoadingState.loading) {
+            _document = null;
+            _wait();
+            setState(() => _busy = true);
+          } else if (state == LoadingState.navigationCompleted) {
+            _watchdog?.cancel();
+            setState(() => _busy = false);
+            _bridge(view);
+          }
+        }),
+        view.webMessage.listen((message) {
+          if (_view == view) _message(message);
+        }, onError: (Object _) {}),
+      ]);
+      setState(() {});
+      await view.loadUrl(_withTicket(destination, ticket).toString());
+    } catch (_) {
+      if (generation == _generation) {
+        _fail(
+          'Không thể mở trang. Kiểm tra kết nối và Microsoft Edge WebView2 Runtime.',
+        );
+      }
+    }
+  }
+
+  static Uri _withTicket(Uri target, String? ticket) {
+    if (ticket == null ||
+        target.origin != _login.origin ||
+        target.path == _login.path) {
+      return target;
+    }
+    return _login.replace(
+      queryParameters: {
+        'ticket': ticket,
+        'redirect':
+            target.path.isEmpty
+                ? '/${target.hasQuery ? "?${target.query}" : ""}'
+                : target.toString().substring(target.origin.length),
+      },
+    );
+  }
+
+  // Each completed document receives a fresh capability. No native location
+  // callbacks are exposed to embedded frames or pages outside our origin.
+  Future<void> _bridge(WebviewController view) async {
+    final page = _page;
+    if (page == null || !_trusted(page)) return;
+    final random = Random.secure();
+    final key = base64UrlEncode(List.generate(24, (_) => random.nextInt(256)));
+    _document = key;
+    try {
+      await view.executeScript('''
+        (() => {
+          if (window.top !== window || location.origin !== ${jsonEncode(page.origin)}
+              || !window.chrome?.webview) return;
+          const key = ${jsonEncode(key)};
+          window.__vkvPage = key;
+          const send = (channel, data) =>
+            window.chrome.webview.postMessage({key, channel, data});
+          for (const channel of ['FlutterViTri', 'FlutterChonViTriCamTu']) {
+            window[channel] = {postMessage: data => send(channel, data)};
+          }
+          if (window.__vkvClick) document.removeEventListener('click', window.__vkvClick, true);
+          window.__vkvClick = event => {
+            const link = event.target.closest?.('a[href]');
+            if (!link || !event.isTrusted || event.defaultPrevented) return;
+            const url = new URL(link.href, location.href);
+            if (url.protocol !== 'https:') return;
+            const file = new RegExp(${jsonEncode(_filePattern)}, 'i').test(url.pathname)
+              || url.pathname.endsWith('/download.php') || url.pathname.endsWith('/tai-xuong.php');
+            if (url.origin !== location.origin || file) {
+              event.preventDefault();
+              send('link', url.href);
+            } else if (link.target === '_blank') {
+              link.target = '_self';
+            }
+          };
+          document.addEventListener('click', window.__vkvClick, true);
+        })();
+      ''');
+    } catch (_) {
+      // A document can be replaced by another navigation during injection.
+    }
+  }
+
+  void _message(dynamic raw) {
+    if (!_trusted(_page) ||
+        _document == null ||
+        _error != null ||
+        ModalRoute.of(context)?.isCurrent != true)
+      return;
+    try {
+      final msg = raw is String ? jsonDecode(raw) : raw;
+      if (msg is! Map || msg['key'] != _document) return;
+      final data = msg['data'];
+      switch (msg['channel']) {
+        case 'FlutterViTri':
+          _locate(_document!);
+          break;
+        case 'FlutterChonViTriCamTu':
+          final point = data is String ? jsonDecode(data) : data;
+          if (point is! Map) return;
+          if (point['thanh_cong'] == true) {
+            Navigator.pop(context, true);
+            return;
+          }
+          final lat = double.tryParse('${point['lat']}');
+          final lng = double.tryParse('${point['lng']}');
+          if (lat != null &&
+              lng != null &&
+              lat.abs() <= 90 &&
+              lng.abs() <= 180) {
+            Navigator.pop(context, {'lat': lat, 'lng': lng});
+          }
+          break;
+        case 'link':
+          if (data is! String) return;
+          final url = Uri.tryParse(data);
+          if (url == null ||
+              url.scheme != 'https' ||
+              url.host.isEmpty ||
+              url.userInfo.isNotEmpty ||
+              url.queryParameters.containsKey('ticket'))
+            return;
+          if (_trusted(url) && url.origin == _login.origin && _download(url)) {
+            _save(url);
+          } else {
+            _askExternal(url);
+          }
+          break;
+      }
+    } catch (_) {
+      // Ignore messages that do not match our two map channels or file links.
+    }
+  }
+
+  Future<void> _locate(String key) async {
+    if (_locating) return;
+    _locating = true;
+    var reply =
+        "window.loiViTriTuApp?.('Kiểm tra quyền vị trí trong Cài đặt Windows.')";
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.denied &&
+          permission != LocationPermission.deniedForever &&
+          await Geolocator.isLocationServiceEnabled()) {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 15),
+          ),
+        );
+        reply = 'window.nhanViTriTuApp?.(${pos.latitude}, ${pos.longitude})';
+      }
+    } catch (_) {
+      reply = "window.loiViTriTuApp?.('Không lấy được vị trí trên máy này.')";
+    } finally {
+      _locating = false;
+    }
+    if (!mounted || key != _document || !_trusted(_page)) return;
+    try {
+      await _view?.executeScript('''
+        if (window.top === window && window.__vkvPage === ${jsonEncode(key)}
+            && location.origin === ${jsonEncode(_page!.origin)}) { $reply; }
+      ''');
+    } catch (_) {
+      // The user has navigated away.
+    }
+  }
+
+  Future<void> _askExternal(Uri url) async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder:
+            (ctx) => AlertDialog(
+              title: const Text('Mở trình duyệt ngoài?'),
+              content: Text('Trang đích thuộc ${url.authority}.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Hủy'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Mở'),
+                ),
+              ],
+            ),
+      );
+      if (yes == true && mounted) await _launch(url);
+    } finally {
+      _asking = false;
+    }
+  }
+
+  Future<void> _launch(Uri url) async {
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    _notify('Không mở được trình duyệt mặc định.');
+  }
+
+  void _notify(String message) {
+    if (mounted)
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Keep one-use credentials and session cookies on the original HTTPS host.
+  Future<HttpClientResponse> _request(HttpClient client, Uri target) async {
+    final ticket = await AuthService.getWebTicket();
+    var url = _withTicket(target, ticket);
+    final cookies = <String, Cookie>{};
+    for (var i = 0; i < 6; i++) {
+      if (!_trusted(url) || url.origin != _login.origin)
+        throw const FormatException();
+      final request = await client.getUrl(url).timeout(_deadline);
+      request.followRedirects = false;
+      request.cookies.addAll(cookies.values);
+      final response = await request.close().timeout(_deadline);
+      if (response.statusCode == 200) return response;
+      final next = response.headers.value(HttpHeaders.locationHeader);
+      if (!response.isRedirect || next == null) throw const FormatException();
+      for (final cookie in response.cookies) {
+        cookies[cookie.name] = cookie;
+      }
+      await response.drain<void>().timeout(_deadline);
+      url = url.resolve(next);
+    }
+    throw const FormatException();
+  }
+
+  String _suggestName(HttpClientResponse response, Uri url) {
+    final header = response.headers.value(HttpHeaders.contentDisposition) ?? '';
+    final encoded = RegExp(
+      r"filename\*=UTF-8''([^;]+)",
+      caseSensitive: false,
+    ).firstMatch(header);
+    final simple = RegExp(
+      r'filename="?([^";]+)"?',
+      caseSensitive: false,
+    ).firstMatch(header);
+    final raw =
+        encoded != null
+            ? Uri.decodeComponent(encoded[1]!)
+            : simple?[1] ??
+                (url.pathSegments.isNotEmpty
+                    ? url.pathSegments.last
+                    : 'tai-lieu');
+    var name = AnToan.tenFile(
+      raw,
+    ).replaceAll(RegExp(r'[\u202a-\u202e\u2066-\u2069]'), '');
+    if (RegExp(
+      r'^(com[1-9]|lpt[1-9]|con|aux|nul|prn)\.',
+      caseSensitive: false,
+    ).hasMatch(name)) {
+      name = 'vkv-$name';
+    }
+    if (!RegExp(_filePattern, caseSensitive: false).hasMatch(name)) {
+      name =
+          response.headers.contentType?.mimeType == 'application/pdf'
+              ? 'tai-lieu.pdf'
+              : 'tai-lieu.bin';
+    }
+    return name;
+  }
+
+  Future<void> _save(Uri url) async {
+    if (_transfer != null) return;
+    final client = HttpClient()..connectionTimeout = _deadline;
+    setState(() => _transfer = client);
+    Directory? temp;
+    try {
+      final response = await _request(client, url);
+      if (response.headers.contentType?.mimeType == 'text/html') {
+        _notify('Máy chủ trả về trang web. Kiểm tra quyền truy cập tài liệu.');
+        return;
+      }
+      if (response.contentLength > _maxSize) throw const _TooLarge();
+      temp = await Directory.systemTemp.createTemp('vkv_');
+      final file = File('${temp.path}\\download.part');
+      var received = 0;
+      final sink = file.openWrite();
+      try {
+        await sink.addStream(
+          response.timeout(_deadline).map((bytes) {
+            received += bytes.length;
+            if (received > _maxSize) throw const _TooLarge();
+            return bytes;
+          }),
+        );
+      } finally {
+        await sink.close();
+      }
+      if (!mounted || received == 0) throw const FormatException();
+      final save = await getSaveLocation(
+        suggestedName: _suggestName(response, url),
+      );
+      if (save == null || !mounted) return;
+      await file.copy(save.path);
+      _notify('Đã lưu tài liệu.');
+    } on _TooLarge {
+      _notify('Tài liệu vượt giới hạn 256 MB của ứng dụng.');
+    } catch (_) {
+      _notify('Không tải được tài liệu. Kiểm tra mạng và quyền lưu tệp.');
+    } finally {
+      client.close(force: true);
+      try {
+        await temp?.delete(recursive: true);
+      } catch (_) {}
+      if (mounted) setState(() => _transfer = null);
+    }
+  }
+
+  Future<void> _navigate(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (_) {
+      _fail('Không tải được trang. Vui lòng thử lại.');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final view = _view;
+    final ready = view != null && _error == null && _transfer == null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+
+        leading: const CloseButton(),
+        title: Text(widget.title, overflow: TextOverflow.ellipsis),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => _controller.reload()),
+          IconButton(
+            tooltip: 'Trang trước',
+            icon: const StudioIcon(Icons.arrow_back_rounded),
+            onPressed: ready && _back ? () => _navigate(view.goBack) : null,
+          ),
+          IconButton(
+            tooltip: 'Trang sau',
+            icon: const StudioIcon(Icons.arrow_forward_rounded),
+            onPressed: ready && _next ? () => _navigate(view.goForward) : null,
+          ),
+          IconButton(
+            tooltip: 'Tải lại',
+            icon: const StudioIcon(Icons.refresh_rounded),
+            onPressed: ready && !_busy ? () => _navigate(view.reload) : null,
+          ),
+          const SizedBox(width: 8),
         ],
       ),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            if (!_dangKhoiTao && !_loiMang) Webview(_controller),
-            if (_dangKhoiTao || (_dangTai && !_loiMang))
-              const Center(child: CircularProgressIndicator(color: AppTheme.viettelRed)),
-            if (_dangTaiFile)
-              Container(
-                color: Colors.black45,
-                child: const Center(
-                  child: Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(color: AppTheme.viettelRed),
-                          SizedBox(height: 14),
-                          Text('Đang tải file...'),
-                        ],
-                      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (view != null && _error == null)
+            KeyedSubtree(key: ObjectKey(view), child: Webview(view)),
+          if (_busy)
+            const Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(minHeight: 3),
+            ),
+          if (_transfer != null)
+            const ColoredBox(
+              color: Colors.black38,
+              child: Center(
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('Đang tải tài liệu…'),
+                      ],
                     ),
                   ),
                 ),
               ),
-            if (_loiMang)
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.wifi_off, size: 56, color: Colors.grey),
-                    const SizedBox(height: 12),
-                    const Text('Không tải được trang - kiểm tra mạng Internet,\nhoặc máy thiếu Microsoft Edge WebView2 Runtime.'),
-                    const SizedBox(height: 16),
-                    ElevatedButton(onPressed: () { setState(() => _loiMang = false); _taiTrangCoDangNhap(); }, child: const Text('Thử lại')),
-                  ],
+            ),
+          if (_error != null)
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StudioIcon(
+                        _needsRuntime
+                            ? Icons.desktop_windows
+                            : Icons.cloud_off_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 48,
+                      ),
+                      const SizedBox(height: 18),
+                      Text(_error!),
+                      const SizedBox(height: 20),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          if (_needsRuntime)
+                            OutlinedButton(
+                              onPressed: () => _launch(_runtime),
+                              child: const Text('Trang tải của Microsoft'),
+                            ),
+                          FilledButton.icon(
+                            onPressed: _start,
+                            icon: const StudioIcon(Icons.refresh_rounded),
+                            label: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
+}
+
+class _TooLarge implements Exception {
+  const _TooLarge();
 }

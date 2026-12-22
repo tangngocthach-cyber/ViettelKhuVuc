@@ -1,3 +1,5 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'dart:typed_data';
 import 'dart:io';
 import 'dart:async';
@@ -9,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/ghi_chu_tu_do.dart';
 import '../services/ghi_chu_tu_do_service.dart';
 import 've_tay_screen.dart';
+import '../appearance.dart';
 import '../theme.dart';
 import '../services/chon_tep_service.dart';
 
@@ -36,7 +39,9 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
     super.initState();
     _taiDuLieu();
     _taiThoiGianSaoLuu();
-    _oTimKiemCtrl.addListener(() => setState(() => _tuKhoa = _oTimKiemCtrl.text.trim().toLowerCase()));
+    _oTimKiemCtrl.addListener(
+      () => setState(() => _tuKhoa = _oTimKiemCtrl.text.trim().toLowerCase()),
+    );
   }
 
   Future<void> _taiThoiGianSaoLuu() async {
@@ -53,19 +58,30 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
   Future<void> _taiDuLieu() async {
     setState(() => _dangTai = true);
     final ds = await GhiChuTuDoService.layDanhSach();
-    if (mounted) setState(() { _danhSach = ds; _dangTai = false; });
+    if (mounted)
+      setState(() {
+        _danhSach = ds;
+        _dangTai = false;
+      });
   }
 
   List<GhiChuTuDo> get _dsHienThi {
     if (_tuKhoa.isEmpty) return _danhSach;
-    return _danhSach.where((g) =>
-        g.tieuDeHienThi.toLowerCase().contains(_tuKhoa) || g.noiDung.toLowerCase().contains(_tuKhoa)).toList();
+    return _danhSach
+        .where(
+          (g) =>
+              g.tieuDeHienThi.toLowerCase().contains(_tuKhoa) ||
+              g.noiDung.toLowerCase().contains(_tuKhoa),
+        )
+        .toList();
   }
 
   Future<void> _moGhiChu([GhiChuTuDo? ghiChu]) async {
     final daLuu = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => GhiChuTuDoChiTietScreen(ghiChu: ghiChu)),
+      MaterialPageRoute(
+        builder: (_) => GhiChuTuDoChiTietScreen(ghiChu: ghiChu),
+      ),
     );
     if (daLuu == true) _taiDuLieu();
   }
@@ -73,14 +89,21 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
   Future<void> _xoaGhiChu(GhiChuTuDo ghiChu) async {
     final xacNhan = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Xóa ghi chú?'),
-        content: Text('Xóa "${ghiChu.tieuDeHienThi}"? Không thể hoàn tác.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Hủy')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Xóa', style: TextStyle(color: Colors.red))),
-        ],
-      ),
+      builder:
+          (_) => AlertDialog(
+            title: const Text('Xóa ghi chú?'),
+            content: Text('Xóa "${ghiChu.tieuDeHienThi}"? Không thể hoàn tác.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Hủy'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Xóa', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
     );
     if (xacNhan != true) return;
     await GhiChuTuDoService.xoa(ghiChu.id);
@@ -91,43 +114,71 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
     try {
       final file = await GhiChuTuDoService.xuatBackup();
       if (!mounted) return;
-      await Share.shareXFiles([XFile(file.path)], text: 'File sao lưu Sổ ghi chú - Viettel Khu Vực');
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: 'File sao lưu Sổ ghi chú - Viettel Khu Vực');
       await _taiThoiGianSaoLuu();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sao lưu thất bại: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Sao lưu thất bại: $e')));
     }
   }
 
   Future<void> _khoiPhuc() async {
     try {
-      final (dsTep, boTep) = await ChonTepService.chonTep(duoi: const {'json'});   // v1.3.5
-      if (boTep > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hãy chọn đúng file sao lưu .json')));
+      final (dsTep, boTep) = await ChonTepService.chonTep(
+        duoi: const {'json'},
+      ); // v1.3.5
+      if (boTep > 0 && mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hãy chọn đúng file sao lưu .json')),
+        );
       if (dsTep.isEmpty) return;
       final duongDanSaoLuu = dsTep.first;
 
       if (!mounted) return;
       final xacNhan = await showDialog<bool>(
         context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Khôi phục dữ liệu'),
-          content: const Text(
-            'Khôi phục sẽ THÊM MỚI/CẬP NHẬT ghi chú (kèm ảnh vẽ tay, ghi âm) từ '
-            'file sao lưu vào Sổ ghi chú hiện tại - KHÔNG xóa ghi chú đang có sẵn. Tiếp tục?',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Hủy')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Khôi phục')),
-          ],
-        ),
+        builder:
+            (_) => AlertDialog(
+              title: const Text('Khôi phục dữ liệu'),
+              content: const Text(
+                'Khôi phục sẽ THÊM MỚI/CẬP NHẬT ghi chú (kèm ảnh vẽ tay, ghi âm) từ '
+                'file sao lưu vào Sổ ghi chú hiện tại - KHÔNG xóa ghi chú đang có sẵn. Tiếp tục?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Hủy'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Khôi phục'),
+                ),
+              ],
+            ),
       );
       if (xacNhan != true) return;
 
-      final soLuong = await GhiChuTuDoService.khoiPhucTuFile(File(duongDanSaoLuu));
+      final soLuong = await GhiChuTuDoService.khoiPhucTuFile(
+        File(duongDanSaoLuu),
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã khôi phục $soLuong ghi chú.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Đã khôi phục $soLuong ghi chú.')));
       _taiDuLieu();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Khôi phục thất bại: file không đúng định dạng sao lưu.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Khôi phục thất bại: file không đúng định dạng sao lưu.',
+            ),
+          ),
+        );
     }
   }
 
@@ -135,8 +186,13 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+
         title: const Text('Sổ ghi chú'),
-        backgroundColor: const Color(0xFFEE0033),
+        backgroundColor: Appearance.of(context).primary,
         foregroundColor: Colors.white,
         actions: [
           PopupMenuButton<String>(
@@ -144,10 +200,25 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
               if (gt == 'sao_luu') _saoLuu();
               if (gt == 'khoi_phuc') _khoiPhuc();
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'sao_luu', child: ListTile(leading: Icon(Icons.backup), title: Text('Sao lưu'), contentPadding: EdgeInsets.zero)),
-              PopupMenuItem(value: 'khoi_phuc', child: ListTile(leading: Icon(Icons.restore), title: Text('Khôi phục'), contentPadding: EdgeInsets.zero)),
-            ],
+            itemBuilder:
+                (_) => const [
+                  PopupMenuItem(
+                    value: 'sao_luu',
+                    child: ListTile(
+                      leading: StudioIcon(Icons.backup),
+                      title: Text('Sao lưu'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'khoi_phuc',
+                    child: ListTile(
+                      leading: StudioIcon(Icons.restore),
+                      title: Text('Khôi phục'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ],
           ),
         ],
       ),
@@ -161,53 +232,120 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
               decoration: InputDecoration(
                 hintText: 'Tìm ghi chú...',
                 isDense: true,
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                suffixIcon: _tuKhoa.isNotEmpty ? IconButton(icon: const Icon(Icons.clear), onPressed: _oTimKiemCtrl.clear) : null,
+                prefixIcon: const StudioIcon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                suffixIcon:
+                    _tuKhoa.isNotEmpty
+                        ? IconButton(
+                          icon: const StudioIcon(Icons.clear),
+                          onPressed: _oTimKiemCtrl.clear,
+                        )
+                        : null,
               ),
             ),
           ),
           if (_dangTai) const LinearProgressIndicator(),
           Expanded(
-            child: _dsHienThi.isEmpty
-                ? Center(
-                    child: Text(_danhSach.isEmpty ? 'Chưa có ghi chú nào.\nBấm + để tạo ghi chú đầu tiên.' : 'Không tìm thấy ghi chú khớp.',
-                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    itemCount: _dsHienThi.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final g = _dsHienThi[i];
-                      final dongTom = g.noiDung.trim().split('\n').where((d) => d.trim().isNotEmpty).skip(g.tieuDe.trim().isEmpty ? 1 : 0).join(' ').trim();
-                      return ListTile(
-                        title: Text(g.tieuDeHienThi, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(DateFormat('dd/MM/yyyy HH:mm').format(g.ngayCapNhat), style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
-                            if (dongTom.isNotEmpty) Text(dongTom, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                            Row(children: [
-                              if (g.coVeTay) const Padding(padding: EdgeInsets.only(top: 4, right: 8), child: Icon(Icons.draw, size: 15, color: Colors.grey)),
-                              if (g.coGhiAm) const Padding(padding: EdgeInsets.only(top: 4), child: Icon(Icons.mic, size: 15, color: Colors.grey)),
-                            ]),
-                          ],
-                        ),
-                        isThreeLine: true,
-                        onTap: () => _moGhiChu(g),
-                        onLongPress: () => _xoaGhiChu(g),
-                        trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => _xoaGhiChu(g)),
-                      );
-                    },
-                  ),
+            child:
+                _dsHienThi.isEmpty
+                    ? Center(
+                      child: Text(
+                        _danhSach.isEmpty
+                            ? 'Chưa có ghi chú nào.\nBấm + để tạo ghi chú đầu tiên.'
+                            : 'Không tìm thấy ghi chú khớp.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.grey),
+                      ),
+                    )
+                    : ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      itemCount: _dsHienThi.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final g = _dsHienThi[i];
+                        final dongTom =
+                            g.noiDung
+                                .trim()
+                                .split('\n')
+                                .where((d) => d.trim().isNotEmpty)
+                                .skip(g.tieuDe.trim().isEmpty ? 1 : 0)
+                                .join(' ')
+                                .trim();
+                        return ListTile(
+                          title: Text(
+                            g.tieuDeHienThi,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                DateFormat(
+                                  'dd/MM/yyyy HH:mm',
+                                ).format(g.ngayCapNhat),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              if (dongTom.isNotEmpty)
+                                Text(
+                                  dongTom,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              Row(
+                                children: [
+                                  if (g.coVeTay)
+                                    const Padding(
+                                      padding: EdgeInsets.only(
+                                        top: 4,
+                                        right: 8,
+                                      ),
+                                      child: StudioIcon(
+                                        Icons.draw,
+                                        size: 15,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                  if (g.coGhiAm)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 4),
+                                      child: StudioIcon(
+                                        Icons.mic,
+                                        size: 15,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          isThreeLine: true,
+                          onTap: () => _moGhiChu(g),
+                          onLongPress: () => _xoaGhiChu(g),
+                          trailing: IconButton(
+                            icon: const StudioIcon(
+                              Icons.delete_outline,
+                              color: Colors.grey,
+                            ),
+                            onPressed: () => _xoaGhiChu(g),
+                          ),
+                        );
+                      },
+                    ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFFEE0033),
+        backgroundColor: Appearance.of(context).primary,
         onPressed: () => _moGhiChu(),
-        child: const Icon(Icons.add, color: Colors.white),
+        child: const StudioIcon(Icons.add, color: Colors.white),
       ),
     );
   }
@@ -216,18 +354,21 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
   /// XÓA APP CÀI LẠI SẼ MẤT TRẮNG nếu không sao lưu trước. Hiện nếu CHƯA
   /// TỪNG sao lưu, hoặc đã quá 14 ngày chưa sao lưu lại.
   Widget _canhBaoSaoLuu() {
-    final quaHan = _lanSaoLuuCuoi == null || DateTime.now().difference(_lanSaoLuuCuoi!).inDays >= 14;
+    final quaHan =
+        _lanSaoLuuCuoi == null ||
+        DateTime.now().difference(_lanSaoLuuCuoi!).inDays >= 14;
     if (!quaHan || _danhSach.isEmpty) return const SizedBox.shrink();
-    final chu = _lanSaoLuuCuoi == null
-        ? 'Anh/chị chưa sao lưu Sổ ghi chú lần nào. Nên sao lưu để tránh mất dữ liệu khi xóa/cài lại app.'
-        : 'Đã ${DateTime.now().difference(_lanSaoLuuCuoi!).inDays} ngày chưa sao lưu Sổ ghi chú.';
+    final chu =
+        _lanSaoLuuCuoi == null
+            ? 'Anh/chị chưa sao lưu Sổ ghi chú lần nào. Nên sao lưu để tránh mất dữ liệu khi xóa/cài lại app.'
+            : 'Đã ${DateTime.now().difference(_lanSaoLuuCuoi!).inDays} ngày chưa sao lưu Sổ ghi chú.';
     return Container(
       width: double.infinity,
       color: Colors.amber.shade100,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: Colors.orange),
+          const StudioIcon(Icons.info_outline, size: 18, color: Colors.orange),
           const SizedBox(width: 8),
           Expanded(child: Text(chu, style: const TextStyle(fontSize: 12.5))),
           TextButton(onPressed: _saoLuu, child: const Text('Sao lưu ngay')),
@@ -243,7 +384,8 @@ class GhiChuTuDoChiTietScreen extends StatefulWidget {
   const GhiChuTuDoChiTietScreen({super.key, this.ghiChu});
 
   @override
-  State<GhiChuTuDoChiTietScreen> createState() => _GhiChuTuDoChiTietScreenState();
+  State<GhiChuTuDoChiTietScreen> createState() =>
+      _GhiChuTuDoChiTietScreenState();
 }
 
 class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
@@ -318,12 +460,21 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
 
   Future<void> _batDauGhiAm() async {
     if (!await _recorder.hasPermission()) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cần cấp quyền micro để ghi âm.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cần cấp quyền micro để ghi âm.')),
+        );
       return;
     }
     _duongDanGhiAmTam = await GhiChuTuDoService.duongDanTepMoi('m4a');
-    await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: _duongDanGhiAmTam!);
-    setState(() { _dangGhiAm = true; _giayDangGhi = 0; });
+    await _recorder.start(
+      const RecordConfig(encoder: AudioEncoder.aacLc),
+      path: _duongDanGhiAmTam!,
+    );
+    setState(() {
+      _dangGhiAm = true;
+      _giayDangGhi = 0;
+    });
     _timerGhiAm = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() => _giayDangGhi++);
       if (_giayDangGhi >= 600) _dungGhiAm(); // tự dừng ở mốc 10 phút
@@ -372,7 +523,10 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
   }
 
   void _xoaGhiAm() {
-    setState(() { _duongDanGhiAm = null; _giayGhiAm = null; });
+    setState(() {
+      _duongDanGhiAm = null;
+      _giayGhiAm = null;
+    });
   }
 
   String _dinhDangGiay(int giay) {
@@ -382,8 +536,12 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
   }
 
   Future<void> _luuVaThoat() async {
-    if (_oTieuDe.text.trim().isEmpty && _oNoiDung.text.trim().isEmpty && _duongDanVeTay == null && _duongDanGhiAm == null) {
-      if (mounted) Navigator.pop(context, false); // ghi chú trống - không lưu gì cả
+    if (_oTieuDe.text.trim().isEmpty &&
+        _oNoiDung.text.trim().isEmpty &&
+        _duongDanVeTay == null &&
+        _duongDanGhiAm == null) {
+      if (mounted)
+        Navigator.pop(context, false); // ghi chú trống - không lưu gì cả
       return;
     }
     final gio = DateTime.now();
@@ -411,10 +569,18 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          flexibleSpace: const StudioBackdrop(
+            compact: true,
+            child: SizedBox.expand(),
+          ),
+
           title: Text(_laGhiChuMoi ? 'Ghi chú mới' : 'Sửa ghi chú'),
-          backgroundColor: const Color(0xFFEE0033),
+          backgroundColor: Appearance.of(context).primary,
           foregroundColor: Colors.white,
-          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: _luuVaThoat),
+          leading: IconButton(
+            icon: const StudioIcon(Icons.arrow_back),
+            onPressed: _luuVaThoat,
+          ),
         ),
         body: Column(
           children: [
@@ -424,15 +590,24 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
                 children: [
                   TextField(
                     controller: _oTieuDe,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(hintText: 'Tiêu đề (bỏ trống sẽ tự lấy dòng đầu)', border: InputBorder.none),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Tiêu đề (bỏ trống sẽ tự lấy dòng đầu)',
+                      border: InputBorder.none,
+                    ),
                   ),
                   TextField(
                     controller: _oNoiDung,
                     maxLines: null,
                     minLines: 6,
                     style: const TextStyle(fontSize: 15.5),
-                    decoration: const InputDecoration(hintText: 'Nội dung ghi chú...', border: InputBorder.none),
+                    decoration: const InputDecoration(
+                      hintText: 'Nội dung ghi chú...',
+                      border: InputBorder.none,
+                    ),
                   ),
                   if (_duongDanVeTay != null) ...[
                     const SizedBox(height: 12),
@@ -441,18 +616,31 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300)),
-                            child: GestureDetector(onTap: _veTay, child: Image.file(File(_duongDanVeTay!))),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: GestureDetector(
+                              onTap: _veTay,
+                              child: Image.file(File(_duongDanVeTay!)),
+                            ),
                           ),
                         ),
                         Positioned(
-                          top: 4, right: 4,
+                          top: 4,
+                          right: 4,
                           child: InkWell(
                             onTap: _xoaVeTay,
                             child: Container(
                               padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                              child: const Icon(Icons.close, color: Colors.white, size: 16),
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const StudioIcon(
+                                Icons.close,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
                           ),
                         ),
@@ -462,14 +650,36 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
                   if (_duongDanGhiAm != null) ...[
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: context.mauNenO, borderRadius: BorderRadius.circular(10)),
-                      child: Row(children: [
-                        IconButton(icon: Icon(_dangPhat ? Icons.pause_circle : Icons.play_circle, color: const Color(0xFFEE0033)), onPressed: _phatGhiAm),
-                        Text('🎤 Ghi âm  ${_dinhDangGiay(_giayGhiAm ?? 0)}'),
-                        const Spacer(),
-                        IconButton(icon: const Icon(Icons.delete_outline, size: 20), onPressed: _xoaGhiAm),
-                      ]),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.mauNenO,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: StudioIcon(
+                              _dangPhat
+                                  ? Icons.pause_circle
+                                  : Icons.play_circle,
+                              color: Appearance.of(context).accent,
+                            ),
+                            onPressed: _phatGhiAm,
+                          ),
+                          Text('🎤 Ghi âm  ${_dinhDangGiay(_giayGhiAm ?? 0)}'),
+                          const Spacer(),
+                          IconButton(
+                            icon: const StudioIcon(
+                              Icons.delete_outline,
+                              size: 20,
+                            ),
+                            onPressed: _xoaGhiAm,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                   const SizedBox(height: 80),
@@ -478,30 +688,60 @@ class _GhiChuTuDoChiTietScreenState extends State<GhiChuTuDoChiTietScreen> {
             ),
             if (_dangGhiAm)
               Container(
-                color: Colors.red.shade50,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Row(children: [
-                  const Icon(Icons.fiber_manual_record, color: Colors.red, size: 14),
-                  const SizedBox(width: 8),
-                  Text('Đang ghi âm  ${_dinhDangGiay(_giayDangGhi)}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  const Spacer(),
-                  TextButton(onPressed: _huyGhiAm, child: const Text('Hủy')),
-                  FilledButton(onPressed: _dungGhiAm, style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEE0033)), child: const Text('Dừng')),
-                ]),
+                color: Colors.red.withValues(alpha: .09),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    const StudioIcon(
+                      Icons.fiber_manual_record,
+                      color: Colors.red,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Đang ghi âm  ${_dinhDangGiay(_giayDangGhi)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const Spacer(),
+                    TextButton(onPressed: _huyGhiAm, child: const Text('Hủy')),
+                    FilledButton(
+                      onPressed: _dungGhiAm,
+                      style: FilledButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: Appearance.of(context).primary,
+                      ),
+                      child: const Text('Dừng'),
+                    ),
+                  ],
+                ),
               ),
             SafeArea(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade300))),
-                child: Row(children: [
-                  IconButton(icon: const Icon(Icons.draw_outlined), tooltip: 'Viết tay', onPressed: _veTay),
-                  IconButton(
-                    icon: const Icon(Icons.mic_none),
-                    tooltip: 'Ghi âm',
-                    color: _dangGhiAm ? Colors.red : null,
-                    onPressed: _dangGhiAm ? null : _batDauGhiAm,
-                  ),
-                ]),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: Colors.grey.shade300)),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const StudioIcon(Icons.draw_outlined),
+                      tooltip: 'Viết tay',
+                      onPressed: _veTay,
+                    ),
+                    IconButton(
+                      icon: const StudioIcon(Icons.mic_none),
+                      tooltip: 'Ghi âm',
+                      color: _dangGhiAm ? Colors.red : null,
+                      onPressed: _dangGhiAm ? null : _batDauGhiAm,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

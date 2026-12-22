@@ -1,15 +1,27 @@
+import 'studio_icon.dart';
 import 'package:flutter/material.dart';
+
 import '../screens/webview_screen.dart';
+import '../appearance.dart';
 import '../theme.dart';
 
 class GridModuleItem {
   final IconData icon;
   final String label;
   final String? url;
-  final VoidCallback? onTap; // Nếu có, dùng hành động này THAY VÌ mở URL qua WebView (VD: mở camera quét QR)
-  final List<Color>? mau; // v3.1: màu gradient riêng của ô (không truyền thì tự chọn theo tên, ổn định giữa các lần mở)
+  final VoidCallback?
+  onTap; // Nếu có, dùng hành động này THAY VÌ mở URL qua WebView (VD: mở camera quét QR)
+  final List<Color>?
+  mau; // v3.1: màu gradient riêng của ô (không truyền thì tự chọn theo tên, ổn định giữa các lần mở)
   final String? nhan; // v3.1: nhãn nhỏ góc ô (VD "AI", "Mới")
-  const GridModuleItem({required this.icon, required this.label, this.url, this.onTap, this.mau, this.nhan}) : assert(url != null || onTap != null, 'Phải có url hoặc onTap');
+  const GridModuleItem({
+    required this.icon,
+    required this.label,
+    this.url,
+    this.onTap,
+    this.mau,
+    this.nhan,
+  }) : assert(url != null || onTap != null, 'Phải có url hoặc onTap');
 }
 
 /// v3.1: bảng màu gradient hiện đại cho ô icon – mỗi mục 1 màu cố định theo tên (không đổi giữa các lần mở app)
@@ -34,11 +46,104 @@ class BangMauIcon {
   }
 }
 
+/// Chung cho lưới tiện ích và danh sách tài khoản. Màu riêng của từng
+/// chức năng được phối với màu chủ đề để vẫn nhận ra khi đổi giao diện.
+class ModuleGlyph extends StatelessWidget {
+  const ModuleGlyph({super.key, required this.icon, required this.tint});
+
+  final IconData icon;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = Appearance.of(context);
+    final hue = Color.lerp(tint, a.primary, .3)!;
+    final hsl = HSLColor.fromColor(hue);
+    final ink = hsl.withLightness(a.dark ? .78 : .30).toColor();
+    // Bảo đảm nét biểu tượng trắng vẫn rõ trên màu vàng và lục sáng.
+    final top = hsl.withLightness(.42).toColor();
+    final start =
+        top.computeLuminance() > .29
+            ? Color.lerp(top, Colors.black, .32)!
+            : top;
+    final radius = BorderRadius.circular(a.radius * .68);
+    // Tạo viền phản sáng ngay trong ô. Không cần blur toàn bộ lưới.
+    final decoration = switch (a.tile) {
+      IconTile.bare => null,
+      IconTile.soft => BoxDecoration(
+        borderRadius: radius,
+        color: hue.withValues(alpha: a.dark ? .29 : .14),
+      ),
+      IconTile.gradient => BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            start,
+            Color.lerp(hsl.withLightness(.30).toColor(), a.colors[1], .48)!,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: hue.withValues(alpha: .22),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      IconTile.glass => BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: a.dark ? .20 : .85),
+            hue.withValues(alpha: .15),
+            hue.withValues(alpha: .26),
+          ],
+        ),
+        border: Border.all(color: ink.withValues(alpha: .21)),
+      ),
+    };
+    return SizedBox.square(
+      dimension: 42,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (a.tile == IconTile.glass)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hue.withValues(alpha: .30),
+                ),
+                child: const SizedBox.square(dimension: 19),
+              ),
+            ),
+          Container(
+            alignment: Alignment.center,
+            decoration: decoration,
+            child: StudioIcon(
+              icon,
+              size: a.tile == IconTile.bare ? 31 : 25,
+              color: a.tile == IconTile.gradient ? Colors.white : ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Lưới icon dùng CHUNG cho tab Trang chủ và tab Cộng đồng - bấm vào icon nào
 /// sẽ mở đúng trang thật tương ứng trên website qua WebView.
 class IconGridView extends StatelessWidget {
   final List<GridModuleItem> items;
-  final bool cuonRieng; // true = tự cuộn độc lập (dùng khi là body duy nhất của trang);
+  final bool
+  cuonRieng; // true = tự cuộn độc lập (dùng khi là body duy nhất của trang);
   // false = KHÔNG tự cuộn, để trang cha (ListView/SingleChildScrollView) cuộn thay -
   // BẮT BUỘC dùng false khi đặt nhiều IconGridView trong 1 trang cuộn, nếu không sẽ
   // bị lỗi "Vertical viewport was given unbounded height" khiến màn hình trắng trơn
@@ -47,136 +152,146 @@ class IconGridView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // SỬA LỖI HIỂN THỊ: trước đây dùng tỉ lệ cố định (childAspectRatio .78)
-    // - trên máy chiều ngang hẹp hoặc khi người dùng phóng to cỡ chữ hệ
-    // thống, nhãn 2 dòng bị TRÀN (vạch vàng-đen "overflowed"). Nay tính
-    // chiều cao ô theo đúng cỡ chữ thực tế: ô icon 66 + khoảng cách 8 +
-    // 2 dòng chữ (13 x 1.25) + dư 6.
-    final coChu = MediaQuery.textScalerOf(context).scale(12);
-    final chieuCaoO = 60 + 8 + coChu * 1.25 * 2 + 6;
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-      shrinkWrap: !cuonRieng,
-      physics: cuonRieng ? null : const NeverScrollableScrollPhysics(),
-      // responsive: điện thoại 3-4 cột, máy tính bảng (>600dp) 6 cột - không vỡ layout
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 92, // v1.3.1: 4 ô/hàng trên điện thoại, icon tròn 60px cân đối
-        mainAxisSpacing: 14,
-        crossAxisSpacing: 6,
-        mainAxisExtent: chieuCaoO,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, i) => _TheModule(item: items[i]),
+    final size = MediaQuery.textScalerOf(context).scale(12.5);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final available = box.maxWidth - 32;
+        final cols = (available / (size * 6.65)).floor().clamp(2, 8);
+        final count =
+            available > 600
+                ? (available / 148).floor().clamp(4, 8)
+                : cols.clamp(2, 5);
+        return GridView.builder(
+          primary: false,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          shrinkWrap: !cuonRieng,
+          physics: cuonRieng ? null : const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: count,
+            mainAxisSpacing: 9,
+            crossAxisSpacing: 9,
+            mainAxisExtent: 66 + size * 3.7,
+          ),
+          itemCount: items.length,
+          itemBuilder:
+              (context, i) =>
+                  _TheModule(key: ValueKey(items[i].label), item: items[i]),
+        );
+      },
     );
   }
 }
 
-/// 1 ô module dạng thẻ nổi nhẹ, có hiệu ứng "lún xuống" mượt khi chạm - thay
-/// cho icon trần trên nền trong suốt trước đây (nguyên nhân chính khiến giao
-/// diện bị chê "sơ sài"). Dùng StatefulWidget CHỈ để xử lý animation nhấn -
-/// KHÔNG thêm state nghiệp vụ nào, giữ widget nhẹ, không ảnh hưởng hiệu năng
-/// cuộn danh sách dài.
 class _TheModule extends StatefulWidget {
+  const _TheModule({super.key, required this.item});
   final GridModuleItem item;
-  const _TheModule({required this.item});
-
   @override
   State<_TheModule> createState() => _TheModuleState();
 }
 
 class _TheModuleState extends State<_TheModule> {
-  bool _dangNhan = false;
-  DateTime? _lanBamTruoc;
-
-  void _moTrang(BuildContext context) {
-    // Chống bấm đúp: chạm nhanh 2 lần trước đây mở CHỒNG 2 màn hình giống
-    // nhau (phải bấm Quay lại 2 lần). Bỏ qua lần chạm cách lần trước < 0,8s.
-    final bayGio = DateTime.now();
-    if (_lanBamTruoc != null && bayGio.difference(_lanBamTruoc!) < const Duration(milliseconds: 800)) return;
-    _lanBamTruoc = bayGio;
-    widget.item.onTap?.call();
-    if (widget.item.onTap == null) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => WebViewScreen(url: widget.item.url!, title: widget.item.label)));
+  DateTime? _last;
+  void _open() {
+    final now = DateTime.now();
+    if (_last != null &&
+        now.difference(_last!) < const Duration(milliseconds: 550))
+      return;
+    _last = now;
+    final item = widget.item;
+    if (item.onTap != null) {
+      item.onTap!();
+      return;
     }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WebViewScreen(url: item.url!, title: item.label),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final toiDangSang = Theme.of(context).brightness == Brightness.light;
-    return Semantics(
-      button: true,
-      label: widget.item.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-      onTapDown: (_) => setState(() => _dangNhan = true),
-      onTapCancel: () => setState(() => _dangNhan = false),
-      onTapUp: (_) => setState(() => _dangNhan = false),
-      onTap: () => _moTrang(context),
-      child: AnimatedScale(
-        scale: _dangNhan ? .93 : 1,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // v3.1: ô icon hiện đại – gradient màu riêng, icon trắng đậm 34px, bóng màu mềm, viền sáng mảnh
-            // v1.3.1: icon PHẲNG tròn (flat) – nền màu đặc, biểu tượng trắng có "bóng đổ dài" chéo trong vòng tròn, bóng nền mềm
-            Builder(builder: (context) {
-              final mau = widget.item.mau ?? BangMauIcon.theoTen(widget.item.label);
-              return Stack(clipBehavior: Clip.none, children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: mau.first,
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: toiDangSang ? (_dangNhan ? .06 : .13) : .35), blurRadius: _dangNhan ? 3 : 7, offset: Offset(0, _dangNhan ? 1 : 3)),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: Stack(alignment: Alignment.center, children: [
-                      // nửa dưới đậm hơn một chút – tạo khối kiểu flat
-                      Positioned(left: 0, right: 0, bottom: 0, height: 30, child: ColoredBox(color: mau.last)),
-                      Icon(
-                        widget.item.icon,
-                        color: Colors.white,
-                        size: 29,
-                        shadows: [for (var i = 1; i <= 14; i++) Shadow(color: Colors.black.withValues(alpha: .055), offset: Offset(i * 1.0, i * 1.0))],
+    final item = widget.item;
+    final base = (item.mau ?? BangMauIcon.theoTen(item.label)).last;
+    final a = Appearance.of(context);
+    return Tooltip(
+      message: item.label,
+      excludeFromSemantics: true,
+      child: Material(
+        color: context.mauNenThe,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(a.radius),
+          side: BorderSide(color: context.mauVien),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _open,
+          hoverColor: base.withValues(alpha: .09),
+          splashColor: base.withValues(alpha: .2),
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+                child: Column(
+                  children: [
+                    ModuleGlyph(icon: item.icon, tint: base),
+                    const SizedBox(height: 5),
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          item.label,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: context.mauChuChinh,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                            fontSize: 12.5,
+                          ),
+                        ),
                       ),
-                    ]),
-                  ),
+                    ),
+                  ],
                 ),
-                if (widget.item.nhan != null)
-                  Positioned(
-                    top: -4, right: -8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                      decoration: BoxDecoration(color: const Color(0xFF2D3E50), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white, width: 1.5)),
-                      child: Text(widget.item.nhan!, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+              ),
+              if (item.nhan != null)
+                Positioned(
+                  top: 3,
+                  right: 4,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: a.primary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      item.nhan!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-              ]);
-            }),
-            const SizedBox(height: 8),
-            Text(
-              widget.item.label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
 }
 
-/// Tiêu đề nhóm module (vạch đỏ + tên nhóm) dùng CHUNG cho Trang chủ và
-/// Cộng đồng. SỬA LỖI HIỂN THỊ: bản cũ để chữ màu đen cứng (Colors.black87)
-/// - ở chế độ Tối chữ đen trên nền đen, KHÔNG nhìn thấy tên nhóm.
+/// Tiêu đề nhóm trên Trang chủ và Cộng đồng.
 class TieuDeNhom extends StatelessWidget {
   final String ten;
   final String? moTa;
@@ -184,21 +299,55 @@ class TieuDeNhom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final a = Appearance.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Row(children: [
-        Container(width: 4, height: 18, decoration: BoxDecoration(color: AppTheme.viettelRed, borderRadius: BorderRadius.circular(3))),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            ten,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: context.mauChuChinh, letterSpacing: -.2),
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 18,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [a.accent, Color.lerp(a.accent, a.glow, .60)!],
+              ),
+              borderRadius: BorderRadius.circular(3),
+            ),
           ),
-        ),
-        if (moTa != null) Text(moTa!, style: TextStyle(fontSize: 12, color: context.mauChuPhu)),
-      ]),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              ten,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                color: context.mauChuChinh,
+                letterSpacing: -.2,
+              ),
+            ),
+          ),
+          if (moTa != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(a.radius),
+                color: a.accent.withValues(alpha: .08),
+              ),
+              child: Text(
+                moTa!,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: a.accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

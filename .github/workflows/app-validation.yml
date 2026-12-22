@@ -1,0 +1,73 @@
+name: Viettel Khu Vực • Kiểm thử Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [upgrade-vkv-20261222]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'android/app/src/**'
+      - 'assets/**'
+      - 'pubspec.*'
+      - '.github/workflows/app-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: qa-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /lib/
+            /assets/
+            /test/
+            /android/app/src/
+            /pubspec.yaml
+            /pubspec.lock
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Khung Android riêng cho bản kiểm thử
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter create --no-pub --platforms=android --project-name vinhhung_app --org com.vinhhung "$RUNNER_TEMP/android_scaffold"
+          rsync -a --ignore-existing "$RUNNER_TEMP/android_scaffold/android/" ./android/
+          test ! -e android/key.properties
+          test ! -e android/app/google-services.json
+          cat >> android/app/build.gradle.kts <<'GRADLE'
+          android {
+              defaultConfig { minSdk = maxOf(24, flutter.minSdkVersion) }
+              buildTypes.getByName("debug") { applicationIdSuffix = ".qa" }
+              compileOptions { isCoreLibraryDesugaringEnabled = true }
+          }
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+          }
+          GRADLE
+          sed -i 's/android:label="Viettel Khu Vực"/android:label="VKV Kiểm thử"/' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test --no-pub
+      - name: Biên dịch bản kiểm thử độc lập
+        run: |
+          flutter build apk --debug --no-pub
+          cp build/app/outputs/flutter-apk/app-debug.apk ViettelKV-QA.apk
+          sha256sum ViettelKV-QA.apk > ViettelKV-QA.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViettelKV-Android-QA
+          path: ViettelKV-QA.apk*
+          if-no-files-found: error
+          retention-days: 7

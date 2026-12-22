@@ -1,3 +1,5 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/ghi_chu.dart';
 import '../services/ghi_chu_service.dart';
+import '../appearance.dart';
 import '../theme.dart';
 import '../services/chon_tep_service.dart';
 
@@ -32,7 +35,9 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     super.initState();
     _taiDuLieu();
     _taiThoiGianSaoLuu();
-    _oTimKiemCtrl.addListener(() => setState(() => _tuKhoa = _oTimKiemCtrl.text.trim().toLowerCase()));
+    _oTimKiemCtrl.addListener(
+      () => setState(() => _tuKhoa = _oTimKiemCtrl.text.trim().toLowerCase()),
+    );
   }
 
   @override
@@ -65,17 +70,31 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
         ds = ds.where((g) => !g.daXong);
         break;
       case _BoLoc.sapToi:
-        ds = ds.where((g) => !g.daXong && g.thoiGianNhac != null && g.thoiGianNhac!.isAfter(gio));
+        ds = ds.where(
+          (g) =>
+              !g.daXong &&
+              g.thoiGianNhac != null &&
+              g.thoiGianNhac!.isAfter(gio),
+        );
         break;
       case _BoLoc.quaHan:
-        ds = ds.where((g) => !g.daXong && g.thoiGianNhac != null && g.thoiGianNhac!.isBefore(gio));
+        ds = ds.where(
+          (g) =>
+              !g.daXong &&
+              g.thoiGianNhac != null &&
+              g.thoiGianNhac!.isBefore(gio),
+        );
         break;
       case _BoLoc.daXong:
         ds = ds.where((g) => g.daXong);
         break;
     }
     if (_tuKhoa.isNotEmpty) {
-      ds = ds.where((g) => g.tieuDe.toLowerCase().contains(_tuKhoa) || g.noiDung.toLowerCase().contains(_tuKhoa));
+      ds = ds.where(
+        (g) =>
+            g.tieuDe.toLowerCase().contains(_tuKhoa) ||
+            g.noiDung.toLowerCase().contains(_tuKhoa),
+      );
     }
     return ds.toList();
   }
@@ -86,9 +105,23 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
       case _BoLoc.tatCa:
         return _tatCaGhiChu.where((g) => !g.daXong).length;
       case _BoLoc.sapToi:
-        return _tatCaGhiChu.where((g) => !g.daXong && g.thoiGianNhac != null && g.thoiGianNhac!.isAfter(gio)).length;
+        return _tatCaGhiChu
+            .where(
+              (g) =>
+                  !g.daXong &&
+                  g.thoiGianNhac != null &&
+                  g.thoiGianNhac!.isAfter(gio),
+            )
+            .length;
       case _BoLoc.quaHan:
-        return _tatCaGhiChu.where((g) => !g.daXong && g.thoiGianNhac != null && g.thoiGianNhac!.isBefore(gio)).length;
+        return _tatCaGhiChu
+            .where(
+              (g) =>
+                  !g.daXong &&
+                  g.thoiGianNhac != null &&
+                  g.thoiGianNhac!.isBefore(gio),
+            )
+            .length;
       case _BoLoc.daXong:
         return _tatCaGhiChu.where((g) => g.daXong).length;
     }
@@ -127,13 +160,22 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     return nhom;
   }
 
-  static const _thuTuNhom = ['⚠️ Quá hạn', 'Hôm nay', 'Ngày mai', 'Tuần này', 'Sắp tới', 'Không có hẹn giờ'];
+  static const _thuTuNhom = [
+    '⚠️ Quá hạn',
+    'Hôm nay',
+    'Ngày mai',
+    'Tuần này',
+    'Sắp tới',
+    'Không có hẹn giờ',
+  ];
 
   Future<void> _moThemSua({GhiChu? ghiChuSua}) async {
     final ketQua = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => _FormGhiChu(ghiChuSua: ghiChuSua),
     );
     if (ketQua == true) {
@@ -145,9 +187,17 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                const StudioIcon(
+                  Icons.check_circle,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
-                Text(ghiChuSua == null ? 'Đã lưu ghi chú mới.' : 'Đã cập nhật ghi chú.'),
+                Text(
+                  ghiChuSua == null
+                      ? 'Đã lưu ghi chú mới.'
+                      : 'Đã cập nhật ghi chú.',
+                ),
               ],
             ),
             backgroundColor: Colors.green.shade700,
@@ -164,14 +214,25 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
   Future<bool> _xacNhanXoa(int soLuong) async {
     final dongY = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Xác nhận xóa'),
-        content: Text(soLuong == 1 ? 'Xóa ghi chú này? Không thể hoàn tác.' : 'Xóa $soLuong ghi chú đã chọn? Không thể hoàn tác.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Hủy')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Xóa', style: TextStyle(color: Colors.red))),
-        ],
-      ),
+      builder:
+          (_) => AlertDialog(
+            title: const Text('Xác nhận xóa'),
+            content: Text(
+              soLuong == 1
+                  ? 'Xóa ghi chú này? Không thể hoàn tác.'
+                  : 'Xóa $soLuong ghi chú đã chọn? Không thể hoàn tác.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Hủy'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Xóa', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
     );
     return dongY == true;
   }
@@ -229,25 +290,42 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     if (xong && gc.coLapLai && gc.thoiGianNhac != null) {
       final lua = await showDialog<String>(
         context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Ghi chú lặp lại theo chu kỳ'),
-          content: Text(
-            'Đây là công việc lặp lại mỗi ${ChuKyLapLai.tatCa.firstWhere((c) => c.soThang == gc.chuKyLapLaiThang, orElse: () => ChuKyLapLai.tatCa[0]).ten.toLowerCase()}. '
-            'Chọn đúng ý bạn:',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, 'huy'), child: const Text('Hủy')),
-            TextButton(onPressed: () => Navigator.pop(context, 'dung_han'), child: const Text('Dừng lặp lại')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, 'gia_han'), child: const Text('Đã thu - Hẹn kỳ sau')),
-          ],
-        ),
+        builder:
+            (_) => AlertDialog(
+              title: const Text('Ghi chú lặp lại theo chu kỳ'),
+              content: Text(
+                'Đây là công việc lặp lại mỗi ${ChuKyLapLai.tatCa.firstWhere((c) => c.soThang == gc.chuKyLapLaiThang, orElse: () => ChuKyLapLai.tatCa[0]).ten.toLowerCase()}. '
+                'Chọn đúng ý bạn:',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'huy'),
+                  child: const Text('Hủy'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'dung_han'),
+                  child: const Text('Dừng lặp lại'),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, 'gia_han'),
+                  child: const Text('Đã thu - Hẹn kỳ sau'),
+                ),
+              ],
+            ),
       );
       if (lua == 'gia_han') {
-        final ngayKyToi = GhiChu.congThang(gc.thoiGianNhac!, gc.chuKyLapLaiThang!);
+        final ngayKyToi = GhiChu.congThang(
+          gc.thoiGianNhac!,
+          gc.chuKyLapLaiThang!,
+        );
         await GhiChuService.giaHanTheoChuKy(gc.id);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Đã tự hẹn lại kỳ sau: ${DateFormat('dd/MM/yyyy').format(ngayKyToi)}')),
+            SnackBar(
+              content: Text(
+                'Đã tự hẹn lại kỳ sau: ${DateFormat('dd/MM/yyyy').format(ngayKyToi)}',
+              ),
+            ),
           );
         }
         _taiDuLieu();
@@ -268,56 +346,119 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     final gioGoc = gc.thoiGianNhac ?? DateTime.now();
     final lua = await showModalBottomSheet<DateTime>(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Gia hạn - dời lịch hẹn', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text('Hẹn hiện tại: ${DateFormat('HH:mm - dd/MM/yyyy').format(gioGoc)}', style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600)),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ActionChip(label: const Text('+1 ngày'), onPressed: () => Navigator.pop(ctx, gioGoc.add(const Duration(days: 1)))),
-                  ActionChip(label: const Text('+3 ngày'), onPressed: () => Navigator.pop(ctx, gioGoc.add(const Duration(days: 3)))),
-                  ActionChip(label: const Text('+1 tuần'), onPressed: () => Navigator.pop(ctx, gioGoc.add(const Duration(days: 7)))),
-                  ActionChip(label: const Text('+1 tháng'), onPressed: () => Navigator.pop(ctx, GhiChu.congThang(gioGoc, 1))),
+                  const Text(
+                    'Gia hạn - dời lịch hẹn',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Hẹn hiện tại: ${DateFormat('HH:mm - dd/MM/yyyy').format(gioGoc)}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        label: const Text('+1 ngày'),
+                        onPressed:
+                            () => Navigator.pop(
+                              ctx,
+                              gioGoc.add(const Duration(days: 1)),
+                            ),
+                      ),
+                      ActionChip(
+                        label: const Text('+3 ngày'),
+                        onPressed:
+                            () => Navigator.pop(
+                              ctx,
+                              gioGoc.add(const Duration(days: 3)),
+                            ),
+                      ),
+                      ActionChip(
+                        label: const Text('+1 tuần'),
+                        onPressed:
+                            () => Navigator.pop(
+                              ctx,
+                              gioGoc.add(const Duration(days: 7)),
+                            ),
+                      ),
+                      ActionChip(
+                        label: const Text('+1 tháng'),
+                        onPressed:
+                            () =>
+                                Navigator.pop(ctx, GhiChu.congThang(gioGoc, 1)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final ngay = await showDatePicker(
+                          context: ctx,
+                          initialDate:
+                              gioGoc.isAfter(DateTime.now())
+                                  ? gioGoc
+                                  : DateTime.now(),
+                          firstDate: DateTime.now().subtract(
+                            const Duration(days: 1),
+                          ),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 730),
+                          ),
+                        );
+                        if (ngay == null || !ctx.mounted) return;
+                        final gio = await showTimePicker(
+                          context: ctx,
+                          initialTime: TimeOfDay.fromDateTime(gioGoc),
+                        );
+                        if (gio == null || !ctx.mounted) return;
+                        Navigator.pop(
+                          ctx,
+                          DateTime(
+                            ngay.year,
+                            ngay.month,
+                            ngay.day,
+                            gio.hour,
+                            gio.minute,
+                          ),
+                        );
+                      },
+                      child: const Text('Chọn ngày giờ khác...'),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final ngay = await showDatePicker(
-                      context: ctx,
-                      initialDate: gioGoc.isAfter(DateTime.now()) ? gioGoc : DateTime.now(),
-                      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-                      lastDate: DateTime.now().add(const Duration(days: 730)),
-                    );
-                    if (ngay == null || !ctx.mounted) return;
-                    final gio = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(gioGoc));
-                    if (gio == null || !ctx.mounted) return;
-                    Navigator.pop(ctx, DateTime(ngay.year, ngay.month, ngay.day, gio.hour, gio.minute));
-                  },
-                  child: const Text('Chọn ngày giờ khác...'),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
     if (lua == null) return;
     await GhiChuService.giaHan(gc.id, lua);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã gia hạn tới ${DateFormat('HH:mm - dd/MM/yyyy').format(lua)}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Đã gia hạn tới ${DateFormat('HH:mm - dd/MM/yyyy').format(lua)}',
+          ),
+        ),
+      );
     }
     _taiDuLieu();
   }
@@ -327,7 +468,10 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     try {
       await launchUrl(uri);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không thể mở ứng dụng gọi điện.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không thể mở ứng dụng gọi điện.')),
+        );
     }
   }
 
@@ -335,42 +479,68 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     try {
       final file = await GhiChuService.xuatBackup();
       if (!mounted) return;
-      await Share.shareXFiles([XFile(file.path)], text: 'File sao lưu Sổ ghi chú - Viettel Khu Vực');
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: 'File sao lưu Sổ ghi chú - Viettel Khu Vực');
       await _taiThoiGianSaoLuu();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sao lưu thất bại: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Sao lưu thất bại: $e')));
     }
   }
 
   Future<void> _khoiPhuc() async {
     try {
-      final (dsTep, boTep) = await ChonTepService.chonTep(duoi: const {'json'});   // v1.3.5
-      if (boTep > 0 && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hãy chọn đúng file sao lưu .json')));
+      final (dsTep, boTep) = await ChonTepService.chonTep(
+        duoi: const {'json'},
+      ); // v1.3.5
+      if (boTep > 0 && mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hãy chọn đúng file sao lưu .json')),
+        );
       if (dsTep.isEmpty) return;
       final duongDanSaoLuu = dsTep.first;
 
       final xacNhan = await showDialog<bool>(
         context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Khôi phục dữ liệu'),
-          content: const Text(
-            'Khôi phục sẽ THÊM MỚI/CẬP NHẬT ghi chú từ file sao lưu vào Sổ ghi '
-            'chú hiện tại - KHÔNG xóa các ghi chú đang có sẵn. Tiếp tục?',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Hủy')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Khôi phục')),
-          ],
-        ),
+        builder:
+            (_) => AlertDialog(
+              title: const Text('Khôi phục dữ liệu'),
+              content: const Text(
+                'Khôi phục sẽ THÊM MỚI/CẬP NHẬT ghi chú từ file sao lưu vào Sổ ghi '
+                'chú hiện tại - KHÔNG xóa các ghi chú đang có sẵn. Tiếp tục?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Hủy'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Khôi phục'),
+                ),
+              ],
+            ),
       );
       if (xacNhan != true) return;
 
       final soLuong = await GhiChuService.khoiPhucTuFile(File(duongDanSaoLuu));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã khôi phục $soLuong ghi chú.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Đã khôi phục $soLuong ghi chú.')));
       _taiDuLieu();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Khôi phục thất bại: file không đúng định dạng sao lưu.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Khôi phục thất bại: file không đúng định dạng sao lưu.',
+            ),
+          ),
+        );
     }
   }
 
@@ -378,9 +548,14 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     try {
       final file = await GhiChuService.xuatXlsx();
       if (!mounted) return;
-      await Share.shareXFiles([XFile(file.path)], text: 'Danh sách ghi chú - mở trực tiếp bằng Excel');
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: 'Danh sách ghi chú - mở trực tiếp bằng Excel');
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xuất file thất bại: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Xuất file thất bại: $e')));
     }
   }
 
@@ -390,88 +565,137 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     final nhom = _nhomTheoNgay(ds);
 
     return Scaffold(
-      appBar: _dangChonNhieu
-          ? AppBar(
-              leading: IconButton(icon: const Icon(Icons.close), onPressed: _thoatChonNhieu),
-              title: Text('Đã chọn ${_idDaChon.length}'),
-              actions: [
-                IconButton(icon: const Icon(Icons.check_circle_outline), tooltip: 'Đánh dấu xong', onPressed: _danhDauXongHangLoat),
-                IconButton(icon: const Icon(Icons.delete), tooltip: 'Xóa đã chọn', onPressed: _xoaHangLoat),
-              ],
-            )
-          : AppBar(
-              title: const Text('Sổ ghi chú'),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.checklist),
-                  tooltip: 'Chọn nhiều để xóa/đánh dấu xong hàng loạt',
-                  onPressed: () => setState(() => _dangChonNhieu = true),
+      appBar:
+          _dangChonNhieu
+              ? AppBar(
+                flexibleSpace: const StudioBackdrop(
+                  compact: true,
+                  child: SizedBox.expand(),
                 ),
-                PopupMenuButton<String>(
-                  onSelected: (gt) {
-                    if (gt == 'sao_luu') _sauLuu();
-                    if (gt == 'khoi_phuc') _khoiPhuc();
-                    if (gt == 'xuat_excel') _xuatExcel();
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'sao_luu', child: ListTile(leading: Icon(Icons.backup), title: Text('Sao lưu'), contentPadding: EdgeInsets.zero)),
-                    PopupMenuItem(value: 'khoi_phuc', child: ListTile(leading: Icon(Icons.restore), title: Text('Khôi phục'), contentPadding: EdgeInsets.zero)),
-                    PopupMenuItem(value: 'xuat_excel', child: ListTile(leading: Icon(Icons.table_chart), title: Text('Xuất Excel'), contentPadding: EdgeInsets.zero)),
-                  ],
+
+                leading: IconButton(
+                  icon: const StudioIcon(Icons.close),
+                  onPressed: _thoatChonNhieu,
                 ),
-              ],
-            ),
+                title: Text('Đã chọn ${_idDaChon.length}'),
+                actions: [
+                  IconButton(
+                    icon: const StudioIcon(Icons.check_circle_outline),
+                    tooltip: 'Đánh dấu xong',
+                    onPressed: _danhDauXongHangLoat,
+                  ),
+                  IconButton(
+                    icon: const StudioIcon(Icons.delete),
+                    tooltip: 'Xóa đã chọn',
+                    onPressed: _xoaHangLoat,
+                  ),
+                ],
+              )
+              : AppBar(
+                flexibleSpace: const StudioBackdrop(
+                  compact: true,
+                  child: SizedBox.expand(),
+                ),
+
+                title: const Text('Sổ ghi chú'),
+                actions: [
+                  IconButton(
+                    icon: const StudioIcon(Icons.checklist),
+                    tooltip: 'Chọn nhiều để xóa/đánh dấu xong hàng loạt',
+                    onPressed: () => setState(() => _dangChonNhieu = true),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (gt) {
+                      if (gt == 'sao_luu') _sauLuu();
+                      if (gt == 'khoi_phuc') _khoiPhuc();
+                      if (gt == 'xuat_excel') _xuatExcel();
+                    },
+                    itemBuilder:
+                        (_) => const [
+                          PopupMenuItem(
+                            value: 'sao_luu',
+                            child: ListTile(
+                              leading: StudioIcon(Icons.backup),
+                              title: Text('Sao lưu'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'khoi_phuc',
+                            child: ListTile(
+                              leading: StudioIcon(Icons.restore),
+                              title: Text('Khôi phục'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'xuat_excel',
+                            child: ListTile(
+                              leading: StudioIcon(Icons.table_chart),
+                              title: Text('Xuất Excel'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ],
+                  ),
+                ],
+              ),
       body: Column(
         children: [
           if (!_dangChonNhieu) _canhBaoSaoLuu(),
           _oTimKiem(),
           _thanhLoc(),
           Expanded(
-            child: _dangTai
-                ? const Center(child: CircularProgressIndicator())
-                : ds.isEmpty
+            child:
+                _dangTai
+                    ? const Center(child: CircularProgressIndicator())
+                    : ds.isEmpty
                     ? _trangThaiRong()
                     : RefreshIndicator(
-                        onRefresh: _taiDuLieu,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
-                          children: [
-                            for (final key in _thuTuNhom)
-                              if (nhom[key] != null && nhom[key]!.isNotEmpty) ...[
-                                _tieuDeNhomNgay(key, nhom[key]!.length),
-                                ...nhom[key]!.map(_theGhiChu),
-                              ],
-                          ],
-                        ),
+                      onRefresh: _taiDuLieu,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+                        children: [
+                          for (final key in _thuTuNhom)
+                            if (nhom[key] != null && nhom[key]!.isNotEmpty) ...[
+                              _tieuDeNhomNgay(key, nhom[key]!.length),
+                              ...nhom[key]!.map(_theGhiChu),
+                            ],
+                        ],
                       ),
+                    ),
           ),
         ],
       ),
-      floatingActionButton: _dangChonNhieu
-          ? null
-          : FloatingActionButton(
-              backgroundColor: AppTheme.viettelRed,
-              onPressed: () => _moThemSua(),
-              child: const Icon(Icons.add, color: Colors.white),
-            ),
+      floatingActionButton:
+          _dangChonNhieu
+              ? null
+              : FloatingActionButton(
+                backgroundColor: Appearance.of(context).primary,
+                onPressed: () => _moThemSua(),
+                child: const StudioIcon(Icons.add, color: Colors.white),
+              ),
     );
   }
 
   /// Nhắc sao lưu định kỳ - dữ liệu CHỈ nằm trên máy, mất máy/gỡ app là mất
   /// trắng. Hiện nếu CHƯA TỪNG sao lưu, hoặc đã quá 14 ngày chưa sao lưu lại.
   Widget _canhBaoSaoLuu() {
-    final quaHan = _lanSaoLuuCuoi == null || DateTime.now().difference(_lanSaoLuuCuoi!).inDays >= 14;
+    final quaHan =
+        _lanSaoLuuCuoi == null ||
+        DateTime.now().difference(_lanSaoLuuCuoi!).inDays >= 14;
     if (!quaHan || _tatCaGhiChu.isEmpty) return const SizedBox.shrink();
-    final chu = _lanSaoLuuCuoi == null
-        ? 'Anh/chị chưa sao lưu Sổ ghi chú lần nào. Nên sao lưu để tránh mất dữ liệu.'
-        : 'Đã ${DateTime.now().difference(_lanSaoLuuCuoi!).inDays} ngày chưa sao lưu Sổ ghi chú.';
+    final chu =
+        _lanSaoLuuCuoi == null
+            ? 'Anh/chị chưa sao lưu Sổ ghi chú lần nào. Nên sao lưu để tránh mất dữ liệu.'
+            : 'Đã ${DateTime.now().difference(_lanSaoLuuCuoi!).inDays} ngày chưa sao lưu Sổ ghi chú.';
     return Container(
       width: double.infinity,
       color: Colors.amber.shade100,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: Colors.orange),
+          const StudioIcon(Icons.info_outline, size: 18, color: Colors.orange),
           const SizedBox(width: 8),
           Expanded(child: Text(chu, style: const TextStyle(fontSize: 12.5))),
           TextButton(onPressed: _sauLuu, child: const Text('Sao lưu ngay')),
@@ -487,13 +711,20 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
         controller: _oTimKiemCtrl,
         decoration: InputDecoration(
           hintText: 'Tìm ghi chú theo tiêu đề, nội dung...',
-          prefixIcon: const Icon(Icons.search, size: 20),
-          suffixIcon: _tuKhoa.isNotEmpty
-              ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _oTimKiemCtrl.clear())
-              : null,
+          prefixIcon: const StudioIcon(Icons.search, size: 20),
+          suffixIcon:
+              _tuKhoa.isNotEmpty
+                  ? IconButton(
+                    icon: const StudioIcon(Icons.close, size: 18),
+                    onPressed: () => _oTimKiemCtrl.clear(),
+                  )
+                  : null,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24),
+            borderSide: BorderSide.none,
+          ),
           filled: true,
           fillColor: context.mauNenO,
         ),
@@ -513,18 +744,25 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        children: muc
-            .map((m) => Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text('${m.$2} (${_demTheoBoLoc(m.$1)})'),
-                    selected: _boLoc == m.$1,
-                    onSelected: (_) => setState(() => _boLoc = m.$1),
-                    selectedColor: AppTheme.viettelRed,
-                    labelStyle: TextStyle(color: _boLoc == m.$1 ? Colors.white : context.mauChuChinh),
+        children:
+            muc
+                .map(
+                  (m) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('${m.$2} (${_demTheoBoLoc(m.$1)})'),
+                      selected: _boLoc == m.$1,
+                      onSelected: (_) => setState(() => _boLoc = m.$1),
+                      selectedColor: Appearance.of(context).primary,
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color:
+                            _boLoc == m.$1 ? Colors.white : context.mauChuChinh,
+                      ),
+                    ),
                   ),
-                ))
-            .toList(),
+                )
+                .toList(),
       ),
     );
   }
@@ -537,16 +775,25 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search_off, size: 64, color: Colors.grey.shade400),
+              StudioIcon(
+                Icons.search_off,
+                size: 64,
+                color: Colors.grey.shade400,
+              ),
               const SizedBox(height: 12),
-              Text('Không tìm thấy ghi chú nào khớp với "$_tuKhoa".', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+              Text(
+                'Không tìm thấy ghi chú nào khớp với "$_tuKhoa".',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
             ],
           ),
         ),
       );
     }
     final chu = switch (_boLoc) {
-      _BoLoc.tatCa => 'Chưa có ghi chú nào.\nBấm nút + để tạo ghi chú đầu tiên.',
+      _BoLoc.tatCa =>
+        'Chưa có ghi chú nào.\nBấm nút + để tạo ghi chú đầu tiên.',
       _BoLoc.sapToi => 'Không có nhắc hẹn nào sắp tới.',
       _BoLoc.quaHan => 'Không có việc nào quá hạn. 👍',
       _BoLoc.daXong => 'Chưa có ghi chú nào được đánh dấu xong.',
@@ -557,9 +804,17 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.note_alt_outlined, size: 64, color: Colors.grey.shade400),
+            StudioIcon(
+              Icons.note_alt_outlined,
+              size: 64,
+              color: Colors.grey.shade400,
+            ),
             const SizedBox(height: 12),
-            Text(chu, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+            Text(
+              chu,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
           ],
         ),
       ),
@@ -574,10 +829,17 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
         children: [
           Text(
             ten,
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: laQuaHan ? Colors.red : context.mauChuChinh),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13.5,
+              color: laQuaHan ? Colors.red : context.mauChuChinh,
+            ),
           ),
           const SizedBox(width: 6),
-          Text('($soLuong)', style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600)),
+          Text(
+            '($soLuong)',
+            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          ),
         ],
       ),
     );
@@ -586,7 +848,10 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
   Widget _theGhiChu(GhiChu gc) {
     final loai = LoaiGhiChu.tuMa(gc.loai);
     final uuTien = MucDoUuTien.tuMa(gc.mucDoUuTien);
-    final quaHan = gc.thoiGianNhac != null && !gc.daXong && gc.thoiGianNhac!.isBefore(DateTime.now());
+    final quaHan =
+        gc.thoiGianNhac != null &&
+        !gc.daXong &&
+        gc.thoiGianNhac!.isBefore(DateTime.now());
     final dangDuocChon = _idDaChon.contains(gc.id);
 
     // KHÔNG dùng Dismissible/onLongPress (vuốt/giữ tay) - đã xác nhận đây là
@@ -595,24 +860,50 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 1,
-      color: dangDuocChon ? AppTheme.viettelRed.withValues(alpha: .08) : null,
+      color:
+          dangDuocChon
+              ? Appearance.of(context).accent.withValues(alpha: .08)
+              : null,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: dangDuocChon ? const BorderSide(color: AppTheme.viettelRed, width: 1.5) : BorderSide.none,
+        side:
+            dangDuocChon
+                ? BorderSide(color: Appearance.of(context).accent, width: 1.5)
+                : BorderSide.none,
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => _dangChonNhieu ? _toggleChon(gc.id) : _moThemSua(ghiChuSua: gc),
+        onTap:
+            () =>
+                _dangChonNhieu ? _toggleChon(gc.id) : _moThemSua(ghiChuSua: gc),
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_dangChonNhieu)
-                Checkbox(value: dangDuocChon, onChanged: (_) => _toggleChon(gc.id), activeColor: AppTheme.viettelRed)
+                Checkbox(
+                  value: dangDuocChon,
+                  onChanged: (_) => _toggleChon(gc.id),
+                  checkColor: Colors.white,
+                  activeColor: Appearance.of(context).primary,
+                )
               else
-                Checkbox(value: gc.daXong, onChanged: (v) => _danhDauXong(gc, v ?? false), activeColor: AppTheme.viettelRed),
-              Container(width: 4, height: 42, margin: const EdgeInsets.only(top: 12), decoration: BoxDecoration(color: Color(loai.mauHex), borderRadius: BorderRadius.circular(4))),
+                Checkbox(
+                  value: gc.daXong,
+                  onChanged: (v) => _danhDauXong(gc, v ?? false),
+                  checkColor: Colors.white,
+                  activeColor: Appearance.of(context).primary,
+                ),
+              Container(
+                width: 4,
+                height: 42,
+                margin: const EdgeInsets.only(top: 12),
+                decoration: BoxDecoration(
+                  color: Color(loai.mauHex),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Padding(
@@ -626,7 +917,11 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
                           // bình (mặc định), tránh rối mắt cho phần lớn ghi chú
                           // thường không cần nhấn mạnh.
                           if (gc.mucDoUuTien != 1) ...[
-                            Icon(Icons.flag, size: 14, color: Color(uuTien.mauHex)),
+                            StudioIcon(
+                              Icons.flag,
+                              size: 14,
+                              color: Color(uuTien.mauHex),
+                            ),
                             const SizedBox(width: 3),
                           ],
                           Expanded(
@@ -635,23 +930,51 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
                               style: TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w600,
-                                decoration: gc.daXong ? TextDecoration.lineThrough : null,
-                                color: gc.daXong ? Colors.grey : context.mauChuChinh,
+                                decoration:
+                                    gc.daXong
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                color:
+                                    gc.daXong
+                                        ? Colors.grey
+                                        : context.mauChuChinh,
                               ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: Color(loai.mauHex).withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-                            child: Text(loai.ten, style: TextStyle(fontSize: 11, color: Color(loai.mauHex), fontWeight: FontWeight.w600)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Color(loai.mauHex).withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              loai.ten,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(loai.mauHex),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ],
                       ),
                       if (gc.noiDung.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(gc.noiDung, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700)),
+                        Text(
+                          gc.noiDung,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
                       ],
-                      if (gc.soDienThoai != null && gc.soDienThoai!.isNotEmpty) ...[
+                      if (gc.soDienThoai != null &&
+                          gc.soDienThoai!.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: () => _goiDien(gc.soDienThoai!),
@@ -659,9 +982,20 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.phone, size: 14, color: Colors.blue),
+                              const StudioIcon(
+                                Icons.phone,
+                                size: 14,
+                                color: Colors.blue,
+                              ),
                               const SizedBox(width: 4),
-                              Text(gc.soDienThoai!, style: const TextStyle(fontSize: 12.5, color: Colors.blue, fontWeight: FontWeight.w600)),
+                              Text(
+                                gc.soDienThoai!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.blue,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -670,15 +1004,33 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            Icon(Icons.alarm, size: 14, color: quaHan ? Colors.red : Colors.grey.shade600),
+                            StudioIcon(
+                              Icons.alarm,
+                              size: 14,
+                              color: quaHan ? Colors.red : Colors.grey.shade600,
+                            ),
                             const SizedBox(width: 4),
                             Text(
-                              DateFormat('HH:mm - dd/MM/yyyy').format(gc.thoiGianNhac!),
-                              style: TextStyle(fontSize: 12, color: quaHan ? Colors.red : Colors.grey.shade600, fontWeight: quaHan ? FontWeight.bold : null),
+                              DateFormat(
+                                'HH:mm - dd/MM/yyyy',
+                              ).format(gc.thoiGianNhac!),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color:
+                                    quaHan ? Colors.red : Colors.grey.shade600,
+                                fontWeight: quaHan ? FontWeight.bold : null,
+                              ),
                             ),
                             if (quaHan) ...[
                               const SizedBox(width: 6),
-                              const Text('QUÁ HẠN', style: TextStyle(fontSize: 10.5, color: Colors.red, fontWeight: FontWeight.bold)),
+                              const Text(
+                                'QUÁ HẠN',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ],
                         ),
@@ -690,12 +1042,27 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(Icons.repeat, size: 13, color: Colors.teal),
+                            const StudioIcon(
+                              Icons.repeat,
+                              size: 13,
+                              color: Colors.teal,
+                            ),
                             const SizedBox(width: 4),
                             Text(
-                              ChuKyLapLai.tatCa.firstWhere((c) => c.soThang == gc.chuKyLapLaiThang, orElse: () => ChuKyLapLai.tatCa[0]).ten +
-                                  (gc.soLanDaGiaHan > 0 ? ' · Đã thu ${gc.soLanDaGiaHan} kỳ' : ''),
-                              style: const TextStyle(fontSize: 11, color: Colors.teal, fontWeight: FontWeight.w600),
+                              ChuKyLapLai.tatCa
+                                      .firstWhere(
+                                        (c) => c.soThang == gc.chuKyLapLaiThang,
+                                        orElse: () => ChuKyLapLai.tatCa[0],
+                                      )
+                                      .ten +
+                                  (gc.soLanDaGiaHan > 0
+                                      ? ' · Đã thu ${gc.soLanDaGiaHan} kỳ'
+                                      : ''),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.teal,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -707,12 +1074,20 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
               if (!_dangChonNhieu) ...[
                 if (gc.thoiGianNhac != null)
                   IconButton(
-                    icon: const Icon(Icons.update, color: Colors.blue, size: 22),
+                    icon: const StudioIcon(
+                      Icons.update,
+                      color: Colors.blue,
+                      size: 22,
+                    ),
                     tooltip: 'Gia hạn - dời lịch hẹn',
                     onPressed: () => _moGiaHan(gc),
                   ),
                 IconButton(
-                  icon: Icon(Icons.delete_outline, color: Colors.grey.shade500, size: 22),
+                  icon: StudioIcon(
+                    Icons.delete_outline,
+                    color: Colors.grey.shade500,
+                    size: 22,
+                  ),
                   tooltip: 'Xóa ghi chú',
                   onPressed: () async {
                     final xacNhan = await _xacNhanXoa(1);
@@ -771,17 +1146,29 @@ class _FormGhiChuState extends State<_FormGhiChu> {
   Future<void> _chonThoiGian() async {
     final ngay = await showDatePicker(
       context: context,
-      initialDate: _thoiGianNhac ?? DateTime.now().add(const Duration(hours: 1)),
+      initialDate:
+          _thoiGianNhac ?? DateTime.now().add(const Duration(hours: 1)),
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 730)),
     );
     if (ngay == null || !mounted) return;
     final gio = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_thoiGianNhac ?? DateTime.now().add(const Duration(hours: 1))),
+      initialTime: TimeOfDay.fromDateTime(
+        _thoiGianNhac ?? DateTime.now().add(const Duration(hours: 1)),
+      ),
     );
     if (gio == null) return;
-    setState(() => _thoiGianNhac = DateTime(ngay.year, ngay.month, ngay.day, gio.hour, gio.minute));
+    setState(
+      () =>
+          _thoiGianNhac = DateTime(
+            ngay.year,
+            ngay.month,
+            ngay.day,
+            gio.hour,
+            gio.minute,
+          ),
+    );
   }
 
   /// Đặt nhanh nhắc hẹn theo mốc quen thuộc - đỡ phải mở lịch/giờ chọn tay
@@ -792,23 +1179,36 @@ class _FormGhiChuState extends State<_FormGhiChu> {
 
   Future<void> _tuDatLoai() async {
     final ctrl = TextEditingController(
-      text: LoaiGhiChu.laLoaiTuyChon(_loaiChon) ? LoaiGhiChu.tuMa(_loaiChon).ten : '',
+      text:
+          LoaiGhiChu.laLoaiTuyChon(_loaiChon)
+              ? LoaiGhiChu.tuMa(_loaiChon).ten
+              : '',
     );
     final tenNhap = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Tự đặt loại ghi chú'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLength: 30,
-          decoration: const InputDecoration(hintText: 'VD: Bảo trì thiết bị, Sự cố...', border: OutlineInputBorder()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
-          TextButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()), child: const Text('Chọn')),
-        ],
-      ),
+      builder:
+          (_) => AlertDialog(
+            title: const Text('Tự đặt loại ghi chú'),
+            content: TextField(
+              controller: ctrl,
+              autofocus: true,
+              maxLength: 30,
+              decoration: const InputDecoration(
+                hintText: 'VD: Bảo trì thiết bị, Sự cố...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Hủy'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+                child: const Text('Chọn'),
+              ),
+            ],
+          ),
     );
     if (tenNhap != null && tenNhap.isNotEmpty) {
       setState(() => _loaiChon = LoaiGhiChu.taoMaTuyChon(tenNhap));
@@ -818,13 +1218,21 @@ class _FormGhiChuState extends State<_FormGhiChu> {
   Future<void> _luu() async {
     if (_dangLuu) return;
     if (_tieuDeCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng nhập tiêu đề.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Vui lòng nhập tiêu đề.')));
       return;
     }
     // Lặp lại BẮT BUỘC phải có 1 ngày hẹn làm mốc gốc để tính kỳ tiếp theo -
     // không có hẹn giờ thì không biết tính "kỳ sau" từ đâu.
     if (_chuKyLapLaiChon != null && _thoiGianNhac == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã chọn lặp lại - vui lòng đặt ngày giờ nhắc hẹn làm mốc tính kỳ tiếp theo.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Đã chọn lặp lại - vui lòng đặt ngày giờ nhắc hẹn làm mốc tính kỳ tiếp theo.',
+          ),
+        ),
+      );
       return;
     }
     setState(() => _dangLuu = true);
@@ -847,41 +1255,63 @@ class _FormGhiChuState extends State<_FormGhiChu> {
     } catch (e) {
       if (mounted) {
         setState(() => _dangLuu = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lưu thất bại: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lưu thất bại: $e')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final gioLamViecChieuNay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, 17, 0);
+    final gioLamViecChieuNay = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+      17,
+      0,
+    );
     final ngayMai8h = DateTime.now().add(const Duration(days: 1));
-    final thuHaiTuanSau = DateTime.now().add(Duration(days: 8 - DateTime.now().weekday));
+    final thuHaiTuanSau = DateTime.now().add(
+      Duration(days: 8 - DateTime.now().weekday),
+    );
 
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
         top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).padding.bottom + 20,
+        bottom:
+            MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.of(context).padding.bottom +
+            20,
       ),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.ghiChuSua == null ? 'Ghi chú mới' : 'Sửa ghi chú', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              widget.ghiChuSua == null ? 'Ghi chú mới' : 'Sửa ghi chú',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: _tieuDeCtrl,
               autofocus: widget.ghiChuSua == null,
-              decoration: const InputDecoration(labelText: 'Tiêu đề', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Tiêu đề',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _noiDungCtrl,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Nội dung (không bắt buộc)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Nội dung (không bắt buộc)',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -889,40 +1319,76 @@ class _FormGhiChuState extends State<_FormGhiChu> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'Số điện thoại (không bắt buộc)',
-                prefixIcon: Icon(Icons.phone, size: 20),
+                prefixIcon: StudioIcon(Icons.phone, size: 20),
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
-            Text('Mức độ ưu tiên', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.mauChuPhu)),
+            Text(
+              'Mức độ ưu tiên',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.mauChuPhu,
+              ),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              children: MucDoUuTien.tatCa
-                  .map((m) => ChoiceChip(
-                        avatar: Icon(Icons.flag, size: 16, color: _uuTienChon == m.ma ? Colors.white : Color(m.mauHex)),
-                        label: Text(m.ten),
-                        selected: _uuTienChon == m.ma,
-                        selectedColor: Color(m.mauHex),
-                        labelStyle: TextStyle(color: _uuTienChon == m.ma ? Colors.white : context.mauChuChinh),
-                        onSelected: (_) => setState(() => _uuTienChon = m.ma),
-                      ))
-                  .toList(),
+              children:
+                  MucDoUuTien.tatCa
+                      .map(
+                        (m) => ChoiceChip(
+                          avatar: StudioIcon(
+                            Icons.flag,
+                            size: 16,
+                            color:
+                                _uuTienChon == m.ma
+                                    ? Colors.white
+                                    : Color(m.mauHex),
+                          ),
+                          label: Text(m.ten),
+                          selected: _uuTienChon == m.ma,
+                          selectedColor: Color(m.mauHex),
+                          labelStyle: TextStyle(
+                            color:
+                                _uuTienChon == m.ma
+                                    ? Colors.white
+                                    : context.mauChuChinh,
+                          ),
+                          onSelected: (_) => setState(() => _uuTienChon = m.ma),
+                        ),
+                      )
+                      .toList(),
             ),
             const SizedBox(height: 16),
-            Text('Loại ghi chú', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.mauChuPhu)),
+            Text(
+              'Loại ghi chú',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.mauChuPhu,
+              ),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                ...LoaiGhiChu.tatCa.map((l) => ChoiceChip(
-                      label: Text(l.ten),
-                      selected: _loaiChon == l.ma,
-                      selectedColor: Color(l.mauHex),
-                      labelStyle: TextStyle(color: _loaiChon == l.ma ? Colors.white : context.mauChuChinh),
-                      onSelected: (_) => setState(() => _loaiChon = l.ma),
-                    )),
+                ...LoaiGhiChu.tatCa.map(
+                  (l) => ChoiceChip(
+                    label: Text(l.ten),
+                    selected: _loaiChon == l.ma,
+                    selectedColor: Color(l.mauHex),
+                    labelStyle: TextStyle(
+                      color:
+                          _loaiChon == l.ma
+                              ? Colors.white
+                              : context.mauChuChinh,
+                    ),
+                    onSelected: (_) => setState(() => _loaiChon = l.ma),
+                  ),
+                ),
                 if (LoaiGhiChu.laLoaiTuyChon(_loaiChon))
                   ChoiceChip(
                     label: Text(LoaiGhiChu.tuMa(_loaiChon).ten),
@@ -932,14 +1398,21 @@ class _FormGhiChuState extends State<_FormGhiChu> {
                     onSelected: (_) {},
                   ),
                 ActionChip(
-                  avatar: const Icon(Icons.add, size: 18),
+                  avatar: const StudioIcon(Icons.add, size: 18),
                   label: const Text('Tự đặt loại'),
                   onPressed: _tuDatLoai,
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Text('Nhắc hẹn', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.mauChuPhu)),
+            Text(
+              'Nhắc hẹn',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.mauChuPhu,
+              ),
+            ),
             const SizedBox(height: 8),
             // Đặt nhanh theo mốc quen thuộc - đỡ phải tự mở lịch/giờ cho các
             // việc thường ngày, vẫn có nút "Chọn ngày giờ khác" cho trường
@@ -948,16 +1421,43 @@ class _FormGhiChuState extends State<_FormGhiChu> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                ActionChip(label: const Text('1 giờ nữa'), onPressed: () => _datNhanh(const Duration(hours: 1))),
+                ActionChip(
+                  label: const Text('1 giờ nữa'),
+                  onPressed: () => _datNhanh(const Duration(hours: 1)),
+                ),
                 if (gioLamViecChieuNay.isAfter(DateTime.now()))
-                  ActionChip(label: const Text('Chiều nay 17h'), onPressed: () => _datNhanh(null, chinhXac: gioLamViecChieuNay)),
+                  ActionChip(
+                    label: const Text('Chiều nay 17h'),
+                    onPressed:
+                        () => _datNhanh(null, chinhXac: gioLamViecChieuNay),
+                  ),
                 ActionChip(
                   label: const Text('Ngày mai 8h'),
-                  onPressed: () => _datNhanh(null, chinhXac: DateTime(ngayMai8h.year, ngayMai8h.month, ngayMai8h.day, 8, 0)),
+                  onPressed:
+                      () => _datNhanh(
+                        null,
+                        chinhXac: DateTime(
+                          ngayMai8h.year,
+                          ngayMai8h.month,
+                          ngayMai8h.day,
+                          8,
+                          0,
+                        ),
+                      ),
                 ),
                 ActionChip(
                   label: const Text('Thứ 2 tuần sau'),
-                  onPressed: () => _datNhanh(null, chinhXac: DateTime(thuHaiTuanSau.year, thuHaiTuanSau.month, thuHaiTuanSau.day, 8, 0)),
+                  onPressed:
+                      () => _datNhanh(
+                        null,
+                        chinhXac: DateTime(
+                          thuHaiTuanSau.year,
+                          thuHaiTuanSau.month,
+                          thuHaiTuanSau.day,
+                          8,
+                          0,
+                        ),
+                      ),
                 ),
               ],
             ),
@@ -966,24 +1466,44 @@ class _FormGhiChuState extends State<_FormGhiChu> {
               onTap: _chonThoiGian,
               child: Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade400), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade400),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Row(
                   children: [
-                    Icon(Icons.alarm, color: _thoiGianNhac != null ? AppTheme.viettelRed : Colors.grey),
+                    StudioIcon(
+                      Icons.alarm,
+                      color:
+                          _thoiGianNhac != null
+                              ? Appearance.of(context).accent
+                              : Colors.grey,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _thoiGianNhac != null ? DateFormat('HH:mm - dd/MM/yyyy').format(_thoiGianNhac!) : 'Chọn ngày giờ khác...',
-                        style: TextStyle(color: _thoiGianNhac != null ? context.mauChuChinh : Colors.grey.shade600),
+                        _thoiGianNhac != null
+                            ? DateFormat(
+                              'HH:mm - dd/MM/yyyy',
+                            ).format(_thoiGianNhac!)
+                            : 'Chọn ngày giờ khác...',
+                        style: TextStyle(
+                          color:
+                              _thoiGianNhac != null
+                                  ? context.mauChuChinh
+                                  : Colors.grey.shade600,
+                        ),
                       ),
                     ),
                     if (_thoiGianNhac != null)
                       IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () => setState(() {
-                          _thoiGianNhac = null;
-                          _chuKyLapLaiChon = null; // xóa hẹn giờ thì không còn mốc để tính lặp lại nữa
-                        }),
+                        icon: const StudioIcon(Icons.close, size: 18),
+                        onPressed:
+                            () => setState(() {
+                              _thoiGianNhac = null;
+                              _chuKyLapLaiChon =
+                                  null; // xóa hẹn giờ thì không còn mốc để tính lặp lại nữa
+                            }),
                       ),
                   ],
                 ),
@@ -997,28 +1517,51 @@ class _FormGhiChuState extends State<_FormGhiChu> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Icon(Icons.repeat, size: 16, color: Colors.teal),
+                  const StudioIcon(Icons.repeat, size: 16, color: Colors.teal),
                   const SizedBox(width: 6),
-                  Text('Lặp lại theo chu kỳ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.mauChuPhu)),
+                  Text(
+                    'Lặp lại theo chu kỳ',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: context.mauChuPhu,
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   Tooltip(
-                    message: 'Khi đánh dấu "Đã thu", hệ thống tự tính và hẹn lại đúng kỳ tiếp theo - phù hợp việc đóng cước trước theo gói 6 tháng/năm.',
-                    child: Icon(Icons.info_outline, size: 14, color: Colors.grey.shade500),
+                    message:
+                        'Khi đánh dấu "Đã thu", hệ thống tự tính và hẹn lại đúng kỳ tiếp theo - phù hợp việc đóng cước trước theo gói 6 tháng/năm.',
+                    child: StudioIcon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: Colors.grey.shade500,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                children: ChuKyLapLai.tatCa
-                    .map((c) => ChoiceChip(
-                          label: Text(c.ten),
-                          selected: _chuKyLapLaiChon == c.soThang,
-                          selectedColor: Colors.teal,
-                          labelStyle: TextStyle(color: _chuKyLapLaiChon == c.soThang ? Colors.white : context.mauChuChinh),
-                          onSelected: (_) => setState(() => _chuKyLapLaiChon = c.soThang),
-                        ))
-                    .toList(),
+                children:
+                    ChuKyLapLai.tatCa
+                        .map(
+                          (c) => ChoiceChip(
+                            label: Text(c.ten),
+                            selected: _chuKyLapLaiChon == c.soThang,
+                            selectedColor: Colors.teal,
+                            labelStyle: TextStyle(
+                              color:
+                                  _chuKyLapLaiChon == c.soThang
+                                      ? Colors.white
+                                      : context.mauChuChinh,
+                            ),
+                            onSelected:
+                                (_) => setState(
+                                  () => _chuKyLapLaiChon = c.soThang,
+                                ),
+                          ),
+                        )
+                        .toList(),
               ),
             ],
             const SizedBox(height: 20),
@@ -1026,9 +1569,17 @@ class _FormGhiChuState extends State<_FormGhiChu> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _dangLuu ? null : _luu,
-                child: _dangLuu
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
-                    : const Text('Lưu'),
+                child:
+                    _dangLuu
+                        ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.4,
+                          ),
+                        )
+                        : const Text('Lưu'),
               ),
             ),
           ],

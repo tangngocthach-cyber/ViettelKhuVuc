@@ -1,11 +1,18 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
+import 'ghi_chu_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'dart:io' show Platform;
+
 import '../config.dart';
 import '../services/auth_service.dart';
 import '../widgets/icon_grid_view.dart';
 import 'calculator_screen.dart';
-import 'ghi_chu_screen.dart';
+import 'qr_scanner_screen.dart';
+import '../appearance.dart';
+import '../theme.dart';
 import 'so_ghi_chu_screen.dart';
 import 'lich_screen.dart';
 import 'cham_tu_danh_sach_screen.dart';
@@ -46,8 +53,44 @@ class CongDongTab extends StatefulWidget {
 
 class _CongDongTabState extends State<CongDongTab> {
   bool _coQuyenHopCap = false; // Mặc định ẨN - an toàn hơn là lỡ hiện nhầm
-  bool _coQuyenChamTu = false; // Mặc định ẨN - phải được Admin cấp riêng mới chấm tủ được
-  List<CongCuApp> _congCu = CongCuAppService.macDinh; // v3.1: công cụ xử lý File thành app độc lập
+  bool _coQuyenChamTu =
+      false; // Mặc định ẨN - phải được Admin cấp riêng mới chấm tủ được
+  List<CongCuApp> _congCu =
+      CongCuAppService.macDinh; // v3.1: công cụ xử lý File thành app độc lập
+
+  final _search = TextEditingController();
+  String _filter = '';
+  String? _section;
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _fold(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp('[àáảãạâầấẩẫậăằắẳẵặ]'), 'a')
+      .replaceAll(RegExp('[èéẻẽẹêềếểễệ]'), 'e')
+      .replaceAll(RegExp('[ìíỉĩị]'), 'i')
+      .replaceAll(RegExp('[òóỏõọôồốổỗộơờớởỡợ]'), 'o')
+      .replaceAll(RegExp('[ùúủũụưừứửữự]'), 'u')
+      .replaceAll(RegExp('[ỳýỷỹỵ]'), 'y')
+      .replaceAll('đ', 'd')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+  void _clear() {
+    _search.clear();
+    setState(() {
+      _filter = '';
+      _section = null;
+    });
+  }
+
+  void _qr() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const QrScannerScreen()));
+  }
 
   @override
   void initState() {
@@ -65,14 +108,21 @@ class _CongDongTabState extends State<CongDongTab> {
 
   void _moCongCu(CongCuApp a) {
     final toi = Theme.of(context).brightness == Brightness.dark;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => WebViewScreen(url: a.urlMo(toi), title: a.ten)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WebViewScreen(url: a.urlMo(toi), title: a.ten),
+      ),
+    );
   }
 
   Future<void> _kiemTraQuyen() async {
     final coHopCap = await AuthService.hasHopCapAccess();
     // Có quyền dùng CƠ BẢN hoặc là Admin của module đều được thấy mục này -
     // Admin không cần được cấp thêm quyền dùng riêng (đã có quyền cao hơn).
-    final coChamTu = await AuthService.hasChamTuAccess() || await AuthService.isChamTuAdmin();
+    final coChamTu =
+        await AuthService.hasChamTuAccess() ||
+        await AuthService.isChamTuAdmin();
     if (mounted) {
       setState(() {
         _coQuyenHopCap = coHopCap;
@@ -84,25 +134,69 @@ class _CongDongTabState extends State<CongDongTab> {
   @override
   Widget build(BuildContext context) {
     final congViec = [
-      const GridModuleItem(icon: Icons.dashboard_outlined, label: 'Dashboard KPI', url: AppConfig.urlDashboardKPI),
-      const GridModuleItem(icon: Icons.assignment_turned_in_outlined, label: 'Nhập kết quả giao việc', url: AppConfig.urlNhapKetQua),
-      const GridModuleItem(icon: Icons.fact_check_outlined, label: 'Giao việc - Xem tổng hợp', url: AppConfig.urlGiaoViecTongHop),
-      const GridModuleItem(icon: Icons.receipt_long_outlined, label: 'Kết quả Thu cước', url: AppConfig.urlThuCuocDashboard),
-      const GridModuleItem(icon: Icons.summarize_outlined, label: 'Báo cáo công tác thu cước', url: AppConfig.urlBaoCaoThuCuoc),
-      const GridModuleItem(icon: Icons.checklist_rtl, label: 'Checklist việc hằng ngày', url: AppConfig.urlChecklistHangNgay),
+      const GridModuleItem(
+        icon: Icons.dashboard_outlined,
+        label: 'Dashboard KPI',
+        url: AppConfig.urlDashboardKPI,
+      ),
+      const GridModuleItem(
+        icon: Icons.assignment_turned_in_outlined,
+        label: 'Nhập kết quả giao việc',
+        url: AppConfig.urlNhapKetQua,
+      ),
+      const GridModuleItem(
+        icon: Icons.fact_check_outlined,
+        label: 'Giao việc - Xem tổng hợp',
+        url: AppConfig.urlGiaoViecTongHop,
+      ),
+      const GridModuleItem(
+        icon: Icons.receipt_long_outlined,
+        label: 'Kết quả Thu cước',
+        url: AppConfig.urlThuCuocDashboard,
+      ),
+      const GridModuleItem(
+        icon: Icons.summarize_outlined,
+        label: 'Báo cáo công tác thu cước',
+        url: AppConfig.urlBaoCaoThuCuoc,
+      ),
+      const GridModuleItem(
+        icon: Icons.checklist_rtl,
+        label: 'Checklist việc hằng ngày',
+        url: AppConfig.urlChecklistHangNgay,
+      ),
       GridModuleItem(
         icon: Icons.receipt_outlined,
         label: 'Bill cước & Thông báo nợ',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillCuocNativeScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BillCuocNativeScreen()),
+            ),
       ),
       GridModuleItem(
         icon: Icons.quiz_outlined,
         label: 'Khảo sát lý do khách hàng',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KhaoSatDanhSachScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const KhaoSatDanhSachScreen()),
+            ),
       ),
-      const GridModuleItem(icon: Icons.link, label: 'Tiện ích nội bộ', url: AppConfig.urlTienIchNoiBo),
-      const GridModuleItem(icon: Icons.table_chart_outlined, label: 'Kho Dữ liệu bán hàng', url: AppConfig.urlKhoDuLieuExcel),
-      const GridModuleItem(icon: Icons.smart_toy_outlined, label: 'Trợ lý KPI (AI)', url: AppConfig.urlTroLyKPI),
+      const GridModuleItem(
+        icon: Icons.link,
+        label: 'Tiện ích nội bộ',
+        url: AppConfig.urlTienIchNoiBo,
+      ),
+      const GridModuleItem(
+        icon: Icons.table_chart_outlined,
+        label: 'Kho Dữ liệu bán hàng',
+        url: AppConfig.urlKhoDuLieuExcel,
+      ),
+      const GridModuleItem(
+        icon: Icons.smart_toy_outlined,
+        label: 'Trợ lý KPI (AI)',
+        url: AppConfig.urlTroLyKPI,
+      ),
       // Trước đây gọi là "Sổ ghi chú" (nằm ở mục Tiện ích) - đổi tên và
       // chuyển sang đây theo yêu cầu, TÍNH NĂNG GIỮ NGUYÊN (vẫn đúng
       // GhiChuScreen cũ - có nhắc hẹn/loại/mức ưu tiên, phù hợp làm việc
@@ -110,7 +204,11 @@ class _CongDongTabState extends State<CongDongTab> {
       GridModuleItem(
         icon: Icons.people_alt_outlined,
         label: 'Quản lý dữ liệu khách hàng',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GhiChuScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const GhiChuScreen()),
+            ),
       ),
     ];
 
@@ -119,38 +217,97 @@ class _CongDongTabState extends State<CongDongTab> {
     // cố định vị trí, nên khi thêm mục mới vào GIỮA mảng, mọi thứ bị lệch
     // hết vị trí. Đặt tên riêng từng cái để không bao giờ lặp lại lỗi này
     // nữa dù có thêm/bớt mục sau này.
-    final banDoHopCap = const GridModuleItem(icon: Icons.map_outlined, label: 'Bản đồ Hộp cáp GPON', url: AppConfig.urlBanDoHopCap);
-    final banDoKhachHang = const GridModuleItem(icon: Icons.location_on_outlined, label: 'Bản đồ số khách hàng', url: AppConfig.urlBanDoKhachHang);
+    final banDoHopCap = const GridModuleItem(
+      icon: Icons.map_outlined,
+      label: 'Bản đồ Hộp cáp GPON',
+      url: AppConfig.urlBanDoHopCap,
+    );
+    final banDoKhachHang = const GridModuleItem(
+      icon: Icons.location_on_outlined,
+      label: 'Bản đồ số khách hàng',
+      url: AppConfig.urlBanDoKhachHang,
+    );
     final thuThapToaDo = GridModuleItem(
       icon: Icons.gps_fixed,
       label: 'Thu thập tọa độ',
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ToaDoKhachHangScreen())),
+      onTap:
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ToaDoKhachHangScreen()),
+          ),
     );
     final chamTuDeXuat = GridModuleItem(
       icon: Icons.add_location_alt_outlined,
       label: 'Chấm tủ đề xuất',
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChamTuDanhSachScreen())),
+      onTap:
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ChamTuDanhSachScreen()),
+          ),
     );
 
     // v1.3.4: quản lý Vòng quay trúng thưởng & Game thi đua Tammi ngay trong app
     const thiDua = [
-      GridModuleItem(icon: Icons.casino_outlined, label: 'Quản lý Quay số', url: AppConfig.urlQuanLyQuaySo, mau: [Color(0xFFFFCB45), Color(0xFFF7B52C)]),
-      GridModuleItem(icon: Icons.sports_esports_outlined, label: 'Quản lý Game Tammi', url: AppConfig.urlQuanLyGame, mau: [Color(0xFFA48BF5), Color(0xFF8569E8)]),
+      GridModuleItem(
+        icon: Icons.casino_outlined,
+        label: 'Quản lý Quay số',
+        url: AppConfig.urlQuanLyQuaySo,
+        mau: [Color(0xFFFFCB45), Color(0xFFF7B52C)],
+      ),
+      GridModuleItem(
+        icon: Icons.sports_esports_outlined,
+        label: 'Quản lý Game Tammi',
+        url: AppConfig.urlQuanLyGame,
+        mau: [Color(0xFFA48BF5), Color(0xFF8569E8)],
+      ),
     ];
     final hocTap = [
-      const GridModuleItem(icon: Icons.school_outlined, label: 'E-Learning', url: AppConfig.urlKhoaHoc),
-      const GridModuleItem(icon: Icons.history, label: 'Lịch sử học tập', url: AppConfig.urlLichSuHocTap),
-      const GridModuleItem(icon: Icons.workspace_premium_outlined, label: 'Chứng chỉ của tôi', url: AppConfig.urlChungChiCuaToi),
-      const GridModuleItem(icon: Icons.folder_shared_outlined, label: 'Thư viện tài liệu', url: AppConfig.urlThuVienTaiLieu),
+      const GridModuleItem(
+        icon: Icons.school_outlined,
+        label: 'E-Learning',
+        url: AppConfig.urlKhoaHoc,
+      ),
+      const GridModuleItem(
+        icon: Icons.history,
+        label: 'Lịch sử học tập',
+        url: AppConfig.urlLichSuHocTap,
+      ),
+      const GridModuleItem(
+        icon: Icons.workspace_premium_outlined,
+        label: 'Chứng chỉ của tôi',
+        url: AppConfig.urlChungChiCuaToi,
+      ),
+      const GridModuleItem(
+        icon: Icons.folder_shared_outlined,
+        label: 'Thư viện tài liệu',
+        url: AppConfig.urlThuVienTaiLieu,
+      ),
     ];
     final ungDungCongCu = [
-      for (final a in _congCu) GridModuleItem(icon: a.icon, label: a.ten, mau: a.mau, nhan: a.nhan, onTap: () => _moCongCu(a)),
+      for (final a in _congCu)
+        GridModuleItem(
+          icon: a.icon,
+          label: a.ten,
+          mau: a.mau,
+          nhan: a.nhan,
+          onTap: () => _moCongCu(a),
+        ),
     ];
     final tienIch = [
       GridModuleItem(
+        icon: Icons.qr_code_scanner_rounded,
+        label: 'Quét mã QR',
+        mau: Appearance.of(context).colors,
+        onTap: _qr,
+      ),
+      GridModuleItem(
         icon: Icons.calculate_outlined,
         label: 'Máy tính',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalculatorScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CalculatorScreen()),
+            ),
       ),
       GridModuleItem(
         icon: Icons.note_alt_outlined,
@@ -159,17 +316,29 @@ class _CongDongTabState extends State<CongDongTab> {
         // ghi âm), thay cho GhiChuScreen cũ (đã chuyển sang mục "Công việc &
         // KPI" với tên "Quản lý dữ liệu khách hàng"). Dữ liệu 2 bên tách
         // biệt hoàn toàn, không lẫn vào nhau.
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SoGhiChuScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SoGhiChuScreen()),
+            ),
       ),
       GridModuleItem(
         icon: Icons.calendar_month_outlined,
         label: 'Lịch Âm - Dương',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LichScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LichScreen()),
+            ),
       ),
       GridModuleItem(
         icon: Icons.timer_outlined,
         label: 'Bấm giờ',
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DongHoBamGioScreen())),
+        onTap:
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DongHoBamGioScreen()),
+            ),
       ),
       // Đèn pin & La bàn dùng phần cứng CHỈ CÓ trên điện thoại (đèn flash,
       // cảm biến từ tính/gia tốc) - PC Windows KHÔNG CÓ các cảm biến này,
@@ -178,49 +347,186 @@ class _CongDongTabState extends State<CongDongTab> {
         GridModuleItem(
           icon: Icons.flashlight_on,
           label: 'Đèn pin',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DenPinScreen())),
+          onTap:
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DenPinScreen()),
+              ),
         ),
         GridModuleItem(
           icon: Icons.explore_outlined,
           label: 'La bàn',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LaBanScreen())),
+          onTap:
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LaBanScreen()),
+              ),
         ),
       ],
     ];
 
+    final groups = <String, List<GridModuleItem>>{
+      'Tiện ích nhanh': tienIch,
+      'Công việc & KPI': congViec,
+      'Học tập & Tài liệu': hocTap,
+      'Hạ tầng mạng': [
+        if (_coQuyenHopCap) banDoHopCap,
+        banDoKhachHang,
+        thuThapToaDo,
+        if (_coQuyenChamTu) chamTuDeXuat,
+      ],
+      'Ứng dụng công cụ': ungDungCongCu,
+      'Thi đua & Quà tặng': thiDua,
+    };
+    final found = <String, List<GridModuleItem>>{};
+    for (final g in groups.entries) {
+      if (_section != null && _section != g.key) continue;
+      final hits =
+          g.value
+              .where(
+                (item) =>
+                    _filter.isEmpty ||
+                    _fold(item.label).contains(_filter) ||
+                    _fold(g.key).contains(_filter),
+              )
+              .toList();
+      if (hits.isNotEmpty) found[g.key] = hits;
+    }
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Cộng đồng')),
-      body: ListView(
-        children: [
-          const TieuDeNhom('Công việc & KPI'),
-          IconGridView(items: congViec, cuonRieng: false),
-          // "Hạ tầng mạng" giờ LUÔN hiện (không còn bọc if ẩn cả danh mục nữa)
-          // vì "Bản đồ số khách hàng" và "Thu thập tọa độ" không cần quyền
-          // riêng phía app - chỉ 2 icon Hộp cáp GPON/Chấm tủ mới ẩn/hiện theo
-          // đúng quyền được cấp.
-          const TieuDeNhom('Hạ tầng mạng'),
-          IconGridView(
-            items: [
-              if (_coQuyenHopCap) banDoHopCap,
-              banDoKhachHang,
-              thuThapToaDo,
-              if (_coQuyenChamTu) chamTuDeXuat,
-            ],
-            cuonRieng: false,
+      appBar: AppBar(
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+
+        title: const Text('Cộng đồng'),
+        centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: 'Mở máy quét QR',
+            icon: const StudioIcon(Icons.qr_code_scanner_rounded),
+            onPressed: _qr,
           ),
-          const TieuDeNhom('Thi đua & Quà tặng', moTa: 'Vòng quay, Game Tammi'),
-          IconGridView(items: thiDua, cuonRieng: false),
-          const TieuDeNhom('Học tập & Tài liệu'),
-          IconGridView(items: hocTap, cuonRieng: false),
-          // v3.1: mỗi công cụ xử lý File là 1 app riêng trong Tiện ích (danh sách đồng bộ từ website)
-          const TieuDeNhom('Tiện ích', moTa: 'Ứng dụng công cụ'),
-          IconGridView(items: ungDungCongCu, cuonRieng: false),
-          const TieuDeNhom('Tiện ích nhanh'),
-          IconGridView(items: tienIch, cuonRieng: false),
-          const SizedBox(height: 88), // chừa chỗ cho nút nổi "Hỏi đáp", không che ô cuối
+          const SizedBox(width: 6),
         ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1160),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                  child: TextField(
+                    controller: _search,
+                    onChanged:
+                        (value) => setState(() {
+                          _filter = _fold(value);
+                          _section = null;
+                        }),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Tìm nhanh công cụ',
+                      prefixIcon: const StudioIcon(Icons.search_rounded),
+                      suffixIcon:
+                          _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                onPressed: _clear,
+                                tooltip: 'Xóa tìm kiếm',
+                                icon: const StudioIcon(Icons.close_rounded),
+                              ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 46,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final group in <String?>[null, ...groups.keys])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            selected: _section == group,
+                            showCheckmark: false,
+                            selectedColor: Appearance.of(context).primary,
+                            backgroundColor: context.mauNenThe,
+                            side: BorderSide(color: context.mauVien),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                Appearance.of(context).radius,
+                              ),
+                            ),
+                            labelStyle: TextStyle(
+                              fontFamily: "Roboto",
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  _section == group
+                                      ? Colors.white
+                                      : colors.onSurface,
+                            ),
+                            label: Text(group ?? 'Tất cả'),
+                            onSelected: (enabled) {
+                              FocusScope.of(context).unfocus();
+                              _search.clear();
+                              setState(() {
+                                _filter = '';
+                                _section = enabled ? group : null;
+                              });
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    key: ValueKey((_filter, _section)),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    children: [
+                      if (found.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            children: [
+                              StudioIcon(
+                                Icons.search_off_rounded,
+                                color: colors.onSurfaceVariant,
+                                size: 42,
+                              ),
+                              const SizedBox(height: 8),
+                              const Text('Không tìm thấy tiện ích phù hợp.'),
+                              TextButton(
+                                onPressed: _clear,
+                                child: const Text('Xem tất cả'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      for (final group in found.entries) ...[
+                        TieuDeNhom(
+                          group.key,
+                          moTa: group.value.length.toString(),
+                        ),
+                        IconGridView(items: group.value, cuonRieng: false),
+                      ],
+                      const SizedBox(height: 98),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
-
 }

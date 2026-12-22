@@ -19,20 +19,32 @@ class ChatBackground {
   });
 
   BoxDecoration get decoration => BoxDecoration(
-        gradient: LinearGradient(colors: mauSac, begin: batDau, end: ketThuc),
-      );
+    gradient: LinearGradient(colors: mauSac, begin: batDau, end: ketThuc),
+  );
 
-  static const macDinh = ChatBackground(id: 'mac_dinh', ten: 'Mặc định', mauSac: [Color(0xFFF5F5F5), Color(0xFFF5F5F5)]);
+  static const macDinh = ChatBackground(
+    id: 'mac_dinh',
+    ten: 'Bình minh',
+    mauSac: [Color(0xFFFFF4EF), Color(0xFFCADFF8)],
+  );
 
   static const List<ChatBackground> tatCa = [
     macDinh,
+    ChatBackground(id: 'ngan_ha', ten: 'Thiên thanh', mauSac: [Color(0xffe1f0ff), Color(0xff9ebbea)]),
+    ChatBackground(id: 'song_nui', ten: 'Núi mờ', mauSac: [Color(0xfffff3df), Color(0xff85d2c3)]),
+    ChatBackground(id: 'hoa_dang', ten: 'Hoa đăng', mauSac: [Color(0xfffcdae6), Color(0xffc0adee)]),
+    ChatBackground(id: 'phang', ten: 'Tối giản', mauSac: [Color(0xffeff3f8), Color(0xffeff3f8)]),
     ChatBackground(id: 'hong_phan', ten: 'Hồng phấn', mauSac: [Color(0xFFFFE0EC), Color(0xFFFFF0F5)]),
     ChatBackground(id: 'xanh_bien', ten: 'Xanh biển', mauSac: [Color(0xFFE0F7FA), Color(0xFFB2EBF2)]),
     ChatBackground(id: 'vang_nang', ten: 'Vàng nắng', mauSac: [Color(0xFFFFF9C4), Color(0xFFFFECB3)]),
     ChatBackground(id: 'tim_mong_mo', ten: 'Tím mộng mơ', mauSac: [Color(0xFFF3E5F5), Color(0xFFE1BEE7)]),
     ChatBackground(id: 'xanh_la_non', ten: 'Xanh lá non', mauSac: [Color(0xFFE8F5E9), Color(0xFFC8E6C9)]),
     ChatBackground(id: 'cam_dao', ten: 'Cam đào', mauSac: [Color(0xFFFFE0B2), Color(0xFFFFCCBC)]),
-    ChatBackground(id: 'bien_hoang_hon', ten: 'Biển hoàng hôn', mauSac: [Color(0xFFFFCCBC), Color(0xFFB3E5FC)]),
+    ChatBackground(
+      id: 'bien_hoang_hon',
+      ten: 'Biển hoàng hôn',
+      mauSac: [Color(0xFFFFCCBC), Color(0xFFB3E5FC)],
+    ),
     ChatBackground(id: 'keo_bong', ten: 'Kẹo bông', mauSac: [Color(0xFFF8BBD0), Color(0xFFD1C4E9)]),
     ChatBackground(id: 'bac_ha', ten: 'Bạc hà', mauSac: [Color(0xFFB2DFDB), Color(0xFFE0F2F1)]),
     ChatBackground(id: 'ho_dao', ten: 'Hồ đào', mauSac: [Color(0xFFB3E5FC), Color(0xFFB2EBF2)]),

@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+
+enum IconPack {
+  line('Nét mảnh'),
+  solid('Đậm'),
+  round('Bo tròn'),
+  sharp('Góc cạnh');
+
+  const IconPack(this.label);
+  final String label;
+}
+
+enum IconTile {
+  soft('Màu nhạt'),
+  gradient('Chuyển màu'),
+  glass('Trong suốt'),
+  bare('Không nền');
+
+  const IconTile(this.label);
+  final String label;
+}
+
+enum Scene {
+  silk(
+    'Lụa đỏ',
+    'mac_dinh',
+    IconPack.round,
+    IconTile.gradient,
+    20,
+    0xffc90839,
+    [Color(0xff490629), Color(0xffa60b38), Color(0xffe41041)],
+    0xffffbd87,
+  ),
+  tide('Đại dương', 'ngan_ha', IconPack.line, IconTile.glass, 18, 0xff105cc2, [
+    Color(0xff051b4d),
+    Color(0xff0a3e9e),
+    Color(0xff076aac),
+  ], 0xff50edff),
+  grove(
+    'Ngọc bích',
+    'song_nui',
+    IconPack.solid,
+    IconTile.soft,
+    23,
+    0xff00755d,
+    [Color(0xff002b35), Color(0xff045249), Color(0xff08795f)],
+    0xffa0ffd1,
+  ),
+  cosmos(
+    'Tinh vân',
+    'hoa_dang',
+    IconPack.round,
+    IconTile.glass,
+    24,
+    0xff7034be,
+    [Color(0xff200f4e), Color(0xff4b2397), Color(0xff8637b1)],
+    0xfffeaaff,
+  ),
+  amber('Hoàng hôn', 'cam_dao', IconPack.sharp, IconTile.bare, 12, 0xffaf420e, [
+    Color(0xff461939),
+    Color(0xff93323a),
+    Color(0xffc94f12),
+  ], 0xffffdb87);
+
+  const Scene(
+    this.label,
+    this.wallpaper,
+    this.iconPack,
+    this.tile,
+    this.radius,
+    this.seed,
+    this.palette,
+    this.beam,
+  );
+  final String label, wallpaper;
+  final IconPack iconPack;
+  final IconTile tile;
+  final double radius;
+  final int seed, beam;
+  final List<Color> palette;
+}
+
+T _choice<T extends Enum>(Iterable<T> values, dynamic key, T fallback) {
+  for (final v in values) {
+    if (v.name == key) return v;
+  }
+  return fallback;
+}
+
+@immutable
+class Appearance extends ThemeExtension<Appearance> {
+  const Appearance({
+    this.scene = Scene.silk,
+    this.icons = IconPack.round,
+    this.tile = IconTile.gradient,
+    this.radius = 20,
+    this.colorValue,
+    this.motion = true,
+    this.dark = false,
+  });
+  factory Appearance.preset(Scene scene, {bool motion = true}) => Appearance(
+    scene: scene,
+    icons: scene.iconPack,
+    tile: scene.tile,
+    radius: scene.radius,
+    motion: motion,
+  );
+  final Scene scene;
+  final IconPack icons;
+  final IconTile tile;
+  final double radius;
+  final int? colorValue;
+  final bool motion, dark;
+  String get name => scene.label;
+  String get wallpaperId => scene.wallpaper;
+  Color get seed => Color(colorValue ?? scene.seed);
+  bool get custom =>
+      colorValue != null ||
+      icons != scene.iconPack ||
+      tile != scene.tile ||
+      radius != scene.radius;
+  static Appearance of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<Appearance>() ??
+        Appearance(dark: theme.brightness == Brightness.dark);
+  }
+
+  // Màu người dùng có thể rất sáng. Luôn giữ tương phản cho chữ trên nút.
+  static Color _tone(Color color, bool onDark) {
+    final lum = color.computeLuminance();
+    if (onDark ? lum >= .39 : lum <= .178) return color;
+    final target = onDark ? Colors.white : Colors.black;
+    double lo = 0, hi = 1;
+    for (var i = 0; i < 10; i++) {
+      final mid = (lo + hi) / 2;
+      final l = Color.lerp(color, target, mid)!.computeLuminance();
+      if (onDark ? l >= .39 : l <= .178) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return Color.lerp(color, target, hi)!;
+  }
+
+  Color get primary => _tone(seed, false);
+  Color get accent => dark ? _tone(seed, true) : primary;
+  Color get glow =>
+      colorValue == null
+          ? Color(scene.beam)
+          : Color.lerp(seed, Colors.white, .56)!;
+  List<Color> get colors {
+    if (colorValue == null) return scene.palette;
+    final hsl = HSLColor.fromColor(primary);
+    final tint = hsl.withHue((hsl.hue + 335) % 360).toColor();
+    return [
+      Color.lerp(const Color(0xff09132a), tint, .27)!,
+      Color.lerp(const Color(0xff121525), primary, .72)!,
+      primary,
+    ];
+  }
+
+  @override
+  Appearance copyWith({
+    Scene? scene,
+    IconPack? icons,
+    IconTile? tile,
+    double? radius,
+    int? colorValue,
+    bool clearColor = false,
+    bool? motion,
+    bool? dark,
+  }) => Appearance(
+    scene: scene ?? this.scene,
+    icons: icons ?? this.icons,
+    tile: tile ?? this.tile,
+    radius: radius ?? this.radius,
+    colorValue: clearColor ? null : (colorValue ?? this.colorValue),
+    motion: motion ?? this.motion,
+    dark: dark ?? this.dark,
+  );
+  @override
+  Appearance lerp(covariant Appearance? other, double t) =>
+      other == null || t < .5 ? this : other;
+  @override
+  bool operator ==(Object other) =>
+      other is Appearance &&
+      scene == other.scene &&
+      icons == other.icons &&
+      tile == other.tile &&
+      radius == other.radius &&
+      colorValue == other.colorValue &&
+      motion == other.motion &&
+      dark == other.dark;
+  @override
+  int get hashCode =>
+      Object.hash(scene, icons, tile, radius, colorValue, motion, dark);
+  Map<String, Object?> toMap() => {
+    'scene': scene.name,
+    'icons': icons.name,
+    'tile': tile.name,
+    'radius': radius,
+    'color': colorValue,
+    'motion': motion,
+  };
+  factory Appearance.fromMap(Map<String, dynamic> data) {
+    final s = _choice(Scene.values, data['scene'], Scene.silk);
+    final raw = data['color'], r = data['radius'];
+    return Appearance(
+      scene: s,
+      icons: _choice(IconPack.values, data['icons'], s.iconPack),
+      tile: _choice(IconTile.values, data['tile'], s.tile),
+      radius: r is num && r.isFinite ? r.clamp(8, 28).toDouble() : s.radius,
+      colorValue:
+          raw is int && raw >= 0 && raw <= 0xffffffff ? raw | 0xff000000 : null,
+      motion: data['motion'] != false,
+    );
+  }
+}

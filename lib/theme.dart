@@ -1,286 +1,324 @@
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'appearance.dart';
 
 class AppTheme {
+  // Tương thích với các công cụ cũ có hằng số trong phần vẽ riêng.
   static const Color viettelRed = Color(0xFFEE0033);
   static const Color viettelRedDark = Color(0xFFA8001F);
   static const Color viettelRedLight = Color(0xFFFF4D6D);
-  static const Color bgLight = Color(0xFFF7F7FA); // xám rất nhạt, trung tính hơn be cũ - đỡ ám vàng khi đặt cạnh card trắng
-  static const Color bgDark = Color(0xFF121212);
-  static const Color surfaceDark = Color(0xFF1E1E1E);
-  // Nền các ô nhập/ô chọn/khung phụ - tách riêng sáng/tối (trước đây cứng
-  // Colors.grey.shade100 ở nhiều màn -> chế độ tối thành ô xám sáng, chữ
-  // trắng bên trong KHÔNG đọc được).
-  static const Color nenONhapSang = Color(0xFFF1F2F5);
-  static const Color nenONhapToi = Color(0xFF2A2A2D);
+  static const Color bgLight = Color(0xfff5f7fb);
+  static const Color bgDark = Color(0xff0e1523);
+  static const Color surfaceDark = Color(0xff182235);
+  static const Color nenONhapSang = Color(0xffedf1f7);
+  static const Color nenONhapToi = Color(0xff243149);
+  static ThemeData get light =>
+      compose(themeController.appearance, Brightness.light);
+  static ThemeData get dark =>
+      compose(themeController.appearance, Brightness.dark);
 
-  /// Chuyển trang MƯỢT ĐỒNG NHẤT trên MỌI nền tảng (trượt ngang kiểu iOS) -
-  /// TRƯỚC ĐÂY dùng hiệu ứng mặc định của từng hệ điều hành (Android dùng
-  /// zoom-fade, trông "giật cục" hơn) - đổi 1 chỗ NÀY áp dụng cho TOÀN BỘ
-  /// `Navigator.push` trong app, không cần sửa từng màn hình.
-  static const _chuyenTrangMuot = PageTransitionsTheme(
-    builders: {
-      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    },
-  );
-
-  static TextTheme _textTheme(Color mauChu) => TextTheme(
-        titleLarge: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: mauChu, letterSpacing: -.3),
-        titleMedium: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: mauChu),
-        bodyLarge: TextStyle(fontSize: 15, color: mauChu, height: 1.4),
-        bodyMedium: TextStyle(fontSize: 13.5, color: mauChu, height: 1.4),
+  static ThemeData compose(Appearance selected, Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final a = selected.copyWith(dark: dark);
+    final primary = a.primary;
+    final accent = a.accent;
+    final card =
+        dark
+            ? Color.lerp(const Color(0xff182234), primary, .075)!
+            : Colors.white;
+    final page =
+        Color.lerp(
+          dark ? bgDark : const Color(0xfff8f9fc),
+          primary,
+          dark ? .047 : .024,
+        )!;
+    final divider =
+        dark
+            ? Colors.white12
+            : Color.lerp(const Color(0xffe6eaf2), primary, .035)!;
+    final ink = dark ? const Color(0xfff5f8ff) : const Color(0xff152139);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: primary,
+      brightness: brightness,
+    ).copyWith(
+      primary: accent,
+      onPrimary: dark ? const Color(0xff0b1020) : Colors.white,
+      surface: card,
+      onSurface: ink,
+      onSurfaceVariant:
+          dark ? const Color(0xffc4cddd) : const Color(0xff536179),
+      outlineVariant: divider,
+      surfaceContainerLow: page,
+      surfaceContainerHighest:
+          Color.lerp(dark ? nenONhapToi : nenONhapSang, primary, .026)!,
+    );
+    final radius = BorderRadius.circular(a.radius * .74);
+    final shape = RoundedRectangleBorder(borderRadius: radius);
+    final border = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide.none,
+    );
+    return ThemeData(
+      extensions: [a],
+      colorScheme: scheme,
+      brightness: brightness,
+      useMaterial3: true,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      fontFamily: 'Roboto',
+      splashFactory: InkRipple.splashFactory,
+      scaffoldBackgroundColor: page,
+      dividerColor: divider,
+      cardColor: card,
+      primaryColor: primary,
+      textTheme: TextTheme(
+        titleLarge: TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          color: ink,
+          letterSpacing: -.45,
+        ),
+        titleMedium: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+          color: ink,
+          letterSpacing: -.2,
+        ),
+        bodyLarge: TextStyle(fontSize: 15, color: ink, height: 1.4),
+        bodyMedium: TextStyle(fontSize: 13.5, color: ink, height: 1.4),
         labelLarge: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      );
-
-  static ThemeData get light => ThemeData(
-        useMaterial3: true,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-        splashFactory: InkSparkle.splashFactory,
-        pageTransitionsTheme: _chuyenTrangMuot,
-        colorScheme: ColorScheme.fromSeed(seedColor: viettelRed, primary: viettelRed, brightness: Brightness.light),
-        scaffoldBackgroundColor: bgLight,
-        textTheme: _textTheme(Colors.black87),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: viettelRed,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 3,
-          shadowColor: Colors.black26,
-          centerTitle: true,
-          titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
+      appBarTheme: AppBarThemeData(
+        backgroundColor: a.colors.first,
+        foregroundColor: Colors.white,
+        centerTitle: true,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
         ),
-        // SỬA LỖI HỆ THỐNG: Material 3 mặc định lấy labelColor của TabBar
-        // (tab đang chọn) THEO colorScheme.primary - mà primary ở đây LÀ
-        // viettelRed, TRÙNG với màu nền đỏ của AppBar phía trên (mọi TabBar
-        // trong app đều đặt ở AppBar.bottom, nền đỏ) - khiến chữ tab ĐANG
-        // CHỌN bị "đỏ trên đỏ", HOÀN TOÀN VÔ HÌNH ở MỌI màn hình có TabBar
-        // trong toàn app (không riêng gì Đồng hồ bấm giờ). Khai báo rõ ràng
-        // màu trắng cho tab đang chọn, trắng mờ cho tab chưa chọn - đúng
-        // ngữ cảnh TabBar luôn nằm trên nền đỏ của hệ thống này.
-        // LƯU Ý KỸ THUẬT: dùng đúng type "TabBarThemeData" (không phải
-        // "TabBarTheme") - đã xác nhận qua build CI thật (GitHub Actions):
-        // phiên bản Flutter SDK đang dùng cho dự án này đòi hỏi type MỚI,
-        // dùng "TabBarTheme" (tên cũ) gây lỗi build "argument type
-        // 'TabBarTheme' can't be assigned to the parameter type
-        // 'TabBarThemeData?'" - bài học: khi không có Flutter cài sẵn để tự
-        // biên dịch thử, PHẢI chờ kết quả CI thật thay vì đoán theo suy luận
-        // lý thuyết về khả năng tương thích ngược.
-        tabBarTheme: const TabBarThemeData(
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
-          labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: viettelRed,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            elevation: 0,
-            shadowColor: viettelRed.withValues(alpha: .35),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: viettelRed,
-            side: const BorderSide(color: viettelRed, width: 1.3),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: viettelRed, width: 1.5)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          selectedItemColor: viettelRed,
-          unselectedItemColor: Colors.grey,
-          backgroundColor: Colors.white,
-          type: BottomNavigationBarType.fixed,
-          elevation: 8,
-          selectedLabelStyle: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: TextStyle(fontSize: 11.5),
-        ),
-        cardTheme: CardThemeData(
-          elevation: 0,
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
           color: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          shadowColor: Colors.black.withValues(alpha: .06),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          margin: EdgeInsets.zero,
+          letterSpacing: -.35,
         ),
-        chipTheme: ChipThemeData(
-          backgroundColor: nenONhapSang,
-          selectedColor: viettelRed,
-          labelStyle: const TextStyle(fontSize: 12.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: Colors.white,
+        unselectedLabelColor: Colors.white70,
+        indicatorColor: Colors.white,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        unselectedLabelStyle: TextStyle(
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
         ),
-        dividerTheme: DividerThemeData(color: Colors.grey.shade200, thickness: 1, space: 1),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: Colors.black87,
-        ),
-        fontFamily: 'Roboto', // Font mặc định Flutter đã hỗ trợ tốt tiếng Việt có dấu
-      );
-
-  /// Giao diện tối - GIỮ NGUYÊN màu đỏ thương hiệu Viettel làm điểm nhấn,
-  /// chỉ đổi nền/chữ sang tông tối để đỡ chói mắt khi dùng ban đêm.
-  static ThemeData get dark => ThemeData(
-        useMaterial3: true,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-        splashFactory: InkSparkle.splashFactory,
-        pageTransitionsTheme: _chuyenTrangMuot,
-        colorScheme: ColorScheme.fromSeed(seedColor: viettelRed, primary: viettelRed, brightness: Brightness.dark),
-        scaffoldBackgroundColor: bgDark,
-        textTheme: _textTheme(Colors.white),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: viettelRedDark,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
           foregroundColor: Colors.white,
+          shape: shape,
           elevation: 0,
-          scrolledUnderElevation: 3,
-          centerTitle: true,
-          titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 14),
         ),
-        // Đồng bộ với theme sáng - xem giải thích chi tiết ở ThemeData.light
-        // phía trên (lỗi hệ thống: labelColor mặc định trùng màu nền AppBar)
-        tabBarTheme: const TabBarThemeData(
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
-          labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 14),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: viettelRed,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
+          shape: shape,
+          minimumSize: const Size(48, 46),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
           ),
         ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: viettelRedLight,
-            side: const BorderSide(color: viettelRedLight, width: 1.3),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accent,
+          side: BorderSide(color: accent, width: 1.2),
+          shape: shape,
+          padding: const EdgeInsets.symmetric(vertical: 12),
         ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: surfaceDark,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: viettelRedLight, width: 1.5)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+        shape: shape,
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: card,
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: BorderSide(color: accent, width: 1.5),
         ),
-        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          selectedItemColor: viettelRed,
-          unselectedItemColor: Colors.grey,
-          backgroundColor: surfaceDark,
-          type: BottomNavigationBarType.fixed,
-          elevation: 8,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
         ),
-        cardTheme: CardThemeData(
-          elevation: 0,
-          color: surfaceDark,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          margin: EdgeInsets.zero,
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        selectedItemColor: accent,
+        unselectedItemColor: scheme.onSurfaceVariant,
+        backgroundColor: card,
+        type: BottomNavigationBarType.fixed,
+        elevation: 6,
+        selectedLabelStyle: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
         ),
-        // Chip ở chế độ tối: nền xám đậm (trước đây không khai báo -> lấy mặc
-        // định, chữ đen trên nền tối ở các bộ lọc Ghi chú/Chấm tủ/Ticket).
-        chipTheme: ChipThemeData(
-          backgroundColor: nenONhapToi,
-          selectedColor: viettelRed,
-          labelStyle: const TextStyle(fontSize: 12.5, color: Colors.white),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          side: BorderSide.none,
+        unselectedLabelStyle: const TextStyle(fontSize: 11.5),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: card,
+        margin: EdgeInsets.zero,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(a.radius),
         ),
-        dividerTheme: DividerThemeData(color: Colors.grey.shade800, thickness: 1, space: 1),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surfaceContainerHighest,
+        selectedColor: scheme.primaryContainer,
+        labelStyle: TextStyle(fontSize: 12.5, color: ink, fontFamily: 'Roboto'),
+        shape: shape,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      ),
+      dividerTheme: DividerThemeData(color: divider, thickness: 1, space: 1),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: shape,
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontFamily: 'Roboto',
         ),
-        fontFamily: 'Roboto',
-      );
+        actionTextColor: const Color(0xffb6e6ff),
+        backgroundColor: const Color(0xff18283e),
+      ),
+    );
+  }
 }
 
-/// Màu THEO CHẾ ĐỘ SÁNG/TỐI - dùng thay cho các màu cứng (Colors.black87,
-/// Colors.grey.shade100...) để chữ và nền luôn đủ tương phản ở cả 2 chế độ.
-/// Cách dùng: `color: context.mauChuChinh`.
 extension MauTheoCheDo on BuildContext {
   bool get laCheDoToi => Theme.of(this).brightness == Brightness.dark;
-
-  /// Chữ chính (đen ở chế độ sáng, trắng ở chế độ tối)
-  Color get mauChuChinh => laCheDoToi ? Colors.white : Colors.black87;
-
-  /// Chữ phụ, mô tả (xám vừa, đọc được ở cả 2 chế độ)
-  Color get mauChuPhu => laCheDoToi ? Colors.white70 : Colors.black54;
-
-  /// Nền ô nhập, ô chọn, khung phụ
-  Color get mauNenO => laCheDoToi ? AppTheme.nenONhapToi : AppTheme.nenONhapSang;
-
-  /// Nền thẻ/khối nổi (trắng ở chế độ sáng)
-  Color get mauNenThe => laCheDoToi ? AppTheme.surfaceDark : Colors.white;
-
-  /// Viền nhạt
-  Color get mauVien => laCheDoToi ? Colors.white12 : const Color(0xFFE6E7EB);
+  Color get mauChuChinh => Theme.of(this).colorScheme.onSurface;
+  Color get mauChuPhu => Theme.of(this).colorScheme.onSurfaceVariant;
+  Color get mauNenO => Theme.of(this).colorScheme.surfaceContainerHighest;
+  Color get mauNenThe => Theme.of(this).colorScheme.surface;
+  Color get mauVien => Theme.of(this).dividerColor;
 }
 
-/// Quản lý chế độ giao diện (Sáng / Tối / Theo hệ thống) - dùng ChangeNotifier
-/// để MaterialApp tự vẽ lại NGAY khi người dùng đổi, không cần khởi động lại
-/// app. Tự lưu lựa chọn vào SharedPreferences để lần mở app sau vẫn giữ đúng.
-/// Instance DÙNG CHUNG toàn app - account_tab.dart gọi themeController.doiCheDo()
-/// để đổi giao diện, main.dart lắng nghe để vẽ lại MaterialApp ngay lập tức.
 final themeController = ThemeController();
 
+/// Một bản ghi cho cả bảng màu, kiểu biểu tượng, hiệu ứng và chế độ sáng tối.
+/// Đọc khóa cũ để giữ lựa chọn trên phiên bản 1.3.5 và 1.4.0.
 class ThemeController extends ChangeNotifier {
-  static const _khoaLuu = 'che_do_giao_dien';
-  ThemeMode _themeMode = ThemeMode.system;
-  ThemeMode get themeMode => _themeMode;
+  static const storageKey = 'vkv.appearance.v1';
+  static const legacyKey = 'che_do_giao_dien';
+  ThemeMode _mode = ThemeMode.system;
+  ThemeMode get themeMode => _mode;
+  Appearance _appearance = const Appearance();
+  Appearance get appearance => _appearance;
+  Appearance? _mine;
+  Appearance? get mine => _mine;
+  bool _writing = false;
+  int _revision = 0;
 
   Future<void> khoiTao() async {
+    final revision = _revision;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final luu = prefs.getString(_khoaLuu);
-      if (luu == 'light') _themeMode = ThemeMode.light;
-      if (luu == 'dark') _themeMode = ThemeMode.dark;
+      if (revision != _revision) return;
+      var mode = prefs.get(legacyKey);
+      Appearance style = const Appearance();
+      Appearance? mine;
+      final raw = prefs.get(storageKey);
+      if (raw is String) {
+        try {
+          final map = jsonDecode(raw);
+          if (map is Map<String, dynamic> &&
+              map['active'] is Map<String, dynamic>) {
+            style = Appearance.fromMap(map['active'] as Map<String, dynamic>);
+            if (map['mine'] is Map<String, dynamic>) {
+              mine = Appearance.fromMap(map['mine'] as Map<String, dynamic>);
+              if (!mine.custom) mine = null;
+            }
+            mode = map['mode'] ?? mode;
+          }
+        } on FormatException {
+          // Nếu dữ liệu hỏng, vẫn dùng được chế độ sáng/tối đã chọn trước đây.
+        }
+      }
+      _mode = ThemeMode.values.firstWhere(
+        (e) => e.name == mode,
+        orElse: () => ThemeMode.system,
+      );
+      _appearance = style;
+      _mine = mine ?? (style.custom ? style : null);
       notifyListeners();
-    } catch (e) {
-      // Đọc lỗi thì giữ mặc định "theo hệ thống", không sao cả
+    } catch (_) {
+      // Dùng giao diện mặc định khi thiết bị không cho đọc cấu hình.
     }
   }
 
-  Future<void> doiCheDo(ThemeMode moi) async {
-    _themeMode = moi;
-    notifyListeners();
+  Future<bool> save(
+    Appearance value,
+    ThemeMode mode, {
+    bool forgetMine = false,
+  }) async {
+    if (_writing) return false;
+    _writing = true;
+    _revision++;
+    final active = value.copyWith(dark: false);
+    final personal = forgetMine ? null : (active.custom ? active : _mine);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_khoaLuu, moi == ThemeMode.light ? 'light' : moi == ThemeMode.dark ? 'dark' : 'system');
-    } catch (e) {
-      // Lưu lỗi thì thôi, lần sau mở lại app vẫn dùng lại được nhờ notifyListeners() ở trên
+      final payload = jsonEncode({
+        'active': active.toMap(),
+        'mode': mode.name,
+        'mine': personal?.toMap(),
+      });
+      if (!await prefs.setString(storageKey, payload)) return false;
+      _mode = mode;
+      _mine = personal;
+      _appearance = active;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _writing = false;
     }
+  }
+
+  Future<void> doiCheDo(ThemeMode mode) async {
+    await save(_appearance, mode);
   }
 }
 
-/// Bật/tắt nút nổi "Hỏi đáp" trên Trang chủ - một số người thấy nút này che
-/// khuất tầm nhìn khi không cần dùng tới, cho phép tự tắt đi. Mặc định BẬT
-/// (giữ nguyên trải nghiệm cũ cho người chưa từng đổi cài đặt này).
 final hoiDapBubbleController = HoiDapBubbleController();
 
 class HoiDapBubbleController extends ChangeNotifier {

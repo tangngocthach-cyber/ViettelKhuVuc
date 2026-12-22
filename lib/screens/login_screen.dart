@@ -1,12 +1,16 @@
+import '../widgets/studio_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../appearance.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
 import '../services/fcm_service.dart';
 import '../theme.dart';
+import '../widgets/access_brand.dart';
+import 'appearance_screen.dart';
 import 'home_screen.dart';
-import 'webview_screen.dart';
 import 'tai_khoan_form_screen.dart';
+import 'webview_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -20,21 +24,46 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passCtrl = TextEditingController();
   bool _dangDangNhap = false;
   bool _anMatKhau = true;
-  bool _ghiNho = true; // v1.3.1: Ghi nhớ đăng nhập (mặc định bật)
+  bool _ghiNho = true;
+  bool _daSua = false;
+  bool _matKhauCu = false;
   String? _loi;
 
   @override
   void initState() {
     super.initState();
-    // Điền sẵn email/mật khẩu đã ghi nhớ -> chỉ cần bấm Đăng nhập
-    AuthService.thongTinGhiNho().then((n) {
-      if (!mounted) return;
+    _docGhiNho();
+  }
+
+  Future<void> _docGhiNho() async {
+    try {
+      final n = await AuthService.thongTinGhiNho();
+      if (!mounted ||
+          _daSua ||
+          _dangDangNhap ||
+          _emailCtrl.text.isNotEmpty ||
+          _passCtrl.text.isNotEmpty)
+        return;
       setState(() {
         _emailCtrl.text = n.email;
         _passCtrl.text = n.matKhau;
+        _matKhauCu = n.matKhau.isNotEmpty;
         _ghiNho = n.bat;
       });
-    });
+    } catch (_) {
+      if (mounted && !_daSua) setState(() => _ghiNho = false);
+    }
+  }
+
+  void _nhap({required bool email}) {
+    _daSua = true;
+    if (_matKhauCu && email) _passCtrl.clear();
+    if (_matKhauCu || _loi != null) {
+      setState(() {
+        _matKhauCu = false;
+        _loi = null;
+      });
+    }
   }
 
   @override
@@ -45,226 +74,268 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _dangNhap() async {
+    if (_dangDangNhap) return;
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
     if (email.isEmpty || pass.isEmpty) {
       setState(() => _loi = 'Vui lòng nhập đầy đủ email và mật khẩu.');
       return;
     }
-    FocusScope.of(context).unfocus(); // ẩn bàn phím để thấy rõ kết quả
+    FocusScope.of(context).unfocus();
     setState(() {
       _dangDangNhap = true;
+      _anMatKhau = true;
       _loi = null;
     });
-    final loi = await AuthService.login(email, pass, ghiNho: _ghiNho);
-    if (!mounted) return;
-    setState(() => _dangDangNhap = false);
-    if (loi == null) {
-      TextInput.finishAutofillContext(); // cho phép trình quản lý mật khẩu của máy lưu lại
-      FcmService.khoiTaoSauDangNhap();
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (route) => false);
-    } else {
-      setState(() => _loi = loi);
+    String? loi;
+    try {
+      loi = await AuthService.login(email, pass, ghiNho: _ghiNho);
+    } catch (_) {
+      loi = 'Chưa thể đăng nhập. Vui lòng kiểm tra kết nối rồi thử lại.';
     }
+    if (!mounted) return;
+    if (loi != null) {
+      setState(() {
+        _dangDangNhap = false;
+        _loi = loi;
+      });
+      return;
+    }
+    TextInput.finishAutofillContext(shouldSave: _ghiNho);
+    FcmService.khoiTaoSauDangNhap();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
+
+  Future<void> _doiMatKhau() async {
+    final email = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => DoiMatKhauScreen(
+              emailBanDau: _emailCtrl.text.trim(),
+              tuManDangNhap: true,
+            ),
+      ),
+    );
+    if (email == null || !mounted) return;
+    setState(() {
+      _daSua = true;
+      _emailCtrl.text = email;
+      _passCtrl.clear();
+      _matKhauCu = false;
+      _loi = null;
+      _anMatKhau = true;
+    });
+  }
+
+  void _giaoDien() {
+    if (_dangDangNhap) return;
+    FocusScope.of(context).unfocus();
+    if (!_anMatKhau) setState(() => _anMatKhau = true);
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AppearanceScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
-    final toi = context.laCheDoToi;
-    // SỬA LỖI HIỂN THỊ: trước đây nền cứng màu TRẮNG - máy để chế độ Tối thì
-    // chữ tiêu đề cũng chuyển trắng -> trắng trên trắng, không thấy gì.
-    // Nay: nền đỏ thương hiệu phía trên + thẻ đăng nhập theo màu chế độ.
-    return Scaffold(
-      backgroundColor: toi ? AppTheme.bgDark : AppTheme.bgLight,
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: Stack(
+    final a = Appearance.of(context);
+    final ink = context.mauChuChinh;
+    final accent = a.accent;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(a.radius * .75),
+      borderSide: BorderSide(color: ink.withValues(alpha: .13)),
+    );
+    InputDecoration field(
+      String title,
+      IconData icon, {
+      Widget? suffix,
+    }) => InputDecoration(
+      labelText: title,
+      filled: true,
+      labelStyle: TextStyle(color: context.mauChuPhu, fontSize: 15),
+      floatingLabelStyle: TextStyle(color: accent, fontWeight: FontWeight.w700),
+      fillColor: Color.lerp(
+        context.mauNenThe,
+        context.mauNenO,
+        a.dark ? .71 : .52,
+      ),
+      enabledBorder: border,
+      border: border,
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      prefixIcon: StudioIcon(icon, size: 21, color: accent),
+      suffixIcon: suffix,
+    );
+    final goodToGo = !_dangDangNhap;
+    final linkStyle = TextButton.styleFrom(
+      foregroundColor: accent,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      minimumSize: const Size(44, 48),
+    );
+    return AccessShell(
+      onAppearance: _giaoDien,
+      child: AutofillGroup(
+        onDisposeAction: AutofillContextAction.cancel,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: MediaQuery.sizeOf(context).height * .42,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppTheme.viettelRed, AppTheme.viettelRedDark],
+            Semantics(
+              header: true,
+              child: Text(
+                'Đăng nhập',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                  letterSpacing: -.6,
                 ),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
               ),
             ),
-            SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-                  // Giới hạn chiều rộng trên tablet để form không bị kéo dãn quá to
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 92,
-                          height: 92,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(26),
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6))],
-                          ),
-                          child: const Image(image: AssetImage('assets/images/logo-vinhhung.png')),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Viettel Khu Vực',
-                          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -.3),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Ứng dụng nội bộ dành cho cán bộ, nhân viên',
-                          style: TextStyle(color: Colors.white70, fontSize: 13.5),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 26),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
-                          decoration: BoxDecoration(
-                            color: context.mauNenThe,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: toi ? .3 : .08), blurRadius: 24, offset: const Offset(0, 8))],
-                          ),
-                          child: AutofillGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text('Đăng nhập', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.mauChuChinh)),
-                                const SizedBox(height: 4),
-                                Text('Dùng chung tài khoản với website', style: TextStyle(fontSize: 13, color: context.mauChuPhu)),
-                                const SizedBox(height: 18),
-                                TextField(
-                                  controller: _emailCtrl,
-                                  keyboardType: TextInputType.emailAddress,
-                                  textInputAction: TextInputAction.next,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  autofillHints: const [AutofillHints.username, AutofillHints.email],
-                                  enabled: !_dangDangNhap,
-                                  decoration: InputDecoration(
-                                    labelText: 'Email',
-                                    prefixIcon: const Icon(Icons.email_outlined),
-                                    fillColor: context.mauNenO,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                TextField(
-                                  controller: _passCtrl,
-                                  obscureText: _anMatKhau,
-                                  textInputAction: TextInputAction.done,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  autofillHints: const [AutofillHints.password],
-                                  enabled: !_dangDangNhap,
-                                  onSubmitted: (_) => _dangNhap(),
-                                  decoration: InputDecoration(
-                                    labelText: 'Mật khẩu',
-                                    prefixIcon: const Icon(Icons.lock_outline),
-                                    fillColor: context.mauNenO,
-                                    suffixIcon: IconButton(
-                                      tooltip: _anMatKhau ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
-                                      icon: Icon(_anMatKhau ? Icons.visibility_off : Icons.visibility),
-                                      onPressed: () => setState(() => _anMatKhau = !_anMatKhau),
-                                    ),
-                                  ),
-                                ),
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 180),
-                                  child: _loi == null
-                                      ? const SizedBox(width: double.infinity)
-                                      : Container(
-                                          margin: const EdgeInsets.only(top: 14),
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                          decoration: BoxDecoration(
-                                            color: Colors.red.withValues(alpha: toi ? .18 : .08),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Row(children: [
-                                            const Icon(Icons.error_outline, color: Colors.red, size: 20),
-                                            const SizedBox(width: 8),
-                                            Expanded(child: Text(_loi!, style: TextStyle(color: toi ? Colors.red.shade200 : Colors.red.shade700, fontSize: 13.5))),
-                                          ]),
-                                        ),
-                                ),
-                                const SizedBox(height: 4),
-                                CheckboxListTile(
-                                  value: _ghiNho,
-                                  onChanged: _dangDangNhap ? null : (v) => setState(() => _ghiNho = v ?? true),
-                                  contentPadding: EdgeInsets.zero,
-                                  controlAffinity: ListTileControlAffinity.leading,
-                                  dense: true,
-                                  visualDensity: VisualDensity.compact,
-                                  title: Text('Ghi nhớ đăng nhập', style: TextStyle(fontSize: 13.5, color: context.mauChuChinh)),
-                                  subtitle: Text('Tự đăng nhập lại khi phiên hết hạn', style: TextStyle(fontSize: 11.5, color: context.mauChuPhu)),
-                                ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  height: 52,
-                                  child: ElevatedButton(
-                                    onPressed: _dangDangNhap ? null : _dangNhap,
-                                    child: _dangDangNhap
-                                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
-                                        : const Text('Đăng nhập'),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                  TextButton(
-                                    onPressed: _dangDangNhap
-                                        ? null
-                                        : () => Navigator.push(
-                                              context,
-                                              MaterialPageRoute(builder: (_) => const WebViewScreen(url: '${AppConfig.baseUrl}/tai-khoan-quen-mat-khau.php', title: 'Quên mật khẩu')),
-                                            ),
-                                    child: const Text('Quên mật khẩu?'),
-                                  ),
-                                  TextButton(
-                                    onPressed: _dangDangNhap
-                                        ? null
-                                        : () async {
-                                            final email = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => DoiMatKhauScreen(emailBanDau: _emailCtrl.text.trim(), tuManDangNhap: true)));
-                                            if (email != null && mounted) {
-                                              setState(() {
-                                                _emailCtrl.text = email;
-                                                _passCtrl.clear();
-                                                _loi = null;
-                                              });
-                                            }
-                                          },
-                                    child: const Text('Đổi mật khẩu'),
-                                  ),
-                                ]),
-                                const Divider(height: 18),
-                                SizedBox(
-                                  height: 48,
-                                  child: OutlinedButton.icon(
-                                    onPressed: _dangDangNhap ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DangKyScreen())),
-                                    icon: const Icon(Icons.person_add_alt_1_rounded),
-                                    label: const Text('Đăng ký tài khoản mới'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppTheme.viettelRed,
-                                      side: const BorderSide(color: AppTheme.viettelRed, width: 1.3),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+            const SizedBox(height: 5),
+            Text(
+              'Dùng tài khoản trên viettelkhuvuc.com',
+              style: TextStyle(color: context.mauChuPhu),
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _emailCtrl,
+              onChanged: (_) => _nhap(email: true),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [
+                AutofillHints.username,
+                AutofillHints.email,
+              ],
+              enabled: goodToGo,
+              cursorColor: accent,
+              decoration: field('Email', Icons.alternate_email_rounded),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _passCtrl,
+              onChanged: (_) => _nhap(email: false),
+              obscureText: _anMatKhau,
+              textInputAction: TextInputAction.done,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [AutofillHints.password],
+              enabled: goodToGo,
+              onSubmitted: (_) => _dangNhap(),
+              cursorColor: accent,
+              decoration: field(
+                'Mật khẩu',
+                Icons.lock_outline_rounded,
+                suffix: IconButton(
+                  tooltip: _anMatKhau ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  icon: StudioIcon(
+                    _anMatKhau
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
                   ),
+                  onPressed:
+                      goodToGo
+                          ? () => setState(() => _anMatKhau = !_anMatKhau)
+                          : null,
                 ),
+              ),
+            ),
+            if (_loi != null) AccessNotice(_loi!),
+            CheckboxListTile(
+              value: _ghiNho,
+              activeColor: a.primary,
+              checkboxShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(5),
+              ),
+              checkColor: Colors.white,
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Ghi nhớ đăng nhập',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                'Chỉ bật trên máy cá nhân',
+                style: TextStyle(fontSize: 12, color: context.mauChuPhu),
+              ),
+              onChanged:
+                  goodToGo
+                      ? (v) => setState(() {
+                        _ghiNho = v == true;
+                        _daSua = true;
+                      })
+                      : null,
+            ),
+            const SizedBox(height: 8),
+            AccessAction(
+              label: goodToGo ? 'Đăng nhập' : 'Đang đăng nhập…',
+              onPressed: goodToGo ? _dangNhap : null,
+              busy: !goodToGo,
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  style: linkStyle,
+                  onPressed:
+                      goodToGo
+                          ? () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder:
+                                  (_) => const WebViewScreen(
+                                    url:
+                                        '${AppConfig.baseUrl}/tai-khoan-quen-mat-khau.php',
+                                    title: 'Quên mật khẩu',
+                                  ),
+                            ),
+                          )
+                          : null,
+                  child: const Text('Quên mật khẩu?'),
+                ),
+                TextButton(
+                  style: linkStyle,
+                  onPressed: goodToGo ? _doiMatKhau : null,
+                  child: const Text('Đổi mật khẩu'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            OutlinedButton(
+              onPressed:
+                  goodToGo
+                      ? () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const DangKyScreen()),
+                      )
+                      : null,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: ink,
+                side: BorderSide(color: ink.withValues(alpha: .22)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(a.radius * .8),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 10,
+                ),
+                minimumSize: const Size(0, 50),
+              ),
+              child: const Text(
+                'Đăng ký tài khoản mới',
+                textAlign: TextAlign.center,
               ),
             ),
           ],

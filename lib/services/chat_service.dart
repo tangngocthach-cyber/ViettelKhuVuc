@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+
 import '../config.dart';
 import '../models/chat_models.dart';
 import 'auth_service.dart';
@@ -12,71 +14,120 @@ class ChatService {
     return {'Authorization': 'Bearer $token'};
   }
 
-  static Future<File> _fileCacheHoiThoai() async {
+  // Tái sử dụng kết nối HTTP. Token luôn đọc tại thời điểm gửi, không gắn
+  // trực tiếp lên client hoặc ghi vào cache hội thoại.
+  static final http.Client _client = http.Client();
+  static Map<String, dynamic> thongTinDs = {};
+  static bool danhSachOffline = false;
+  static String? _owner;
+  static Future<List<ChatConversation>>? _inFlight;
+  static String? _inFlightToken;
+  static String? _lastSaved;
+
+  static Future<File> _fileCacheHoiThoai(String id) async {
     final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/cache_chat_conversations.json');
+    return File('${dir.path}/cache_chat_conversations_$id.json');
   }
 
-  /// Thông tin kèm danh sách (v3): la_nv_oa, la_noi_bo, hop_thu_oa_cho, ai_bat, ai_ten… – đọc sau khi gọi getConversations()
-  static Map<String, dynamic> thongTinDs = {};
-
   static Future<List<ChatConversation>> getConversations() async {
+    final token = await AuthService.getToken();
+    if (token == null || token.isEmpty) {
+      _owner = null;
+      _inFlightToken = null;
+      _lastSaved = null;
+      thongTinDs = {};
+      return [];
+    }
+    // Home, thông báo và tab Chat có thể yêu cầu đồng thời.
+    if (_inFlight != null && _inFlightToken == token) return _inFlight!;
+    _inFlightToken = token;
+    final request = _taiHoiThoai(token);
+    _inFlight = request;
     try {
-      // ban=2: app mới có màn OA riêng -> máy chủ ẩn dòng "OA · Hỗ trợ" khỏi danh sách (vào qua nút Nhắn tin của OA)
-      final res = await http.get(Uri.parse('${AppConfig.apiChatConversations}?ban=2'), headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
-      if (data['success'] != true) return await _docCacheHoiThoai();
-      if (data is Map) {
-        thongTinDs = Map<String, dynamic>.from(data)..remove('data');
+      return await request;
+    } finally {
+      if (identical(request, _inFlight)) {
+        _inFlight = null;
+        _inFlightToken = null;
       }
-      final danhSachTho = data['data'] as List;
-      // Lưu lại NGUYÊN DỮ LIỆU THÔ (chưa parse) - để lần sau mất mạng vẫn đọc
-      // lại được đúng y hệt, không phụ thuộc việc ChatConversation có hàm
-      // toJson() hay không (hiện tại chưa có, tránh phải thêm để giảm rủi ro
-      // sai sót không cần thiết).
-      try {
-        await (await _fileCacheHoiThoai()).writeAsString(jsonEncode(danhSachTho));
-      } catch (e) {
-        // Ghi cache lỗi (VD hết dung lượng máy) không quan trọng, bỏ qua
-      }
-      return danhSachTho.map((e) => ChatConversation.fromJson(e)).toList();
-    } catch (e) {
-      // Mất mạng/server lỗi/timeout: thử đọc cache CŨ thay vì trả rỗng luôn -
-      // để tab Chat vẫn hiện được danh sách hội thoại gần nhất lúc offline.
-      return await _docCacheHoiThoai();
     }
   }
 
-  static Future<List<ChatConversation>> _docCacheHoiThoai() async {
+  static Future<List<ChatConversation>> _taiHoiThoai(String token) async {
+    final id = int.tryParse((await AuthService.getCurrentUser())['id'] ?? '') ?? 0;
+    if (_inFlightToken != token) return [];
+    if (_owner != '$id') {
+      _owner = '$id';
+      _lastSaved = null;
+      thongTinDs = {};
+      danhSachOffline = false;
+    }
     try {
-      final file = await _fileCacheHoiThoai();
-      if (!await file.exists()) return [];
-      final danhSachTho = jsonDecode(await file.readAsString()) as List;
-      return danhSachTho.map((e) => ChatConversation.fromJson(e)).toList();
-    } catch (e) {
-      return [];
+      final res = await _client
+          .get(
+            Uri.parse('${AppConfig.apiChatConversations}?ban=2'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 12));
+      if (_inFlightToken != token || await AuthService.getToken() != token) return [];
+      if (res.statusCode == 401 || res.statusCode == 403) {
+        thongTinDs = {};
+        danhSachOffline = false;
+        return [];
+      }
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (data['success'] != true) {
+        thongTinDs = {};
+        return [];
+      }
+      final raw = data['data'] as List;
+      final ds = raw.map((e) => ChatConversation.fromJson(e)).toList();
+      thongTinDs = Map<String, dynamic>.from(data)..remove('data');
+      danhSachOffline = false;
+      if (id > 0) {
+        final snapshot = jsonEncode(raw);
+        if (_lastSaved != snapshot) {
+          try {
+            await (await _fileCacheHoiThoai('$id')).writeAsString(snapshot);
+            if (_inFlightToken == token) _lastSaved = snapshot;
+          } on Exception {
+            // Trả danh sách trực tuyến kể cả khi ổ đĩa đầy.
+          }
+        }
+      }
+      return _inFlightToken == token ? ds : [];
+    } catch (_) {
+      if (_inFlightToken != token || id <= 0 || await AuthService.getToken() != token) return [];
+      danhSachOffline = true;
+      try {
+        final file = await _fileCacheHoiThoai('$id');
+        final raw = jsonDecode(await file.readAsString()) as List;
+        if (_inFlightToken != token) return [];
+        return raw.map((e) => ChatConversation.fromJson(e)).toList();
+      } catch (_) {
+        return [];
+      }
     }
   }
 
   /// [afterId]: lấy tin MỚI HƠN id này (dùng để polling liên tục).
   /// [beforeId]: lấy tin CŨ HƠN id này (dùng để cuộn lên xem lịch sử).
-  static Future<List<ChatMessage>> getMessages(int conversationId, {int afterId = 0, int beforeId = 0}) async {
+  static Future<List<ChatMessage>> getMessages(
+    int conversationId, {
+    int afterId = 0,
+    int beforeId = 0,
+    void Function(List<String>)? onTyping,
+  }) async {
     final params = {'conversation_id': '$conversationId'};
+    if (onTyping != null) params['with_typing'] = '1';
     if (afterId > 0) params['after_id'] = '$afterId';
     if (beforeId > 0) params['before_id'] = '$beforeId';
     final uri = Uri.parse(AppConfig.apiChatMessages).replace(queryParameters: params);
-    final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-    dynamic data;
-    try {
-      data = jsonDecode(res.body);
-    } catch (e) {
-      // Server KHÔNG trả về JSON hợp lệ (thường do PHP in lỗi/cảnh báo ra trước
-      // JSON) - ném lỗi kèm NGUYÊN VĂN nội dung thật server trả về (rút gọn
-      // 300 ký tự đầu) để hiện thị cho người dùng thấy, thay vì im lặng ẩn đi.
-      throw Exception('Server trả về dữ liệu không hợp lệ (mã ${res.statusCode}):\n${res.body.length > 300 ? res.body.substring(0, 300) : res.body}');
-    }
-    if (data['success'] != true) {
-      throw Exception('Lỗi API (mã ${res.statusCode}): ${data['message'] ?? 'không rõ nguyên nhân'}');
+    final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 12));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data['success'] != true) throw Exception('Chưa tải được tin nhắn.');
+    if (data['dang_nhap'] is List) {
+      onTyping?.call((data['dang_nhap'] as List).whereType<String>().toList());
     }
     return (data['data'] as List).map((e) => ChatMessage.fromJson(e)).toList();
   }
@@ -102,33 +153,40 @@ class ChatService {
     if (durationGiay != null) request.fields['duration_giay'] = '$durationGiay';
     if (filePath != null) request.files.add(await http.MultipartFile.fromPath('file', filePath));
 
-    final streamed = await request.send().timeout(const Duration(seconds: 60));
-    final res = await http.Response.fromStream(streamed);
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(Duration(seconds: filePath == null ? 18 : 60));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return ChatMessage.fromJson(data['message']);
   }
 
   static Future<void> markRead(int conversationId, int messageId) async {
-    await http.post(
-      Uri.parse(AppConfig.apiChatMarkRead),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId, 'message_id': messageId}),
-    ).timeout(const Duration(seconds: 15));
+    await _client
+        .post(
+          Uri.parse(AppConfig.apiChatMarkRead),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'conversation_id': conversationId, 'message_id': messageId}),
+        )
+        .timeout(const Duration(seconds: 15));
   }
 
   static Future<void> sendTyping(int conversationId) async {
-    await http.post(
-      Uri.parse(AppConfig.apiChatTyping),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId}),
-    ).timeout(const Duration(seconds: 15));
+    await _client
+        .post(
+          Uri.parse(AppConfig.apiChatTyping),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'conversation_id': conversationId}),
+        )
+        .timeout(const Duration(seconds: 15));
   }
 
   static Future<List<String>> getTypingUsers(int conversationId) async {
-    final uri = Uri.parse(AppConfig.apiChatTyping).replace(queryParameters: {'conversation_id': '$conversationId'});
-    final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final uri = Uri.parse(AppConfig.apiChatTyping)
+        .replace(queryParameters: {'conversation_id': '$conversationId'});
+    final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return [];
     return List<String>.from(data['dang_nhap'] ?? []);
   }
@@ -136,12 +194,14 @@ class ChatService {
   /// Bấm 1 trong 5 loại Reaction (thich/yeu/haha/wow/buon) - bấm lại đúng loại
   /// đang có sẽ TỰ BỎ (toggle), bấm loại khác sẽ ĐỔI sang loại đó.
   static Future<Map<String, dynamic>?> toggleReaction(int messageId, String loaiReaction) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatLike),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'message_id': messageId, 'loai_reaction': loaiReaction}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatLike),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'message_id': messageId, 'loai_reaction': loaiReaction}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return {
       'reaction_cua_toi': data['reaction_cua_toi'],
@@ -152,23 +212,27 @@ class ChatService {
   /// Thu hồi/xóa tin nhắn - chủ tin nhắn thu hồi của mình, hoặc Quản trị Chat
   /// xóa đơn phương tin của bất kỳ ai.
   static Future<bool> recallMessage(int messageId) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatRecall),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'message_id': messageId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatRecall),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'message_id': messageId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     return data['success'] == true;
   }
 
   /// Ghim/Bỏ ghim tin nhắn quan trọng (toggle) - trả về trạng thái ghim mới nhất
   static Future<bool?> togglePin(int messageId) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatPin),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'message_id': messageId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatPin),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'message_id': messageId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return data['is_pinned'] as bool;
   }
@@ -176,9 +240,10 @@ class ChatService {
   /// Lấy danh sách tin nhắn đã ghim trong 1 cuộc trò chuyện
   static Future<List<Map<String, dynamic>>> getPinnedMessages(int conversationId) async {
     try {
-      final uri = Uri.parse(AppConfig.apiChatPinnedList).replace(queryParameters: {'conversation_id': '$conversationId'});
-      final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
+      final uri = Uri.parse(AppConfig.apiChatPinnedList)
+          .replace(queryParameters: {'conversation_id': '$conversationId'});
+      final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data['success'] != true) return [];
       return List<Map<String, dynamic>>.from(data['data'] ?? []);
     } catch (e) {
@@ -188,16 +253,12 @@ class ChatService {
 
   /// Tìm kiếm trong lịch sử chat của 1 cuộc trò chuyện (chỉ tin nhắn văn bản)
   static Future<List<Map<String, dynamic>>> searchMessages(int conversationId, String tuKhoa) async {
-    try {
-      final uri = Uri.parse(AppConfig.apiChatSearch).replace(queryParameters: {'conversation_id': '$conversationId', 'q': tuKhoa});
-      final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
-      if (data['success'] != true) return [];
-      return List<Map<String, dynamic>>.from(data['data'] ?? []);
-    } catch (e) {
-      // Mất mạng/timeout: trả rỗng, tránh treo màn hình tìm kiếm vĩnh viễn
-      return [];
-    }
+    final uri = Uri.parse(AppConfig.apiChatSearch)
+        .replace(queryParameters: {'conversation_id': '$conversationId', 'q': tuKhoa});
+    final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data['success'] != true) throw StateError('search');
+    return List<Map<String, dynamic>>.from(data['data'] ?? []);
   }
 
   /// Tạo 1 cuộc Bình chọn mới trong cuộc trò chuyện
@@ -207,49 +268,66 @@ class ChatService {
     required List<String> options,
     bool choPhepChonNhieu = false,
   }) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatPollCreate),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId, 'cau_hoi': cauHoi, 'options': options, 'cho_phep_chon_nhieu': choPhepChonNhieu}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatPollCreate),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'conversation_id': conversationId,
+            'cau_hoi': cauHoi,
+            'options': options,
+            'cho_phep_chon_nhieu': choPhepChonNhieu,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return ChatMessage.fromJson(data['message']);
   }
 
   /// Bấm chọn/bỏ chọn 1 lựa chọn trong Bình chọn - trả về danh sách lựa chọn mới nhất
   static Future<List<PollOption>?> votePoll(int optionId) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatPollVote),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'option_id': optionId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatPollVote),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'option_id': optionId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return (data['options'] as List).map((e) => PollOption.fromJson(e)).toList();
   }
 
   /// Gửi vị trí hiện tại
-  static Future<ChatMessage?> sendLocation({required int conversationId, required double lat, required double lng}) async {
+  static Future<ChatMessage?> sendLocation({
+    required int conversationId,
+    required double lat,
+    required double lng,
+  }) async {
     final token = await AuthService.getToken();
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatSend),
-      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {'conversation_id': '$conversationId', 'lat': '$lat', 'lng': '$lng'},
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatSend),
+          headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/x-www-form-urlencoded'},
+          body: {'conversation_id': '$conversationId', 'lat': '$lat', 'lng': '$lng'},
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return ChatMessage.fromJson(data['message']);
   }
 
   /// Chuyển tiếp 1 tin nhắn sang cuộc trò chuyện khác
   static Future<bool> forwardMessage({required int messageId, required int targetConversationId}) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatForward),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'message_id': messageId, 'target_conversation_id': targetConversationId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatForward),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'message_id': messageId, 'target_conversation_id': targetConversationId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     return data['success'] == true;
   }
 
@@ -260,14 +338,22 @@ class ChatService {
     String? moTa,
     required DateTime thoiGianNhac,
   }) async {
-    final gioChuoi = '${thoiGianNhac.year.toString().padLeft(4, '0')}-${thoiGianNhac.month.toString().padLeft(2, '0')}-${thoiGianNhac.day.toString().padLeft(2, '0')} '
+    final gioChuoi =
+        '${thoiGianNhac.year.toString().padLeft(4, '0')}-${thoiGianNhac.month.toString().padLeft(2, '0')}-${thoiGianNhac.day.toString().padLeft(2, '0')} '
         '${thoiGianNhac.hour.toString().padLeft(2, '0')}:${thoiGianNhac.minute.toString().padLeft(2, '0')}:00';
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatReminderCreate),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId, 'tieu_de': tieuDe, 'mo_ta': moTa, 'thoi_gian_nhac': gioChuoi}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatReminderCreate),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'conversation_id': conversationId,
+            'tieu_de': tieuDe,
+            'mo_ta': moTa,
+            'thoi_gian_nhac': gioChuoi,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return ChatMessage.fromJson(data['message']);
   }
@@ -280,34 +366,40 @@ class ChatService {
   /// Tạo nhóm chat mới - trả về conversation_id nếu thành công, null nếu lỗi
   /// (kèm lý do trong [loi] nếu truyền vào).
   static Future<int?> taoNhom({required String tenNhom, required List<int> thanhVien}) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatTaoNhom),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'ten_nhom': tenNhom, 'thanh_vien': thanhVien}),
-    ).timeout(const Duration(seconds: 20));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatTaoNhom),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'ten_nhom': tenNhom, 'thanh_vien': thanhVien}),
+        )
+        .timeout(const Duration(seconds: 20));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] != true) return null;
     return int.tryParse('${data['conversation_id']}');
   }
 
   static Future<String?> themThanhVien({required int conversationId, required List<int> thanhVien}) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatThemThanhVien),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId, 'thanh_vien': thanhVien}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatThemThanhVien),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'conversation_id': conversationId, 'thanh_vien': thanhVien}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == true) return null;
     return data['message']?.toString() ?? 'Thêm thành viên thất bại.';
   }
 
   static Future<String?> xoaThanhVien({required int conversationId, required int customerId}) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatXoaThanhVien),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId, 'customer_id': customerId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatXoaThanhVien),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'conversation_id': conversationId, 'customer_id': customerId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == true) return null;
     return data['message']?.toString() ?? 'Xóa thành viên thất bại.';
   }
@@ -315,60 +407,80 @@ class ChatService {
   /// Tự rời khỏi nhóm - nếu là Trưởng nhóm, hệ thống TỰ ĐỘNG chuyển quyền
   /// cho người khác (không cần app xử lý gì thêm).
   static Future<String?> roiNhom(int conversationId) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatRoiNhom),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatRoiNhom),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'conversation_id': conversationId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == true) return null;
     return data['message']?.toString() ?? 'Rời nhóm thất bại.';
   }
 
   /// Đổi vai trò 1 thành viên - [vaiTroMoi]: 'thanh_vien' | 'pho_nhom' | 'truong_nhom'
-  static Future<String?> doiVaiTro({required int conversationId, required int customerId, required String vaiTroMoi}) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatDoiVaiTro),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId, 'customer_id': customerId, 'vai_tro_moi': vaiTroMoi}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+  static Future<String?> doiVaiTro({
+    required int conversationId,
+    required int customerId,
+    required String vaiTroMoi,
+  }) async {
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatDoiVaiTro),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'conversation_id': conversationId,
+            'customer_id': customerId,
+            'vai_tro_moi': vaiTroMoi,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == true) return null;
     return data['message']?.toString() ?? 'Đổi vai trò thất bại.';
   }
 
   /// Đổi tên và/hoặc ảnh đại diện nhóm - [anhMoi] không bắt buộc.
-  static Future<String?> doiThongTinNhom({required int conversationId, String? tenNhomMoi, String? duongDanAnhMoi}) async {
+  static Future<String?> doiThongTinNhom({
+    required int conversationId,
+    String? tenNhomMoi,
+    String? duongDanAnhMoi,
+  }) async {
     final token = await AuthService.getToken();
     final request = http.MultipartRequest('POST', Uri.parse(AppConfig.apiChatDoiThongTinNhom));
     request.headers['Authorization'] = 'Bearer $token';
     request.fields['conversation_id'] = '$conversationId';
     if (tenNhomMoi != null && tenNhomMoi.isNotEmpty) request.fields['ten_nhom'] = tenNhomMoi;
-    if (duongDanAnhMoi != null) request.files.add(await http.MultipartFile.fromPath('anh_dai_dien', duongDanAnhMoi));
+    if (duongDanAnhMoi != null)
+      request.files.add(await http.MultipartFile.fromPath('anh_dai_dien', duongDanAnhMoi));
 
     final streamed = await request.send().timeout(const Duration(seconds: 30));
     final res = await http.Response.fromStream(streamed);
-    final data = jsonDecode(res.body);
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == true) return null;
     return data['message']?.toString() ?? 'Cập nhật thông tin nhóm thất bại.';
   }
 
   static Future<String?> giaiTanNhom(int conversationId) async {
-    final res = await http.post(
-      Uri.parse(AppConfig.apiChatGiaiTanNhom),
-      headers: {...await _authHeader(), 'Content-Type': 'application/json'},
-      body: jsonEncode({'conversation_id': conversationId}),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(AppConfig.apiChatGiaiTanNhom),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode({'conversation_id': conversationId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == true) return null;
     return data['message']?.toString() ?? 'Giải tán nhóm thất bại.';
   }
 
   static Future<List<ChatGroupMember>> layThanhVienNhom(int conversationId) async {
     try {
-      final uri = Uri.parse(AppConfig.apiChatThanhVien).replace(queryParameters: {'conversation_id': '$conversationId'});
-      final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
+      final uri = Uri.parse(AppConfig.apiChatThanhVien)
+          .replace(queryParameters: {'conversation_id': '$conversationId'});
+      final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data['success'] != true) return [];
       return (data['data'] as List).map((e) => ChatGroupMember.fromJson(e)).toList();
     } catch (e) {
@@ -379,8 +491,10 @@ class ChatService {
   /// Danh sách toàn bộ nhân viên - dùng cho màn chọn thành viên khi tạo/thêm vào nhóm.
   static Future<List<ChatLienHe>> layDanhSachLienHe() async {
     try {
-      final res = await http.get(Uri.parse(AppConfig.apiChatDanhSachLienHe), headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
+      final res = await _client
+          .get(Uri.parse(AppConfig.apiChatDanhSachLienHe), headers: await _authHeader())
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data['success'] != true) return [];
       return (data['data'] as List).map((e) => ChatLienHe.fromJson(e)).toList();
     } catch (e) {
@@ -392,8 +506,8 @@ class ChatService {
   static Future<List<Map<String, dynamic>>> layAiDaXem(int messageId) async {
     try {
       final uri = Uri.parse(AppConfig.apiChatAiDaXem).replace(queryParameters: {'message_id': '$messageId'});
-      final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
+      final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data['success'] != true) return [];
       return List<Map<String, dynamic>>.from(data['data'] ?? []);
     } catch (e) {
@@ -404,9 +518,10 @@ class ChatService {
   /// Ai đã thả reaction cho 1 tin nhắn, kèm đúng loại reaction từng người
   static Future<List<Map<String, dynamic>>> layAiDaThich(int messageId) async {
     try {
-      final uri = Uri.parse(AppConfig.apiChatAiDaThich).replace(queryParameters: {'message_id': '$messageId'});
-      final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
+      final uri = Uri.parse(AppConfig.apiChatAiDaThich)
+          .replace(queryParameters: {'message_id': '$messageId'});
+      final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data['success'] != true) return [];
       return List<Map<String, dynamic>>.from(data['data'] ?? []);
     } catch (e) {
@@ -418,9 +533,10 @@ class ChatService {
   /// File, Link" kiểu Zalo.
   static Future<List<ChatMessage>> layMediaFiles(int conversationId) async {
     try {
-      final uri = Uri.parse(AppConfig.apiChatMediaFiles).replace(queryParameters: {'conversation_id': '$conversationId'});
-      final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
-      final data = jsonDecode(res.body);
+      final uri = Uri.parse(AppConfig.apiChatMediaFiles)
+          .replace(queryParameters: {'conversation_id': '$conversationId'});
+      final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data['success'] != true) return [];
       return (data['data'] as List).map((e) => ChatMessage.fromJson(e)).toList();
     } catch (e) {
@@ -433,42 +549,73 @@ class ChatService {
   /// lẽ (tính năng phụ, không ảnh hưởng luồng chính).
   static Future<void> ping() async {
     try {
-      await http.post(Uri.parse(AppConfig.apiChatPing), headers: await _authHeader()).timeout(const Duration(seconds: 10));
-    } catch (e) {
-    }
+      await _client
+          .post(Uri.parse(AppConfig.apiChatPing), headers: await _authHeader())
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {}
   }
 
   // ============================================================ v3: OA, Trợ lý @Chat, Việc, Hộp thư OA
 
   static Future<Map<String, dynamic>> _getJson(String url, [Map<String, String>? params]) async {
     final uri = Uri.parse(url).replace(queryParameters: (params == null || params.isEmpty) ? null : params);
-    final res = await http.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 20));
-    final data = jsonDecode(res.body);
+    final res = await _client.get(uri, headers: await _authHeader()).timeout(const Duration(seconds: 20));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data is! Map || data['success'] != true) {
-      throw Exception(data is Map ? '${data['message'] ?? 'Lỗi máy chủ (mã ${res.statusCode})'}' : 'Lỗi máy chủ (mã ${res.statusCode})');
+      throw Exception(
+        data is Map
+            ? '${data['message'] ?? 'Lỗi máy chủ (mã ${res.statusCode})'}'
+            : 'Lỗi máy chủ (mã ${res.statusCode})',
+      );
     }
     return Map<String, dynamic>.from(data);
   }
 
   static Future<Map<String, dynamic>> _postJson(String url, Map<String, dynamic> body) async {
-    final res = await http.post(Uri.parse(url), headers: {...await _authHeader(), 'Content-Type': 'application/json'}, body: jsonEncode(body)).timeout(const Duration(seconds: 30));
-    final data = jsonDecode(res.body);
+    final res = await _client
+        .post(
+          Uri.parse(url),
+          headers: {...await _authHeader(), 'Content-Type': 'application/json'},
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 30));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data is! Map || data['success'] != true) {
-      throw Exception(data is Map ? '${data['message'] ?? 'Lỗi máy chủ (mã ${res.statusCode})'}' : 'Lỗi máy chủ (mã ${res.statusCode})');
+      throw Exception(
+        data is Map
+            ? '${data['message'] ?? 'Lỗi máy chủ (mã ${res.statusCode})'}'
+            : 'Lỗi máy chủ (mã ${res.statusCode})',
+      );
     }
     return Map<String, dynamic>.from(data);
   }
 
   /// Bảng tin OA Vĩnh Hưng: [beforeId] để tải trang sau; [danhDau] = đánh dấu đã xem bảng tin
-  static Future<OaKetQua> layOa({int beforeId = 0, String chuyenMuc = '', String tuKhoa = '', bool danhDau = false, int soLuong = 12}) async {
+  static Future<OaKetQua> layOa({
+    int beforeId = 0,
+    String chuyenMuc = '',
+    String tuKhoa = '',
+    bool danhDau = false,
+    int soLuong = 12,
+  }) async {
     final p = <String, String>{'limit': '$soLuong'};
     if (beforeId > 0) p['before_id'] = '$beforeId';
     if (chuyenMuc.isNotEmpty) p['chuyen_muc'] = chuyenMuc;
     if (tuKhoa.isNotEmpty) p['q'] = tuKhoa;
     if (danhDau) p['danh_dau'] = '1';
     final d = await _getJson(AppConfig.apiChatOa, p);
-    final bai = (d['bai'] is List) ? (d['bai'] as List).whereType<Map>().map((e) => OaBai.fromJson(Map<String, dynamic>.from(e))).toList() : <OaBai>[];
-    return OaKetQua(oa: OaThongTin.fromJson(Map<String, dynamic>.from(d['oa'] as Map)), bai: bai, conNua: d['con_nua'] == true, laNhanVienOa: d['la_nv_oa'] == true);
+    final bai = (d['bai'] is List)
+        ? (d['bai'] as List)
+              .whereType<Map>()
+              .map((e) => OaBai.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+        : <OaBai>[];
+    return OaKetQua(
+      oa: OaThongTin.fromJson(Map<String, dynamic>.from(d['oa'] as Map)),
+      bai: bai,
+      conNua: d['con_nua'] == true,
+      laNhanVienOa: d['la_nv_oa'] == true,
+    );
   }
 
   /// Bài viết đầy đủ (dạng khối) theo id tin tức
@@ -490,7 +637,12 @@ class ChatService {
   /// Việc được giao qua @Chat: [loai] = 'cua_toi' (mình nhận) | 'toi_giao'
   static Future<List<ChatViec>> layViec({String loai = 'cua_toi'}) async {
     final d = await _getJson(AppConfig.apiChatViec, {'loai': loai});
-    return (d['data'] is List) ? (d['data'] as List).whereType<Map>().map((e) => ChatViec.fromJson(Map<String, dynamic>.from(e))).toList() : <ChatViec>[];
+    return (d['data'] is List)
+        ? (d['data'] as List)
+              .whereType<Map>()
+              .map((e) => ChatViec.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+        : <ChatViec>[];
   }
 
   /// Đổi trạng thái việc: moi | dang_lam | xong (chỉ người nhận hoặc người giao)
@@ -500,9 +652,20 @@ class ChatService {
 
   /// Hộp thư OA (nhân viên được cấp quyền): [trangThai] = cho | da_tra_loi | xong | tat_ca
   static Future<Map<String, dynamic>> layHopThuOa({String trangThai = 'cho', String tuKhoa = ''}) async {
-    final d = await _getJson(AppConfig.apiChatOaHopThu, {'trang_thai': trangThai, if (tuKhoa.isNotEmpty) 'q': tuKhoa});
-    final ds = (d['data'] is List) ? (d['data'] as List).whereType<Map>().map((e) => HopThuOa.fromJson(Map<String, dynamic>.from(e))).toList() : <HopThuOa>[];
-    return {'ds': ds, 'dem': (d['dem'] is Map) ? Map<String, dynamic>.from(d['dem'] as Map) : <String, dynamic>{}};
+    final d = await _getJson(AppConfig.apiChatOaHopThu, {
+      'trang_thai': trangThai,
+      if (tuKhoa.isNotEmpty) 'q': tuKhoa,
+    });
+    final ds = (d['data'] is List)
+        ? (d['data'] as List)
+              .whereType<Map>()
+              .map((e) => HopThuOa.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+        : <HopThuOa>[];
+    return {
+      'ds': ds,
+      'dem': (d['dem'] is Map) ? Map<String, dynamic>.from(d['dem'] as Map) : <String, dynamic>{},
+    };
   }
 
   /// Thao tác hộp thư OA: nhan | xong | mo_lai | bat_ai | tat_ai

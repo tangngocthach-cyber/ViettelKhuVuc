@@ -16,3 +16,8 @@ android/key.properties
 *.keystore
 *.jks
 android/key.properties
+
+# Cấu hình dịch vụ được cấp qua hệ thống build riêng.
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
+/installer_output/

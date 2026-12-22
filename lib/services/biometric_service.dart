@@ -1,64 +1,107 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
-/// Kết quả xác thực - kèm LÝ DO LỖI CỤ THỂ (nếu thất bại) thay vì chỉ
-/// true/false chung chung, để người dùng biết chính xác cần làm gì tiếp theo
-/// (VD: "chưa cài vân tay trong Cài đặt máy" khác hẳn "bấm hủy").
 class KetQuaXacThuc {
   final bool thanhCong;
   final String? lyDoLoi;
   const KetQuaXacThuc({required this.thanhCong, this.lyDoLoi});
 }
 
-/// Bọc thư viện local_auth - xử lý đăng nhập vân tay/Face ID. TẤT CẢ lỗi đều
-/// được bắt và trả về kết quả có lý do rõ ràng thay vì ném ra ngoài, vì đây
-/// chỉ là một "lớp mở khóa nhanh" phủ lên trên phiên đăng nhập thật (token)
-/// đã lưu sẵn - không bao giờ được để lỗi ở đây làm treo hay crash app.
+/// 'strong' và 'weak' chỉ nói về mức xác thực, không xác định loại cảm biến.
+enum KieuMoKhoa {
+  face,
+  fingerprint,
+  system,
+  windows,
+  unenrolled,
+  unavailable;
+
+  bool get sanSang => this != unenrolled && this != unavailable;
+  String get ten => switch (this) {
+    KieuMoKhoa.face => Platform.isIOS ? 'Face ID' : 'Khuôn mặt',
+    KieuMoKhoa.fingerprint => Platform.isIOS ? 'Touch ID' : 'Vân tay',
+    KieuMoKhoa.windows => 'Windows Hello',
+    _ => Platform.isWindows ? 'Windows Hello' : 'Khuôn mặt hoặc vân tay',
+  };
+
+  String get moTa => switch (this) {
+    KieuMoKhoa.windows => 'Windows Hello có thể dùng khuôn mặt, vân tay hoặc mã PIN của máy.',
+    KieuMoKhoa.unenrolled => 'Hãy đăng ký khuôn mặt hoặc vân tay trong cài đặt máy rồi kiểm tra lại.',
+    KieuMoKhoa.unavailable =>
+      Platform.isWindows
+          ? 'Hãy thiết lập Windows Hello trong Cài đặt tài khoản rồi kiểm tra lại.'
+          : 'Thiết bị chưa cho phép xác thực sinh trắc học. Kiểm tra cài đặt máy.',
+    KieuMoKhoa.system => 'Thiết bị tự chọn phương thức sinh trắc học đã đăng ký và được hỗ trợ.',
+    _ => 'Dùng $ten đã đăng ký trên thiết bị để mở ứng dụng.',
+  };
+
+  static KieuMoKhoa phanLoai(Iterable<BiometricType> types) {
+    if (types.isEmpty) return unenrolled;
+    final hasFace = types.contains(BiometricType.face);
+    final hasFinger = types.contains(BiometricType.fingerprint);
+    if (hasFace && !hasFinger) return face;
+    if (hasFinger && !hasFace) return fingerprint;
+    return system;
+  }
+}
+
+/// Chỉ hệ điều hành xử lý dữ liệu sinh trắc học. Ứng dụng chỉ nhận kết quả.
 class BiometricService {
   static final _auth = LocalAuthentication();
+  static bool _dangHoi = false;
 
-  /// Máy có hỗ trợ VÀ đã cài đặt sẵn vân tay/khuôn mặt trong Cài đặt hệ thống
-  /// hay chưa - dùng để ẨN hẳn tùy chọn này nếu máy không hỗ trợ, tránh gây
-  /// nhầm lẫn cho người dùng.
-  static Future<bool> coSanSang() async {
+  static Future<KieuMoKhoa> kiemTra() async {
     try {
-      final hoTro = await _auth.isDeviceSupported();
-      final coCamBien = await _auth.canCheckBiometrics;
-      return hoTro && coCamBien;
-    } catch (e) {
-      return false;
+      if (Platform.isWindows) {
+        return await _auth.isDeviceSupported() ? KieuMoKhoa.windows : KieuMoKhoa.unavailable;
+      }
+      if (!await _auth.canCheckBiometrics) return KieuMoKhoa.unavailable;
+      return KieuMoKhoa.phanLoai(await _auth.getAvailableBiometrics());
+    } on PlatformException catch (e) {
+      return e.code.toLowerCase().contains('notenrolled') ? KieuMoKhoa.unenrolled : KieuMoKhoa.unavailable;
+    } catch (_) {
+      return KieuMoKhoa.unavailable;
     }
   }
 
-  /// Yêu cầu xác thực vân tay/khuôn mặt - trả về kết quả kèm lý do cụ thể
-  /// nếu thất bại (thay vì chỉ true/false như bản trước).
-  static Future<KetQuaXacThuc> xacThuc({String lyDo = 'Xác thực để mở khóa ứng dụng'}) async {
+  static Future<bool> coSanSang() async => (await kiemTra()).sanSang;
+
+  static Future<KetQuaXacThuc> xacThuc({String lyDo = 'Mở khóa Viettel Khu Vực'}) async {
+    if (_dangHoi)
+      return const KetQuaXacThuc(thanhCong: false, lyDoLoi: 'Hãy hoàn tất yêu cầu xác thực đang mở.');
+    _dangHoi = true;
     try {
       final ok = await _auth.authenticate(
         localizedReason: lyDo,
-        options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
+        // Windows Hello luôn tự chọn phương thức, có thể cho nhập PIN.
+        options: AuthenticationOptions(
+          biometricOnly: !Platform.isWindows,
+          stickyAuth: true,
+          useErrorDialogs: false,
+        ),
       );
-      return KetQuaXacThuc(thanhCong: ok, lyDoLoi: ok ? null : 'Bạn đã hủy hoặc xác thực không khớp.');
+      return KetQuaXacThuc(
+        thanhCong: ok,
+        lyDoLoi: ok ? null : 'Đã hủy hoặc chưa nhận diện được. Hãy thử lại.',
+      );
     } on PlatformException catch (e) {
-      // local_auth trả các mã lỗi cố định (NotAvailable/NotEnrolled/LockedOut...)
-      // - dịch sang tiếng Việt dễ hiểu, còn lại thì hiện nguyên thông báo gốc
-      // để không "nuốt" mất manh mối khi gặp lỗi lạ chưa liệt kê tới.
-      final ma = e.code.toLowerCase();
-      String lyDoLoi;
-      if (ma.contains('notenrolled')) {
-        lyDoLoi = 'Máy CHƯA cài vân tay/khuôn mặt nào. Vào Cài đặt máy > Bảo mật > Vân tay/Khuôn mặt để thêm trước, rồi quay lại bật ở đây.';
-      } else if (ma.contains('notavailable')) {
-        lyDoLoi = 'Máy này không có cảm biến vân tay/khuôn mặt.';
-      } else if (ma.contains('passcodenotset')) {
-        lyDoLoi = 'Máy chưa đặt mã khóa màn hình (PIN/mẫu hình). Cần đặt mã khóa máy trước khi dùng được vân tay.';
-      } else if (ma.contains('lockedout')) {
-        lyDoLoi = 'Vân tay bị khóa tạm do nhập sai quá nhiều lần. Mở khóa máy bằng mật khẩu rồi thử lại sau.';
-      } else {
-        lyDoLoi = 'Lỗi: ${e.message ?? e.code}';
-      }
-      return KetQuaXacThuc(thanhCong: false, lyDoLoi: lyDoLoi);
-    } catch (e) {
-      return KetQuaXacThuc(thanhCong: false, lyDoLoi: 'Lỗi không xác định: $e');
+      return KetQuaXacThuc(thanhCong: false, lyDoLoi: giaiThich(e.code));
+    } catch (_) {
+      return KetQuaXacThuc(thanhCong: false, lyDoLoi: KieuMoKhoa.unavailable.moTa);
+    } finally {
+      _dangHoi = false;
     }
+  }
+
+  static String giaiThich(String code) {
+    final ma = code.toLowerCase();
+    if (ma.contains('lockedout')) {
+      return 'Xác thực tạm khóa. Hãy mở khóa thiết bị bằng mật mã rồi thử lại.';
+    }
+    if (ma.contains('passcodenotset')) return 'Cần đặt mã khóa màn hình trong cài đặt máy.';
+    if (ma.contains('notenrolled') && !Platform.isWindows) return KieuMoKhoa.unenrolled.moTa;
+    if (ma.contains('cancel')) return 'Đã hủy xác thực. Hãy thử lại khi sẵn sàng.';
+    return KieuMoKhoa.unavailable.moTa;
   }
 }

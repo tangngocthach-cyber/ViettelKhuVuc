@@ -1,154 +1,92 @@
-name: Build Android APK (dự phòng khi Codemagic hết lượt)
-
-# ============================================================================
-# FILE NÀY LÀ BẢN DỊCH CHÍNH XÁC của codemagic.yaml sang GitHub Actions -
-# CHỈ dùng khi Codemagic hết lượt build miễn phí trong tháng. KHÔNG đụng tới
-# codemagic.yaml, KHÔNG đụng tới bất kỳ file Dart/pubspec.yaml nào - đầu
-# tháng Codemagic có lượt lại, dùng lại bình thường như cũ, không ảnh hưởng.
-#
-# CÁCH CHẠY: vào tab "Actions" trên GitHub -> chọn workflow này -> bấm
-# "Run workflow" (chạy tay), HOẶC tự động chạy mỗi khi push code lên nhánh
-# main (xem phần "on:" bên dưới).
-# ============================================================================
+name: Viettel Khu Vực • Android release
 
 on:
-  workflow_dispatch: # cho phép bấm nút "Run workflow" chạy tay trên GitHub
+  workflow_dispatch:
   push:
     branches: [main]
 
-# v3.1: cần quyền ghi để đăng bản APK mới nhất lên mục Releases (link tải cố định)
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: android-release
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # GitHub Actions KHÔNG CHO PHÉP dùng trực tiếp "secrets.X" bên trong điều
-    # kiện "if:" của từng bước (chặn để tránh lộ giá trị secret ra log/biểu
-    # đồ workflow) - ĐÂY LÀ LỖI THẬT ĐÃ GẶP: "Unrecognized named-value:
-    # 'secrets'". Cách khắc phục CHÍNH THỨC theo tài liệu GitHub: gán secret
-    # vào biến môi trường (env) cấp job TRƯỚC, rồi mới kiểm tra biến env đó
-    # trong "if:" - giá trị secret thật vẫn được dùng bình thường bên trong
-    # các bước "run:" phía dưới, không bị ảnh hưởng gì.
-    env:
-      CO_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES != '' }}
-      CO_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-      CO_GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
-      - name: Tải mã nguồn
-        uses: actions/checkout@v4
-
-      - name: Cài Flutter (bản stable, giống Codemagic)
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
         with:
-          channel: stable
-
-      # Java 21: công cụ kiểm tra (lint) của Android Gradle Plugin bản mới dùng hàm chỉ có từ Java 21
-      # (List.removeLast) -> chạy trên Java 17 bị văng lỗi "NoSuchMethodError ... removeLast".
-      - name: Cài Java 21 (bắt buộc cho Android Gradle Plugin mới)
-        uses: actions/setup-java@v4
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /lib/
+            /assets/
+            /test/
+            /android/app/src/
+            /pubspec.yaml
+            /pubspec.lock
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
-
-      # ---- Bước 1: Tự sinh khung Android (giống hệt codemagic.yaml) ----
-      - name: Tự sinh khung Android (ở thư mục TẠM riêng, không đụng vào lib/pubspec.yaml thật)
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Tạo khung Android và kiểm tra Flutter
         run: |
-          set -e
-          flutter create --platforms=android --project-name vinhhung_app --org com.vinhhung /tmp/android_scaffold
-          rsync -a --ignore-existing /tmp/android_scaffold/android/ ./android/
+          set -euo pipefail
+          flutter create --no-pub --platforms=android --project-name vinhhung_app --org com.vinhhung "$RUNNER_TEMP/android_scaffold"
+          rsync -a --ignore-existing "$RUNNER_TEMP/android_scaffold/android/" ./android/
+          test -f android/app/build.gradle.kts
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub
 
-      # ---- Bước 2: Khôi phục 3 file bí mật từ GitHub Secrets (nếu đã cấu
-      # hình) - xem hướng dẫn thiết lập Secrets ở cuối file này. Nếu CHƯA
-      # thiết lập Secrets, các bước sau tự động BỎ QUA phần ký/Firebase
-      # (giống hệt cách codemagic.yaml gốc cũng tự bỏ qua nếu thiếu file) -
-      # APK vẫn build được, chỉ là KHÔNG có chữ ký release + KHÔNG có Firebase.
-      - name: Khôi phục android/key.properties từ Secret (nếu có)
-        if: ${{ env.CO_KEY_PROPERTIES == 'true' }}
-        run: echo "${{ secrets.ANDROID_KEY_PROPERTIES }}" > android/key.properties
-
-      - name: Khôi phục file keystore (.keystore) từ Secret (nếu có, dạng base64)
-        if: ${{ env.CO_KEYSTORE == 'true' }}
-        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/vinhhung-release.keystore
-
-      - name: Khôi phục google-services.json từ Secret (nếu có)
-        if: ${{ env.CO_GOOGLE_SERVICES == 'true' }}
-        run: echo '${{ secrets.GOOGLE_SERVICES_JSON }}' > android/app/google-services.json
-
-      # ---- Bước 3: Ép SDK 36 lên mọi thư viện con, TRỪ "app" và "mobile_scanner" ----
-      - name: Ép thư viện con dùng Android SDK 36 (trừ app và mobile_scanner)
+      - name: Nạp cấu hình ký phát hành từ GitHub Secrets
+        env:
+          KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIREBASE_CONFIG: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -f android/build.gradle.kts ]; then
-            cat >> android/build.gradle.kts << 'GRADLE_EOF'
-
-          subprojects {
-              if (name != "app" && name != "mobile_scanner") {
-                  afterEvaluate {
-                      extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.let {
-                          it.compileSdkVersion(36)
-                      }
-                  }
-              }
-          }
-          GRADLE_EOF
+          set -euo pipefail
+          if [[ -z "$KEY_PROPERTIES" || -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Thiếu ANDROID_KEY_PROPERTIES hoặc ANDROID_KEYSTORE_BASE64. Dừng phát hành."
+            exit 1
           fi
-          if [ -f android/build.gradle ]; then
-            cat >> android/build.gradle << 'GRADLE_EOF'
-
-          subprojects { proj ->
-              if (proj.name != 'app' && proj.name != 'mobile_scanner') {
-                  proj.afterEvaluate {
-                      if (proj.hasProperty('android')) {
-                          proj.android {
-                              compileSdkVersion 36
-                          }
-                      }
-                  }
-              }
-          }
-          GRADLE_EOF
+          umask 077
+          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/vinhhung-release.keystore
+          test -s android/vinhhung-release.keystore
+          if [[ -n "$FIREBASE_CONFIG" ]]; then
+            printf '%s\n' "$FIREBASE_CONFIG" > android/app/google-services.json
+          else
+            echo "::warning::Thiếu GOOGLE_SERVICES_JSON. Firebase và thông báo đẩy có thể không hoạt động."
           fi
 
-      # ---- Bước 4: Ép module app dùng thẳng SDK 36 ----
-      - name: Ép module app dùng Android SDK 36
-        run: |
-          if [ -f android/app/build.gradle.kts ]; then
-            awk '{print} /^[[:space:]]*android[[:space:]]*\{/ && !done {print "    compileSdk = 36"; done=1}' android/app/build.gradle.kts > android/app/build.gradle.kts.tmp && mv android/app/build.gradle.kts.tmp android/app/build.gradle.kts
-          fi
-          if [ -f android/app/build.gradle ]; then
-            awk '{print} /^[[:space:]]*android[[:space:]]*\{/ && !done {print "    compileSdkVersion 36"; done=1}' android/app/build.gradle > android/app/build.gradle.tmp && mv android/app/build.gradle.tmp android/app/build.gradle
-          fi
-
-      # ---- Bước 5: Ép minSdk = 23 (bắt buộc cho local_auth) ----
-      - name: Ép minSdk = 23
-        run: |
-          if [ -f android/app/build.gradle.kts ]; then
-            sed -i -E 's/minSdk[[:space:]]*=[[:space:]]*flutter\.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
-          fi
-          if [ -f android/app/build.gradle ]; then
-            sed -i -E 's/minSdkVersion[[:space:]]+flutter\.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
-          fi
-
-      # ---- Bước 6: Bật core library desugaring (bắt buộc cho flutter_local_notifications) ----
-      - name: Bật core library desugaring
+      - name: Cấu hình Android cho sinh trắc học, quét mã và thông báo
         run: |
           if [ -f android/app/build.gradle.kts ]; then
             cat >> android/app/build.gradle.kts << 'DESUGAR_EOF'
 
           android {
+              defaultConfig { minSdk = maxOf(24, flutter.minSdkVersion) }
               compileOptions {
                   isCoreLibraryDesugaringEnabled = true
               }
           }
 
           dependencies {
-              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
           }
           DESUGAR_EOF
           fi
 
-      # ---- Bước 6b: Tắt bước lint tự động khi build release ----
       # Lint của thư viện con (VD image_picker_android) có thể tự văng lỗi do lỗi của chính công cụ lint,
       # làm hỏng cả bản build dù code không sai. Lỗi code Dart đã được kiểm tra riêng bằng flutter analyze.
       - name: Tắt lint tự động khi build release
@@ -168,7 +106,6 @@ jobs:
             printf '\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
           fi
 
-      # ---- Bước 7: Áp dụng chữ ký release (chỉ chạy nếu key.properties đã khôi phục thành công ở Bước 2) ----
       - name: Áp dụng chữ ký cố định (keystore) cho bản release
         run: |
           if [ -f android/app/build.gradle.kts ] && [ -f android/key.properties ]; then
@@ -187,7 +124,7 @@ jobs:
                   create("release") {
                       keyAlias = keystoreProperties.getProperty("keyAlias")
                       keyPassword = keystoreProperties.getProperty("keyPassword")
-                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storeFile = rootProject.file("vinhhung-release.keystore")
                       storePassword = keystoreProperties.getProperty("storePassword")
                   }
               }
@@ -200,7 +137,6 @@ jobs:
           SIGN_EOF
           fi
 
-      # ---- Bước 8: Áp dụng plugin Firebase (chỉ chạy nếu google-services.json đã khôi phục thành công) ----
       - name: Áp dụng plugin Firebase (Google Services + Crashlytics)
         run: |
           if [ -f android/build.gradle.kts ] && [ -f android/app/google-services.json ]; then
@@ -222,59 +158,141 @@ jobs:
           FIREBASE_EOF
           fi
 
-      - name: Lấy các thư viện Flutter
-        run: flutter pub get
+      - name: Build APK phát hành
+        run: flutter build apk --release --no-pub
 
-      - name: Kiểm tra lỗi code Dart trước khi build Android
-        run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/analyze_log.txt 2>&1 || true
-          cat /tmp/analyze_log.txt
-          if grep -qE "^ *error " /tmp/analyze_log.txt; then
-            echo "⚠️ Có LỖI THẬT trong code Dart (xem dòng 'error' ở log phía trên)."
-            echo "Dừng build sớm để đỡ tốn thời gian chờ Gradle."
-            exit 1
-          fi
-          echo "Không có lỗi nghiêm trọng, tiếp tục build."
+      - name: Dọn tệp cấu hình riêng của phiên build
+        if: always()
+        run: rm -f android/key.properties android/vinhhung-release.keystore android/app/google-services.json
 
-      - name: Build file APK (bản release)
-        run: flutter build apk --release
-
-      # ---- Đóng gói APK để tải về từ tab Actions (Codemagic tự làm việc này,
-      # GitHub Actions cần khai báo rõ artifact mới tải về được) ----
-      # v3.1: file cài luôn mang tên Viettelkhuvuc.apk
-      - name: Đổi tên file cài thành Viettelkhuvuc.apk
-        run: |
-          mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Viettelkhuvuc.apk
-          ls -la dist
-
-      - name: Đăng file APK để tải về
-        uses: actions/upload-artifact@v4
-        with:
-          name: Viettelkhuvuc
-          path: dist/Viettelkhuvuc.apk
-          retention-days: 30
-
-      # Link tải cố định, luôn là bản mới nhất, tải về đúng tên Viettelkhuvuc.apk:
-      # https://github.com/<chủ>/<repo>/releases/latest/download/Viettelkhuvuc.apk
-      - name: Đăng bản mới nhất lên Releases (link tải cố định)
-        if: github.ref == 'refs/heads/main'
+      - name: Xác minh ứng dụng, bản phát hành và chứng thư trước khi lưu APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          PHIEN_BAN=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          gh release delete app-moi-nhat --yes --cleanup-tag 2>/dev/null || true
-          # Ghi kèm KẾT QUẢ KIỂM TRA MÃ (flutter analyze) vào ghi chú bản phát hành để rà soát chất lượng từ xa
-          {
-            echo "Bản cài Android mới nhất ($PHIEN_BAN, commit ${GITHUB_SHA::7}). Tải: Viettelkhuvuc.apk"
-            echo ""
-            echo "## Kiểm tra mã (flutter analyze)"
-            echo "- Lỗi: $(grep -cE '^ *error ' /tmp/analyze_log.txt || true) · Cảnh báo: $(grep -cE '^ *warning ' /tmp/analyze_log.txt || true) · Gợi ý: $(grep -cE '^ *info ' /tmp/analyze_log.txt || true)"
-            echo '```'
-            grep -E '^ *(error|warning|info) ' /tmp/analyze_log.txt | head -400 | cut -c1-240 || true
-            echo '```'
-          } > /tmp/ghi_chu.md
-          gh release create app-moi-nhat dist/Viettelkhuvuc.apk \
-            --title "Viettel Khu Vực $PHIEN_BAN" \
-            --notes-file /tmp/ghi_chu.md \
-            --latest
+          set -euo pipefail
+          file=Viettelkhuvuc.apk
+          mkdir -p dist previous
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/$file"
+          gh release download app-moi-nhat --pattern "$file" --dir previous
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f -printf '%h\n' | sort -V | tail -1)
+          test -x "$tools/apksigner" && test -x "$tools/aapt"
+          for dir in previous dist; do
+            "$tools/apksigner" verify --print-certs "$dir/$file" > "$dir/certs"
+            grep -E '^Signer #[0-9]+ certificate SHA-256 digest: [[:xdigit:]]{64}$' "$dir/certs" > "$dir/signers"
+            if grep -iq 'Android Debug' "$dir/certs"; then
+              echo "::error::Từ chối chứng thư debug."
+              exit 1
+            fi
+            "$tools/aapt" dump badging "$dir/$file" > "$dir/manifest"
+            grep -q "^package: name='com.vinhhung.vinhhung_app' " "$dir/manifest"
+            if grep -q '^application-debuggable' "$dir/manifest"; then
+              echo "::error::Từ chối APK cho phép gỡ lỗi."
+              exit 1
+            fi
+          done
+          cmp -s previous/signers dist/signers || { echo "::error::Chứng thư khác bản hiện tại."; exit 1; }
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[1-9][0-9]*$ ]]
+          name=${version%+*}
+          code=${version#*+}
+          grep -Fq "versionCode='$code' versionName='$name'" dist/manifest
+          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" previous/manifest)
+          [[ $old =~ ^[0-9]+$ ]]
+          (( code > old )) || { echo "::error::Mã bản dựng phải lớn hơn $old."; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "OLD_CODE=$old" >> "$GITHUB_ENV"
+          sha256sum "previous/$file" "dist/$file" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viettelkhuvuc
+          path: dist/Viettelkhuvuc.apk
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - name: Chuyển thông tin xác minh sang bước phát hành
+        id: verified
+        run: |
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "old_code=$OLD_CODE" >> "$GITHUB_OUTPUT"
+          echo "previous=$(sha256sum previous/Viettelkhuvuc.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "current=$(sha256sum dist/Viettelkhuvuc.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+    outputs:
+      version: ${{ steps.verified.outputs.version }}
+      old_code: ${{ steps.verified.outputs.old_code }}
+      previous: ${{ steps.verified.outputs.previous }}
+      current: ${{ steps.verified.outputs.current }}
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Viettelkhuvuc
+          path: dist
+      - name: Lưu phiên bản và chuyển liên kết tải sau khi kiểm tra lại
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          OLD_CODE: ${{ needs.build.outputs.old_code }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
+          CURRENT: ${{ needs.build.outputs.current }}
+        run: |
+          set -euo pipefail
+          file=Viettelkhuvuc.apk
+          alias=app-moi-nhat
+          tag="v${VERSION%+*}-build${VERSION#*+}"
+          api="repos/$GH_REPO"
+          check_head() {
+            [[ $(gh api "$api/commits/main" --jq '.sha') == "$GITHUB_SHA" ]] || {
+              echo "::error::Nhánh main có commit mới hơn. Không ghi đè bản tải."
+              exit 1
+            }
+          }
+          asset_id() {
+            gh api "$api/releases/tags/$alias" |
+              jq -er --arg name "$1" '.assets[] | select(.name == $name and .state == "uploaded") | .id'
+          }
+          rename_asset() {
+            gh api --method PATCH "$api/releases/assets/$1" -f name="$2" --silent
+          }
+          check_head
+          echo "$CURRENT  dist/$file" | sha256sum -c -
+          old_id=$(asset_id "$file")
+          gh release download "$alias" --pattern "$file" --dir previous
+          echo "$PREVIOUS  previous/$file" | sha256sum -c -
+          title="Viettel Khu Vực $VERSION"
+          notes="Android $VERSION · commit $GITHUB_SHA · SHA-256 $CURRENT"
+          if ! gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            gh release create "$tag" "dist/$file" --target "$GITHUB_SHA" --title "$title" --notes "$notes" --latest=false
+          fi
+          [[ $(gh api "$api/commits/$tag" --jq '.sha') == "$GITHUB_SHA" ]]
+          gh release download "$tag" --pattern "$file" --dir verify
+          cmp "dist/$file" "verify/$file"
+          staged="ready-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.apk"
+          archive="Viettelkhuvuc-build$OLD_CODE-$old_id.apk"
+          cp "dist/$file" "$staged"
+          gh release upload "$alias" "$staged"
+          gh release download "$alias" --pattern "$staged" --dir verify
+          cmp "dist/$file" "verify/$staged"
+          new_id=$(asset_id "$staged")
+          check_head
+          [[ $(asset_id "$file") == "$old_id" ]]
+          # Giữ bản cũ ngay trên cùng release. Khôi phục tên cũ nếu đổi tên bản mới thất bại.
+          rename_asset "$old_id" "$archive"
+          if ! rename_asset "$new_id" "$file"; then
+            if [[ $(asset_id "$file" || true) != "$new_id" ]]; then
+              rename_asset "$old_id" "$file"
+              exit 1
+            fi
+          fi
+          [[ $(asset_id "$file") == "$new_id" ]]
+          gh release edit "$alias" --title "$title" --notes "$notes"
+          gh release edit "$tag" --latest

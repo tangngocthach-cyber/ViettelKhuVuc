@@ -1,7 +1,10 @@
+import '../widgets/studio_backdrop.dart';
+import '../widgets/studio_icon.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../appearance.dart';
 import '../theme.dart';
 
 /// Màn vẽ tay TOÀN MÀN HÌNH - không cần thư viện ngoài, dùng thẳng
@@ -10,7 +13,8 @@ import '../theme.dart';
 /// Uint8List (dữ liệu ảnh PNG) khi bấm "Xong", hoặc null nếu hủy/không vẽ
 /// gì cả.
 class VeTayScreen extends StatefulWidget {
-  final Uint8List? anhBanDauNenVe; // vẽ tiếp lên ảnh cũ nếu đang sửa ghi chú đã có nét vẽ
+  final Uint8List?
+  anhBanDauNenVe; // vẽ tiếp lên ảnh cũ nếu đang sửa ghi chú đã có nét vẽ
   const VeTayScreen({super.key, this.anhBanDauNenVe});
 
   @override
@@ -31,7 +35,13 @@ class _VeTayScreenState extends State<VeTayScreen> {
   double _doDayDangChon = 3.5;
   ui.Image? _anhNen;
 
-  static const _bangMau = [Colors.black, Colors.red, Colors.blue, Colors.green, Colors.orange];
+  static const _bangMau = [
+    Colors.black,
+    Colors.red,
+    Colors.blue,
+    Colors.green,
+    Colors.orange,
+  ];
 
   @override
   void initState() {
@@ -76,7 +86,9 @@ class _VeTayScreenState extends State<VeTayScreen> {
       return;
     }
     try {
-      final boundary = _repaintKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final boundary =
+          _repaintKey.currentContext!.findRenderObject()
+              as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 2.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (mounted) Navigator.pop(context, byteData!.buffer.asUint8List());
@@ -89,15 +101,34 @@ class _VeTayScreenState extends State<VeTayScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+
         title: const Text('Viết tay'),
-        backgroundColor: const Color(0xFFEE0033),
+        backgroundColor: Appearance.of(context).primary,
         foregroundColor: Colors.white,
         actions: [
-          IconButton(icon: const Icon(Icons.undo), tooltip: 'Hoàn tác nét gần nhất', onPressed: _hoanTacNetCuoi),
-          IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Xóa hết', onPressed: _xoaHet),
+          IconButton(
+            icon: const StudioIcon(Icons.undo),
+            tooltip: 'Hoàn tác nét gần nhất',
+            onPressed: _hoanTacNetCuoi,
+          ),
+          IconButton(
+            icon: const StudioIcon(Icons.delete_outline),
+            tooltip: 'Xóa hết',
+            onPressed: _xoaHet,
+          ),
           TextButton(
             onPressed: _xongVaLuu,
-            child: const Text('Xong', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Xong',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -108,23 +139,39 @@ class _VeTayScreenState extends State<VeTayScreen> {
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             child: Row(
               children: [
-                ..._bangMau.map((mau) => GestureDetector(
-                      onTap: () => setState(() => _mauDangChon = mau),
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 10),
-                        width: 28, height: 28,
-                        decoration: BoxDecoration(
-                          color: mau, shape: BoxShape.circle,
-                          border: Border.all(color: _mauDangChon == mau ? Colors.grey.shade700 : Colors.transparent, width: 3),
+                ..._bangMau.map(
+                  (mau) => GestureDetector(
+                    onTap: () => setState(() => _mauDangChon = mau),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 10),
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: mau,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color:
+                              _mauDangChon == mau
+                                  ? Colors.grey.shade700
+                                  : Colors.transparent,
+                          width: 3,
                         ),
                       ),
-                    )),
+                    ),
+                  ),
+                ),
                 const Spacer(),
-                const Icon(Icons.line_weight, size: 18, color: Colors.grey),
+                const StudioIcon(
+                  Icons.line_weight,
+                  size: 18,
+                  color: Colors.grey,
+                ),
                 SizedBox(
                   width: 120,
                   child: Slider(
-                    value: _doDayDangChon, min: 1, max: 10,
+                    value: _doDayDangChon,
+                    min: 1,
+                    max: 10,
                     onChanged: (v) => setState(() => _doDayDangChon = v),
                   ),
                 ),
@@ -164,22 +211,32 @@ class _BangVePainter extends CustomPainter {
     if (anhNen != null) {
       canvas.drawImageRect(
         anhNen!,
-        Rect.fromLTWH(0, 0, anhNen!.width.toDouble(), anhNen!.height.toDouble()),
+        Rect.fromLTWH(
+          0,
+          0,
+          anhNen!.width.toDouble(),
+          anhNen!.height.toDouble(),
+        ),
         Rect.fromLTWH(0, 0, size.width, size.height),
         Paint(),
       );
     }
     for (final net in cacNet) {
-      final paint = Paint()
-        ..color = net.mau
-        ..strokeWidth = net.doDay
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
+      final paint =
+          Paint()
+            ..color = net.mau
+            ..strokeWidth = net.doDay
+            ..strokeCap = StrokeCap.round
+            ..style = PaintingStyle.stroke;
       for (int i = 0; i < net.diem.length - 1; i++) {
         canvas.drawLine(net.diem[i], net.diem[i + 1], paint);
       }
       if (net.diem.length == 1) {
-        canvas.drawCircle(net.diem[0], net.doDay / 2, paint..style = PaintingStyle.fill);
+        canvas.drawCircle(
+          net.diem[0],
+          net.doDay / 2,
+          paint..style = PaintingStyle.fill,
+        );
       }
     }
   }
