@@ -177,31 +177,34 @@ jobs:
           file=Viettelkhuvuc.apk
           mkdir -p dist previous
           cp build/app/outputs/flutter-apk/app-release.apk "dist/$file"
-          gh release download app-moi-nhat --pattern "$file" --dir previous
+          gh release download app-moi-nhat --pattern "$file" --dir previous || { echo "::error::Không tải được APK đang phát hành để đối chiếu."; exit 1; }
+          # Chọn bản build-tools mới nhất có apksigner; đọc manifest bằng aapt, nếu bản build-tools không còn aapt thì dùng aapt2 (cùng định dạng)
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f -printf '%h\n' | sort -V | tail -1)
-          test -x "$tools/apksigner" && test -x "$tools/aapt"
+          [[ -n "$tools" && -x "$tools/apksigner" ]] || { echo "::error::Không tìm thấy apksigner trong $ANDROID_HOME/build-tools."; ls "$ANDROID_HOME/build-tools" || true; exit 1; }
+          if [[ -x "$tools/aapt" ]]; then badging=("$tools/aapt" dump badging); elif [[ -x "$tools/aapt2" ]]; then badging=("$tools/aapt2" dump badging); else echo "::error::Không có aapt/aapt2 trong $tools."; ls "$tools"; exit 1; fi
+          echo "Dùng build-tools: $tools (${badging[0]##*/})"
           for dir in previous dist; do
-            "$tools/apksigner" verify --print-certs "$dir/$file" > "$dir/certs"
-            grep -E '^Signer #[0-9]+ certificate SHA-256 digest: [[:xdigit:]]{64}$' "$dir/certs" > "$dir/signers"
+            "$tools/apksigner" verify --print-certs "$dir/$file" > "$dir/certs" || { echo "::error::$dir: chữ ký APK không hợp lệ."; exit 1; }
+            grep -E '^Signer #[0-9]+ certificate SHA-256 digest: [[:xdigit:]]{64}$' "$dir/certs" > "$dir/signers" || { echo "::error::$dir: không đọc được dấu SHA-256 của chứng thư."; cat "$dir/certs"; exit 1; }
             if grep -iq 'Android Debug' "$dir/certs"; then
-              echo "::error::Từ chối chứng thư debug."
+              echo "::error::Từ chối chứng thư debug ($dir)."
               exit 1
             fi
-            "$tools/aapt" dump badging "$dir/$file" > "$dir/manifest"
-            grep -q "^package: name='com.vinhhung.vinhhung_app' " "$dir/manifest"
+            "${badging[@]}" "$dir/$file" > "$dir/manifest" 2> "$dir/badging.err" || { echo "::error::$dir: không đọc được manifest."; cat "$dir/badging.err"; exit 1; }
+            grep -q "^package: name='com.vinhhung.vinhhung_app' " "$dir/manifest" || { echo "::error::$dir: sai mã gói ứng dụng."; grep '^package:' "$dir/manifest"; exit 1; }
             if grep -q '^application-debuggable' "$dir/manifest"; then
-              echo "::error::Từ chối APK cho phép gỡ lỗi."
+              echo "::error::Từ chối APK cho phép gỡ lỗi ($dir)."
               exit 1
             fi
           done
-          cmp -s previous/signers dist/signers || { echo "::error::Chứng thư khác bản hiện tại."; exit 1; }
+          cmp -s previous/signers dist/signers || { echo "::error::Chứng thư khác bản hiện tại."; echo "Đang phát hành:"; cat previous/signers; echo "Bản mới:"; cat dist/signers; exit 1; }
           version=$(awk '/^version:/ {print $2}' pubspec.yaml)
-          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[1-9][0-9]*$ ]]
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[1-9][0-9]*$ ]] || { echo "::error::Phiên bản trong pubspec.yaml sai dạng: $version"; exit 1; }
           name=${version%+*}
           code=${version#*+}
-          grep -Fq "versionCode='$code' versionName='$name'" dist/manifest
+          grep -Fq "versionCode='$code' versionName='$name'" dist/manifest || { echo "::error::APK không mang đúng phiên bản $version."; grep '^package:' dist/manifest; exit 1; }
           old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" previous/manifest)
-          [[ $old =~ ^[0-9]+$ ]]
+          [[ $old =~ ^[0-9]+$ ]] || { echo "::error::Không đọc được mã bản dựng của APK đang phát hành."; exit 1; }
           (( code > old )) || { echo "::error::Mã bản dựng phải lớn hơn $old."; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "OLD_CODE=$old" >> "$GITHUB_ENV"
