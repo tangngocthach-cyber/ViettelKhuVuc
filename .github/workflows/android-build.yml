@@ -185,7 +185,9 @@ jobs:
           echo "Dùng build-tools: $tools (${badging[0]##*/})"
           for dir in previous dist; do
             "$tools/apksigner" verify --print-certs "$dir/$file" > "$dir/certs" || { echo "::error::$dir: chữ ký APK không hợp lệ."; exit 1; }
-            grep -E '^Signer #[0-9]+ certificate SHA-256 digest: [[:xdigit:]]{64}$' "$dir/certs" > "$dir/signers" || { echo "::error::$dir: không đọc được dấu SHA-256 của chứng thư."; cat "$dir/certs"; exit 1; }
+            # apksigner in theo 2 dạng: "Signer #1 certificate SHA-256 digest: …" hoặc "V2 Signer: certificate SHA-256 digest: …" → lấy dấu, bỏ trùng
+            sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer):? certificate SHA-256 digest: ([[:xdigit:]]{64})$/\2/p' "$dir/certs" | tr 'A-F' 'a-f' | sort -u > "$dir/signers"
+            [[ -s "$dir/signers" ]] || { echo "::error::$dir: không đọc được dấu SHA-256 của chứng thư."; cat "$dir/certs"; exit 1; }
             if grep -iq 'Android Debug' "$dir/certs"; then
               echo "::error::Từ chối chứng thư debug ($dir)."
               exit 1
