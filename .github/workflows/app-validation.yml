@@ -7,6 +7,7 @@ on:
       - 'lib/**'
       - 'test/**'
       - 'android/app/src/**'
+      - 'android/vkv-compile-sdk.gradle'
       - 'assets/**'
       - 'pubspec.*'
       - '.github/workflows/app-validation.yml'
@@ -29,6 +30,7 @@ jobs:
             /assets/
             /test/
             /android/app/src/
+            /android/vkv-compile-sdk.gradle
             /pubspec.yaml
             /pubspec.lock
       - uses: actions/setup-java@v4
@@ -44,6 +46,9 @@ jobs:
           set -euo pipefail
           flutter create --no-pub --platforms=android --project-name vinhhung_app --org com.vinhhung "$RUNNER_TEMP/android_scaffold"
           rsync -a --ignore-existing "$RUNNER_TEMP/android_scaffold/android/" ./android/
+          test -s android/vkv-compile-sdk.gradle
+          test -s android/build.gradle.kts
+          printf '\napply(from = "vkv-compile-sdk.gradle")\n' >> android/build.gradle.kts
           test ! -e android/key.properties
           test ! -e android/app/google-services.json
           cat >> android/app/build.gradle.kts <<'GRADLE'

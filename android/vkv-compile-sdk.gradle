@@ -1,0 +1,12 @@
+// Only adjust Android libraries that still declare an older compile SDK.
+// Leave higher versions, preview SDKs, the app, minSdk and targetSdk alone.
+subprojects { p ->
+    p.plugins.withId('com.android.library') {
+        p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+            if (dsl.compileSdk != null && dsl.compileSdk < 36) {
+                logger.lifecycle("VKV: ${p.path} compileSdk ${dsl.compileSdk} -> 36")
+                dsl.compileSdk = 36
+            }
+        }
+    }
+}
