@@ -2,7 +2,7 @@ name: Viettel Khu Vực • Kiểm thử Android
 on:
   workflow_dispatch:
   push:
-    branches: [upgrade-vkv-20261222]
+    branches: [upgrade-vkv-20261222, upgrade-vkv-tools-20261223]
     paths:
       - 'lib/**'
       - 'test/**'
@@ -64,7 +64,7 @@ jobs:
           sed -i 's/android:label="Viettel Khu Vực"/android:label="VKV Kiểm thử"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test --no-pub
+      - run: flutter test --no-pub --reporter expanded
       - name: Biên dịch bản kiểm thử độc lập
         run: |
           flutter build apk --debug --no-pub
