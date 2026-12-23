@@ -1,4 +1,3 @@
-import 'dart:ui' show FontFeature;
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -39,6 +38,8 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
   Map<String, List<GhiChuTuDo>> _notes = {};
   bool _error = false;
   Timer? _midnight;
+  final _scroll = ScrollController();
+  final _detail = GlobalKey();
   static const _names = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 
   @override
@@ -74,6 +75,7 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -113,6 +115,23 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _showDay(DateTime date, {bool details = false}) {
+    _select(date);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final anchor = _detail.currentContext;
+      final duration = MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero : const Duration(milliseconds: 230);
+      if (details && anchor != null) {
+        Scrollable.ensureVisible(anchor, alignment: .65, duration: duration, curve: Curves.easeOut);
+      } else if (duration == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        _scroll.animateTo(0, duration: duration, curve: Curves.easeOut);
+      }
+    });
+  }
+
   void _move(int count) {
     final y = _selected.year, m = _selected.month + count;
     _select(DateTime.utc(y, m, math.min(_selected.day, DateTime.utc(y, m + 1, 0).day)));
@@ -122,7 +141,7 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
     final day = await showDialog<DateTime>(
       context: context, builder: (_) => _DateSearch(day: _days[_selected.day - 1]),
     );
-    if (mounted && day != null) _select(day);
+    if (mounted && day != null) _showDay(day);
   }
 
   @override
@@ -134,11 +153,13 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
     return Scaffold(
       appBar: UtilityBar(title: 'Lịch Âm – Dương', actions: [
         IconButton(tooltip: 'Đổi ngày âm và dương', onPressed: _jump, icon: const Icon(Icons.find_replace_rounded)),
-        IconButton(tooltip: 'Hôm nay', onPressed: () => _select(_today), icon: const Icon(Icons.today_rounded)),
+        IconButton(tooltip: 'Hôm nay', onPressed: () => _showDay(_today), icon: const Icon(Icons.today_rounded)),
       ]),
       body: SafeArea(top: false, child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 24), children: [
+        child: SingleChildScrollView(
+          controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _banner(info),
           const SizedBox(height: 12),
           GestureDetector(
@@ -149,7 +170,7 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
             child: _grid(),
           ),
           const SizedBox(height: 12),
-          UtilityPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          UtilityPanel(key: _detail, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text('Ngày ${_selected.day}/${_selected.month}',
                   style: Theme.of(context).textTheme.titleMedium)),
@@ -171,13 +192,7 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             UtilityPanel(padding: EdgeInsets.zero, child: Column(children: [
               for (final d in events) ListTile(
-                onTap: () {
-                  _select(d.date);
-                  final controller = PrimaryScrollController.maybeOf(context);
-                  if (controller != null && controller.hasClients && controller.positions.length == 1) {
-                    controller.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-                  }
-                },
+                onTap: () => _showDay(d.date, details: true),
                 leading: Text('${d.date.day}/${d.date.month}', style: TextStyle(
                     color: c.primary, fontSize: 16, fontWeight: FontWeight.w800)),
                 title: Text([
@@ -188,7 +203,7 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
               ),
             ])),
           ],
-        ]),
+        ])),
       ))),
     );
   }
@@ -305,7 +320,7 @@ class _LichScreenState extends State<LichScreen> with WidgetsBindingObserver {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13),
               side: today && !chosen ? BorderSide(color: c.primary, width: 1.5) : BorderSide.none),
           child: InkWell(
-            key: ValueKey('day-${info.key}'), onTap: () => _select(info.date),
+            key: ValueKey('day-${info.key}'), onTap: () => _showDay(info.date, details: true),
             borderRadius: BorderRadius.circular(13),
             child: ExcludeSemantics(child: Padding(
               padding: const EdgeInsets.fromLTRB(1, 5, 1, 4),

@@ -47,7 +47,11 @@ void main() {
         ]),
       ));
       await t.pumpAndSettle();
-      expect(find.text('Họp nhóm'), findsOneWidget);
+      await t.ensureVisible(find.text('Họp nhóm'));
+      await t.pumpAndSettle();
+      expect(find.text('Họp nhóm').hitTestable(), findsOneWidget);
+      await t.ensureVisible(find.byTooltip('Tháng sau'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('Tháng sau'));
       await t.pumpAndSettle();
       expect(find.text('23/01/2027'), findsOneWidget);
@@ -68,7 +72,7 @@ void main() {
       await t.tap(day24);
       await t.pumpAndSettle();
       expect(find.text('24/12/2026'), findsOneWidget);
-      expect(find.text('Đêm Giáng sinh'), findsWidgets);
+      expect(find.text('Đêm Giáng sinh').first.hitTestable(), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
     });

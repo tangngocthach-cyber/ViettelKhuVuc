@@ -115,8 +115,22 @@ class GhiChuTuDoService {
     final notes = (await _read()).where((n) => !n.daXoa);
     if (notes.isEmpty) throw const FormatException('Sổ trống');
     final dir = await getTemporaryDirectory();
+    // Keep recent files available to the system share sheet.
+    final cutoff = DateTime.now().subtract(const Duration(days: 1));
+    try {
+      await for (final item in dir.list()) {
+        if (item is File && RegExp(r'^sao-luu-so-ghi-chu-[0-9]+\.json$').hasMatch(item.uri.pathSegments.last) &&
+            (await item.lastModified()).isBefore(cutoff)) {
+          await item.delete();
+        }
+      }
+    } on FileSystemException {
+      // Cleanup is best-effort and independent from the new export.
+    }
     final file = File('${dir.path}/sao-luu-so-ghi-chu-${DateTime.now().microsecondsSinceEpoch}.json');
-    final out = await file.open(mode: FileMode.write);
+    final pending = File('${file.path}.partial');
+    final out = await pending.open(mode: FileMode.write);
+    var complete = false;
     try {
       await out.writeString('[');
       var first = true;
@@ -132,10 +146,12 @@ class GhiChuTuDoService {
       }
       await out.writeString(']');
       await out.flush();
+      complete = true;
     } finally {
       await out.close();
+      if (!complete && await pending.exists()) await pending.delete();
     }
-    return file;
+    return pending.rename(file.path);
   });
 
   /// Read both the old single-array format and new backups, one JSON object at

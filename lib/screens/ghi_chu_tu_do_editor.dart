@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 import '../models/ghi_chu_tu_do.dart';
 import '../services/ghi_chu_tu_do_service.dart';
@@ -45,8 +46,7 @@ class _EditorState extends State<GhiChuTuDoChiTietScreen> with WidgetsBindingObs
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _title.addListener(_changed);
-    _body.addListener(_changed);
+
     if (widget.start != NoteStart.text) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -140,7 +140,26 @@ class _EditorState extends State<GhiChuTuDoChiTietScreen> with WidgetsBindingObs
       Navigator.pop(context, _saved > 0);
     } else {
       setState(() => _closing = false);
-      _message('Chưa lưu được. Vui lòng kiểm tra bộ nhớ rồi thử lại.');
+      final leave = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Chưa lưu được'),
+        content: const Text('Kiểm tra bộ nhớ rồi thử lại. Thoát bây giờ sẽ mất phần chưa lưu.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bỏ thay đổi chưa lưu')),
+          TextButton(onPressed: () async {
+            try {
+              await Clipboard.setData(ClipboardData(text: [_title.text, _body.text].join('\n')));
+              if (ctx.mounted) Navigator.pop(ctx);
+              _message('Đã sao chép văn bản.');
+            } catch (_) {
+              if (ctx.mounted) Navigator.pop(ctx);
+              _message('Không sao chép được.');
+            }
+          }, child: const Text('Sao chép chữ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Quay lại')),
+        ],
+      ));
+      if (mounted && leave == true) Navigator.pop(context, _saved > 0);
     }
   }
 
@@ -295,7 +314,7 @@ class _EditorState extends State<GhiChuTuDoChiTietScreen> with WidgetsBindingObs
                   const SizedBox(height: 10),
                   UtilityPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     TextField(
-                      controller: _title,
+                      controller: _title, onChanged: (_) => _changed(),
                       readOnly: _closing,
                       textInputAction: TextInputAction.next,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 23),
@@ -303,7 +322,7 @@ class _EditorState extends State<GhiChuTuDoChiTietScreen> with WidgetsBindingObs
                     ),
                     const Divider(height: 28),
                     TextField(
-                      controller: _body, minLines: 7, maxLines: null,
+                      controller: _body, onChanged: (_) => _changed(), minLines: 7, maxLines: null,
                       readOnly: _closing,
                       textCapitalization: TextCapitalization.sentences,
                       style: const TextStyle(fontSize: 16, height: 1.55),

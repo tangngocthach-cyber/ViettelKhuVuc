@@ -1,246 +1,234 @@
-import '../widgets/studio_backdrop.dart';
-import '../widgets/studio_icon.dart';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import '../appearance.dart';
-import '../theme.dart';
+import '../widgets/utility_kit.dart';
 
-/// Màn vẽ tay TOÀN MÀN HÌNH - không cần thư viện ngoài, dùng thẳng
-/// CustomPainter + GestureDetector có sẵn trong Flutter (đủ mượt cho ghi
-/// chú nhanh, không cần độ chính xác như app vẽ chuyên nghiệp). Trả về
-/// Uint8List (dữ liệu ảnh PNG) khi bấm "Xong", hoặc null nếu hủy/không vẽ
-/// gì cả.
 class VeTayScreen extends StatefulWidget {
-  final Uint8List?
-  anhBanDauNenVe; // vẽ tiếp lên ảnh cũ nếu đang sửa ghi chú đã có nét vẽ
   const VeTayScreen({super.key, this.anhBanDauNenVe});
+  final Uint8List? anhBanDauNenVe;
 
   @override
   State<VeTayScreen> createState() => _VeTayScreenState();
 }
 
-class _NetVe {
-  final List<Offset> diem = [];
-  final Color mau;
-  final double doDay;
-  _NetVe({required this.mau, required this.doDay});
+class _Stroke {
+  _Stroke(this.color, this.width, Offset start) : path = Path()..moveTo(start.dx, start.dy), first = start;
+  final Path path;
+  final Offset first;
+  final Color color;
+  final double width;
+  bool dot = true;
+
+  void add(Offset point) {
+    path.lineTo(point.dx, point.dy);
+    dot = false;
+  }
 }
 
 class _VeTayScreenState extends State<VeTayScreen> {
-  final GlobalKey _repaintKey = GlobalKey();
-  final List<_NetVe> _cacNet = [];
-  Color _mauDangChon = Colors.black;
-  double _doDayDangChon = 3.5;
-  ui.Image? _anhNen;
-
-  static const _bangMau = [
-    Colors.black,
-    Colors.red,
-    Colors.blue,
-    Colors.green,
-    Colors.orange,
-  ];
+  final _lines = <_Stroke>[], _redo = <_Stroke>[];
+  final _revision = ValueNotifier(0);
+  int? _pointer;
+  Color _ink = const Color(0xff162338);
+  double _width = 3.5;
+  ui.Image? _base;
+  Size? _paper;
+  bool _waiting = false, _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _taiAnhNen();
+    if (widget.anhBanDauNenVe != null) _load();
   }
 
-  Future<void> _taiAnhNen() async {
-    if (widget.anhBanDauNenVe == null) return;
-    final codec = await ui.instantiateImageCodec(widget.anhBanDauNenVe!);
-    final frame = await codec.getNextFrame();
-    if (mounted) setState(() => _anhNen = frame.image);
+  Future<void> _load() async {
+    setState(() { _waiting = true; _failed = false; });
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(widget.anhBanDauNenVe!);
+      final image = (await codec.getNextFrame()).image;
+      if (!mounted) {
+        image.dispose();
+        return;
+      }
+      _base = image;
+      _paper = Size(image.width / 2, image.height / 2);
+    } catch (_) {
+      _failed = true;
+    } finally {
+      codec?.dispose();
+      if (mounted) setState(() => _waiting = false);
+    }
   }
 
-  void _batDauNet(DragStartDetails d) {
-    setState(() {
-      final net = _NetVe(mau: _mauDangChon, doDay: _doDayDangChon);
-      net.diem.add(d.localPosition);
-      _cacNet.add(net);
-    });
+  @override
+  void dispose() {
+    _base?.dispose();
+    _revision.dispose();
+    super.dispose();
   }
 
-  void _tiepTucNet(DragUpdateDetails d) {
-    setState(() => _cacNet.last.diem.add(d.localPosition));
-  }
+  _PaperPainter get _painter => _PaperPainter(_base, _lines, _revision);
 
-  void _xoaHet() {
-    setState(() {
-      _cacNet.clear();
-      _anhNen = null;
-    });
-  }
-
-  void _hoanTacNetCuoi() {
-    if (_cacNet.isEmpty) return;
-    setState(() => _cacNet.removeLast());
-  }
-
-  Future<void> _xongVaLuu() async {
-    if (_cacNet.isEmpty && _anhNen == null) {
-      if (mounted) Navigator.pop(context, null);
+  Future<void> _finish() async {
+    if (_waiting || _failed) return;
+    if (_lines.isEmpty || _paper == null) {
+      Navigator.pop(context);
       return;
     }
+    setState(() => _waiting = true);
+    ui.Image? image;
+    ui.Picture? picture;
     try {
-      final boundary =
-          _repaintKey.currentContext!.findRenderObject()
-              as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (mounted) Navigator.pop(context, byteData!.buffer.asUint8List());
-    } catch (e) {
-      if (mounted) Navigator.pop(context, null);
+      final size = _paper!;
+      final ratio = math.min(2.0, 3072 / size.longestSide);
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)..scale(ratio);
+      _painter.paint(canvas, size);
+      picture = recorder.endRecording();
+      image = await picture.toImage((size.width * ratio).ceil(), (size.height * ratio).ceil());
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('PNG');
+      if (mounted) Navigator.pop(context, bytes.buffer.asUint8List());
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _waiting = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Chưa lưu được bản vẽ. Hãy thử lại.'),
+      ));
+    } finally {
+      image?.dispose();
+      picture?.dispose();
     }
+  }
+
+  Future<void> _clear() async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) =>
+        AlertDialog(scrollable: true, title: const Text('Làm trắng trang vẽ?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Giữ lại')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xóa nét')),
+          ],
+        ));
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _lines.clear();
+      _redo.clear();
+      _base?.dispose();
+      _base = null;
+      _pointer = null;
+      _revision.value++;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        flexibleSpace: const StudioBackdrop(
-          compact: true,
-          child: SizedBox.expand(),
-        ),
-
-        title: const Text('Viết tay'),
-        backgroundColor: Appearance.of(context).primary,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const StudioIcon(Icons.undo),
-            tooltip: 'Hoàn tác nét gần nhất',
-            onPressed: _hoanTacNetCuoi,
-          ),
-          IconButton(
-            icon: const StudioIcon(Icons.delete_outline),
-            tooltip: 'Xóa hết',
-            onPressed: _xoaHet,
-          ),
-          TextButton(
-            onPressed: _xongVaLuu,
-            child: const Text(
-              'Xong',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+      appBar: UtilityBar(title: 'Viết tay', actions: [
+        IconButton(tooltip: 'Hoàn tác', icon: const Icon(Icons.undo_rounded),
+            onPressed: _lines.isEmpty || _waiting ? null : () => setState(() {
+              _pointer = null;
+              _redo.add(_lines.removeLast());
+              _revision.value++;
+            })),
+        IconButton(tooltip: 'Làm lại', icon: const Icon(Icons.redo_rounded),
+            onPressed: _redo.isEmpty || _waiting ? null : () => setState(() {
+              _lines.add(_redo.removeLast());
+              _revision.value++;
+            })),
+        IconButton.filled(tooltip: 'Xong', icon: const Icon(Icons.check_rounded),
+            onPressed: _waiting || _failed ? null : _finish),
+      ]),
+      body: SafeArea(top: false, child: Column(children: [
+        Expanded(child: Padding(padding: const EdgeInsets.all(10), child: _waiting
+            ? const Center(child: CircularProgressIndicator())
+            : _failed
+                ? Center(child: TextButton(onPressed: _load, child: const Text('Không mở được bản vẽ. Thử lại')))
+                : LayoutBuilder(builder: (context, box) {
+                    if (box.maxHeight < 1 || box.maxWidth < 1) return const SizedBox();
+                    final paper = _paper ??= box.biggest;
+                    return Center(child: FittedBox(fit: BoxFit.contain,
+                      child: ClipRect(child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (event) {
+                          if (_pointer != null) return;
+                          _pointer = event.pointer;
+                          setState(() {
+                            _redo.clear();
+                            _lines.add(_Stroke(_ink, _width, event.localPosition));
+                            _revision.value++;
+                          });
+                        },
+                        onPointerMove: (event) {
+                          if (_pointer != event.pointer || _lines.isEmpty) return;
+                          _lines.last.add(event.localPosition);
+                          _revision.value++;
+                        },
+                        onPointerCancel: (e) { if (_pointer == e.pointer) _pointer = null; },
+                        onPointerUp: (e) { if (_pointer == e.pointer) _pointer = null; },
+                        child: RepaintBoundary(child: CustomPaint(
+                          key: const Key('drawing-pad'), size: paper, painter: _painter,
+                        )),
+                      )),
+                    ));
+                  }))),
+        Material(color: c.surface, child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal, child: Row(children: [
+            for (final color in const [
+              Color(0xff162338), Color(0xffcf1642), Color(0xff2169cf),
+              Color(0xff087d68), Color(0xffed8826), Colors.white,
+            ]) IconButton(
+              tooltip: color == Colors.white ? 'Tẩy' : 'Màu bút',
+              onPressed: () => setState(() => _ink = color),
+              icon: Container(
+                width: 28, height: 28,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color,
+                  border: Border.all(color: c.outlineVariant)),
+                child: Icon(color == Colors.white ? Icons.auto_fix_normal_rounded :
+                    color == _ink ? Icons.check : null, size: 18,
+                    color: color == Colors.white ? Colors.black : Colors.white),
               ),
             ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            color: context.mauNenO,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-            child: Row(
-              children: [
-                ..._bangMau.map(
-                  (mau) => GestureDetector(
-                    onTap: () => setState(() => _mauDangChon = mau),
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 10),
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: mau,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color:
-                              _mauDangChon == mau
-                                  ? Colors.grey.shade700
-                                  : Colors.transparent,
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                const StudioIcon(
-                  Icons.line_weight,
-                  size: 18,
-                  color: Colors.grey,
-                ),
-                SizedBox(
-                  width: 120,
-                  child: Slider(
-                    value: _doDayDangChon,
-                    min: 1,
-                    max: 10,
-                    onChanged: (v) => setState(() => _doDayDangChon = v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: RepaintBoundary(
-              key: _repaintKey,
-              child: Container(
-                color: Colors.white,
-                width: double.infinity,
-                child: GestureDetector(
-                  onPanStart: _batDauNet,
-                  onPanUpdate: _tiepTucNet,
-                  child: CustomPaint(
-                    painter: _BangVePainter(cacNet: _cacNet, anhNen: _anhNen),
-                    size: Size.infinite,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+            IconButton(tooltip: 'Xóa hết', onPressed: _waiting || _failed ? null : _clear,
+                icon: const Icon(Icons.delete_outline_rounded)),
+          ]),
+        )),
+        Row(children: [
+          const SizedBox(width: 16),
+          Icon(Icons.line_weight_rounded, color: c.onSurfaceVariant, size: 20),
+          Expanded(child: Slider(min: 1, max: 18, value: _width, onChanged: (v) => setState(() => _width = v))),
+          Text('${_width.toStringAsFixed(1)} px'), const SizedBox(width: 16),
+        ]),
+      ])),
     );
   }
 }
 
-class _BangVePainter extends CustomPainter {
-  final List<_NetVe> cacNet;
-  final ui.Image? anhNen;
-  _BangVePainter({required this.cacNet, this.anhNen});
+class _PaperPainter extends CustomPainter {
+  _PaperPainter(this.base, this.lines, Listenable revision) : super(repaint: revision);
+  final ui.Image? base;
+  final List<_Stroke> lines;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (anhNen != null) {
-      canvas.drawImageRect(
-        anhNen!,
-        Rect.fromLTWH(
-          0,
-          0,
-          anhNen!.width.toDouble(),
-          anhNen!.height.toDouble(),
-        ),
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        Paint(),
-      );
+    canvas.drawColor(Colors.white, BlendMode.src);
+    if (base != null) {
+      canvas.drawImageRect(base!, Rect.fromLTWH(0, 0, base!.width.toDouble(), base!.height.toDouble()),
+          Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
     }
-    for (final net in cacNet) {
-      final paint =
-          Paint()
-            ..color = net.mau
-            ..strokeWidth = net.doDay
-            ..strokeCap = StrokeCap.round
-            ..style = PaintingStyle.stroke;
-      for (int i = 0; i < net.diem.length - 1; i++) {
-        canvas.drawLine(net.diem[i], net.diem[i + 1], paint);
-      }
-      if (net.diem.length == 1) {
-        canvas.drawCircle(
-          net.diem[0],
-          net.doDay / 2,
-          paint..style = PaintingStyle.fill,
-        );
+    for (final stroke in lines) {
+      final pen = Paint()..color = stroke.color..strokeWidth = stroke.width
+        ..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
+      if (stroke.dot) {
+        canvas.drawCircle(stroke.first, stroke.width / 2, pen);
+      } else {
+        canvas.drawPath(stroke.path, pen..style = PaintingStyle.stroke);
       }
     }
   }
 
   @override
-  bool shouldRepaint(_BangVePainter oldDelegate) => true;
+  bool shouldRepaint(_PaperPainter oldDelegate) => oldDelegate.base != base || oldDelegate.lines != lines;
 }

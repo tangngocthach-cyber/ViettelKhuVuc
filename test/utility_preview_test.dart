@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -82,12 +83,20 @@ void main() {
     await save('05-Den-pin');
     await open(LichScreen(initialDay: DateTime.utc(2026, 12, 23), loadNotes: () async => []));
     await save('06-Lich');
-    await open(LaBanScreen(
-      compass: () => Stream.value((heading: 51.0, accuracy: 15.0)),
-      gravity: () => Stream.value((x: .1, y: .1, z: 9.8)),
-    ), dark: true);
+    final headings = StreamController<HeadingSample>.broadcast();
+    final level = StreamController<GravitySample>.broadcast();
+    await t.pumpWidget(RepaintBoundary(key: boundary, child: MaterialApp(
+      debugShowCheckedModeBanner: false, theme: AppTheme.dark,
+      home: LaBanScreen(compass: () => headings.stream, gravity: () => level.stream),
+    )));
+    headings.add((heading: 51.0, accuracy: 15.0));
+    level.add((x: .1, y: .1, z: 9.8));
+    await t.pump();
+    await t.pumpAndSettle();
     expect(find.text('51°'), findsOneWidget);
     await save('07-La-ban');
     await t.pumpWidget(const SizedBox.shrink());
+    await headings.close();
+    await level.close();
   });
 }
