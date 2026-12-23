@@ -1,19 +1,24 @@
 {
-  "phien_ban": "2026.12.23.4",
+  "phien_ban": "2026.12.23.5",
   "ngay": "2026-12-23",
-  "ghi_chu": "Sắp xếp menu quản trị theo 11 nhóm. Gộp Điều hành KPI, đưa Tổng quan và Diễn đàn về Website, phân biệt mục quản trị với chức năng cho nhân viên và học viên. CRM có bộ lọc, hồ sơ chăm sóc, nhắc hạn thiết bị và báo cáo Excel, Word, PDF, CSV. Chỉ cộng doanh thu từ đơn hoàn thành.",
-  "goi": "goi/vkv-2026.12.23.4.zip",
-  "sha256": "9430c992c94e178949a20e23b0f7438eb51da34d0a705778ab8dc314234b1123",
-  "kich_thuoc": 60271,
+  "ghi_chu": "Admin V8 · Năm bảng màu, biểu tượng Lucide, bố cục Tổng quan tùy chỉnh, tìm kiếm theo quyền và trung tâm thông báo. Tối ưu thanh điều hướng, bảng dữ liệu, bộ lọc CRM và quản lý tài khoản trên điện thoại, máy tính.",
+  "goi": "goi/vkv-2026.12.23.5.zip",
+  "sha256": "af7776981835e2d4fbc29fd19ed54332eb915044859423f4b599ae04588c73ef",
+  "kich_thuoc": 105966,
   "tep": {
-    "assets/css/crm-vkv.css": "3234749fb0269ce971f2d8490e68da04edf2c150fa44228cd1f241a868b355fc",
-    "assets/js/admin-ui.js": "3d18c74e53ea3d896e7057a6722328c89de54e0aa6f418f8b9015106f9e1cc04",
-    "admin/includes/crm_data.php": "9cbf0498ad8e83a0453edd6af1aaa4787a06d9a72e2105d25c2580752864591c",
-    "admin/includes/crm_pdf.php": "15fc2a754fb51f5cebcf82417f499053b0638e44c26c2682f12833fb0c10498a",
-    "admin/includes/crm_exports.php": "7f4c1915907783c6c7235933a11aadb2eed565772e03663d5a7101b76b6f6b3e",
-    "admin/includes/menu_admin.php": "8ff33181bb2aba40bb022514f395cc54a38f1f44c7e7750027cc3e3ffc6be720",
-    "admin/includes/admin_header.php": "130014bf4eae839bb977675d0c8412e79f45e96eba9c51f360c76b2369e0360c",
-    "admin/crm_export.php": "4b9858bd6f3f1e5516c71fb42601c34d7d0179d8342862684cab2162a8811356",
-    "admin/crm.php": "5d9d62b3c8736c236635f0fe9be3f24fedcf3f5167e3f09f542ac3eb79546c9b"
+    "assets/css/v8-icons.css": "95ba3fa4e6f8a7257a5e534c89e9d5c44709b68774173e93ca1f2b6afee388d9",
+    "assets/css/admin-v8.css": "8a68b4228d2eaf6557e120320366a5b796db6b6b3db2710f224c410351732efb",
+    "assets/css/v8-tables.css": "47d6c371db686b4f4d64b7dc38df3c034e735412f880eaae3df1a1a684883f12",
+    "assets/js/admin-v8.js": "2eeddbc31bf5b60d155dda999ee29bb8257e201aa66e8bb20f86130ea519eb29",
+    "assets/js/v8-tables.js": "db552f593c08db362ca02a8c1b4d264f580aec5767d4b6e91bb1ff3775977709",
+    "admin/includes/v8-hub-data.php": "c049fb567345a3e2fb1d879df6c1488ab1147e6a47d720d40ae7684316381a41",
+    "admin/v8-hub.php": "db7ce35bda767ab6bb7ee12e29331542ccdb15cda41959f30851dcd2b0030101",
+    "assets/css/tong-quan.css": "b940165d646997702e8caf3ca2966a8e04ed61b361dcb97fb28bb9680486174d",
+    "assets/js/tong-quan.js": "42359e2a37b9c00c90a2ebcf3238b7c817d82ba5c773e32fbb5fc27d3f2df0ef",
+    "assets/js/admin-ui.js": "500574b961e8aea100b7ac11d630c24d97d45aa9e6c0fc277d263f8e8534b199",
+    "assets/js/admin-ui-v5.js": "4ffd9ba91c2557178c53c7eeb95af90930ca7e3bacbff3fc99c3e2681ccdfe28",
+    "admin/customers.php": "28924bd33164adb566192167b58c5737e9f1262dc77960040922515987058b6b",
+    "admin/index.php": "732fb69283f9607084e042798ffb03fa88363756e607cab44e8d2aafe94eddec",
+    "admin/includes/admin_header.php": "a37744c6170a3a7a751587f47eada87ed5bec0032823a585a6579729848aeee9"
   }
 }
