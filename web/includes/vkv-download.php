@@ -113,7 +113,7 @@ function vkv_document_selection(PDO $pdo, bool $reader = false): array {
  * Derive the extension from the actual file, not its display title. */
 function vkv_file_disposition(array $file, bool $download): string {
     $token = preg_replace('/[^0-9a-z-]/i', '', $file['token']);
-    $name = preg_replace('/\.[a-z0-9]{1,5}$/iD', '', $file['name']);
+    $name = preg_replace('/\.' . preg_quote($file['ext'], '/') . '$/iD', '', $file['name']);
     $name = trim(preg_replace('/[^\p{L}\p{N}\p{M}_-]+/u', ' ', $name) ?? '');
     $name = preg_match('/^.{1,52}/us', $name, $match) ? trim($match[0]) : 'Tai-lieu';
     $suffix = '-' . $token . '.' . $file['ext'];
