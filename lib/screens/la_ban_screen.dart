@@ -588,6 +588,7 @@ class _CompassDial extends CustomPainter {
         text: TextSpan(
           text: _points[i],
           style: TextStyle(
+            fontFamily: 'Roboto',
             color: i == 0 ? north : major ? ink : colors.onSurfaceVariant,
             fontSize: r * (major ? .134 : .083),
             fontWeight: major ? FontWeight.w900 : FontWeight.w700,

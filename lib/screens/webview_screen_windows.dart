@@ -15,6 +15,9 @@ import 'package:webview_windows/webview_windows.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
 import '../utils/an_toan.dart';
+import '../utils/workspace_web.dart';
+import '../widgets/workspace_file.dart';
+import '../widgets/utility_kit.dart';
 
 class WebViewScreenWindows extends StatefulWidget {
   const WebViewScreenWindows({
@@ -53,6 +56,27 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
   String? _error;
   String? _document;
   Uri? _page;
+  bool get _workspace => WorkspaceWeb.title(Uri.tryParse(widget.url)) != null;
+  bool _leaving = false;
+  final List<Uri> _workspaceHistory = [];
+
+  Future<void> _guard(Future<void> Function() action) async {
+    if (!_workspace) return _navigate(action);
+    if (_leaving || !mounted) return;
+    _leaving = true;
+    try {
+      final page = _page;
+      if (await canLeaveQuiz(context, page) && mounted && page == _page) {
+        await _navigate(action);
+      }
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  void _close() {
+    _guard(() async { Navigator.pop(context); });
+  }
 
   static bool _trusted(Uri? url) =>
       url != null &&
@@ -91,6 +115,7 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
     _view = null;
     _page = null;
     _document = null;
+    _workspaceHistory.clear();
   }
 
   @override
@@ -166,6 +191,14 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
       final ticket = await AuthService.getWebTicket();
       if (generation != _generation) return;
       // Do not inherit a different user's session when a new ticket is unavailable.
+      if (_workspace && (ticket == null || ticket.trim().isEmpty)) {
+        final token = await AuthService.getToken();
+        if (generation != _generation) return;
+        if (token != null && token.isNotEmpty) {
+          _fail('Chưa xác nhận được phiên đăng nhập. Kiểm tra kết nối hoặc đăng nhập lại.');
+          return;
+        }
+      }
       if (ticket == null) await view.clearCookies();
       await view.clearCache();
       if (generation != _generation) return;
@@ -186,7 +219,18 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
             _fail('Đã dừng chuyển đến trang ngoài hệ thống.');
             return;
           }
-          _page = url;
+          if (_workspace && url != null && url.path != _login.path &&
+              !url.queryParameters.containsKey('ticket')) {
+            final n = _workspaceHistory.length;
+            if (n >= 2 && _workspaceHistory[n - 2] == url) {
+              _workspaceHistory.removeLast();
+            } else if (n == 0 || _workspaceHistory.last != url) {
+              _workspaceHistory.add(url);
+            }
+            setState(() => _page = url);
+          } else {
+            _page = url;
+          }
         }),
         view.onLoadError.listen((status) {
           if (_view == view &&
@@ -249,6 +293,9 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
     final key = base64UrlEncode(List.generate(24, (_) => random.nextInt(256)));
     _document = key;
     try {
+      if (_workspace && WorkspaceWeb.title(page) != null) {
+        await view.executeScript(WorkspaceWeb.links(Theme.of(context).brightness == Brightness.dark));
+      }
       await view.executeScript('''
         (() => {
           if (window.top !== window || location.origin !== ${jsonEncode(page.origin)}
@@ -266,7 +313,7 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
             if (!link || !event.isTrusted || event.defaultPrevented) return;
             const url = new URL(link.href, location.href);
             if (url.protocol !== 'https:') return;
-            const file = new RegExp(${jsonEncode(_filePattern)}, 'i').test(url.pathname)
+            const file = new RegExp(${jsonEncode(_workspace ? WorkspaceWeb.filePattern : _filePattern)}, 'i').test(url.pathname)
               || url.pathname.endsWith('/download.php') || url.pathname.endsWith('/tai-xuong.php');
             if (url.origin !== location.origin || file) {
               event.preventDefault();
@@ -322,7 +369,9 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
               url.userInfo.isNotEmpty ||
               url.queryParameters.containsKey('ticket'))
             return;
-          if (_trusted(url) && url.origin == _login.origin && _download(url)) {
+          if (_workspace && WorkspaceWeb.download(url)) {
+            _saveWorkspace(url);
+          } else if (_trusted(url) && url.origin == _login.origin && _download(url)) {
             _save(url);
           } else {
             _askExternal(url);
@@ -472,6 +521,17 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
     return name;
   }
 
+  Future<void> _saveWorkspace(Uri url) async {
+    if (!mounted || _transfer != null) return;
+    final client = HttpClient()..connectionTimeout = _deadline;
+    setState(() => _transfer = client);
+    try {
+      await openWorkspaceFile(context, client, url);
+    } finally {
+      if (mounted) setState(() => _transfer = null);
+    }
+  }
+
   Future<void> _save(Uri url) async {
     if (_transfer != null) return;
     final client = HttpClient()..connectionTimeout = _deadline;
@@ -531,8 +591,28 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
   Widget build(BuildContext context) {
     final view = _view;
     final ready = view != null && _error == null && _transfer == null;
-    return Scaffold(
-      appBar: AppBar(
+    final screen = Scaffold(
+      appBar: _workspace ? UtilityBar(
+        leading: CloseButton(onPressed: _close),
+        title: WorkspaceWeb.title(_page) ?? widget.title,
+        actions: [
+          IconButton(
+            tooltip: 'Trang trước',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: ready && _back && _workspaceHistory.length > 1 && !_busy ? () => _guard(view.goBack) : null,
+          ),
+          IconButton(
+            tooltip: 'Trang sau',
+            icon: const Icon(Icons.arrow_forward_rounded),
+            onPressed: ready && _next && !_busy ? () => _guard(view.goForward) : null,
+          ),
+          IconButton(
+            tooltip: 'Tải lại',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: ready && !_busy ? () => _guard(view.reload) : null,
+          ),
+        ],
+      ) : AppBar(
         flexibleSpace: const StudioBackdrop(
           compact: true,
           child: SizedBox.expand(),
@@ -618,7 +698,7 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
                               child: const Text('Trang tải của Microsoft'),
                             ),
                           FilledButton.icon(
-                            onPressed: _start,
+                            onPressed: _workspace ? () => _guard(_start) : _start,
                             icon: const StudioIcon(Icons.refresh_rounded),
                             label: const Text('Thử lại'),
                           ),
@@ -631,6 +711,14 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
             ),
         ],
       ),
+    );
+    if (!_workspace) return screen;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _close();
+      },
+      child: screen,
     );
   }
 }

@@ -21,6 +21,9 @@ import '../services/auth_service.dart';
 import '../appearance.dart';
 import '../theme.dart';
 import '../utils/an_toan.dart';
+import '../utils/workspace_web.dart';
+import '../widgets/workspace_file.dart';
+import '../widgets/utility_kit.dart';
 import 'webview_screen_windows.dart';
 
 /// Màn hình dùng CHUNG cho MỌI module lấy dữ liệu từ website thật (Sản phẩm,
@@ -36,9 +39,8 @@ import 'webview_screen_windows.dart';
 /// theo hệ điều hành - `webview_flutter` (dùng cho Android) KHÔNG hỗ trợ
 /// Windows, nên trên Windows phải dùng hẳn 1 lớp RIÊNG
 /// (WebViewScreenWindows, xem file webview_screen_windows.dart) với API
-/// hoàn toàn khác (webview_windows, dùng lõi Edge WebView2). Toàn bộ code
-/// TRONG file này (_WebViewScreenMobileState) GIỮ NGUYÊN 100% như trước,
-/// KHÔNG đụng vào, để không ảnh hưởng tới bản Android đã chạy ổn định.
+/// hoàn toàn khác (webview_windows, dùng lõi Edge WebView2). Các trang học
+/// tập và tài liệu dùng chung WorkspaceWeb để giữ vai trò truy cập của PHP.
 class WebViewScreen extends StatelessWidget {
   final String url;
   final String title;
@@ -46,10 +48,11 @@ class WebViewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final page = WorkspaceWeb.embedded(url, Theme.of(context).brightness == Brightness.dark);
     if (!kIsWeb && Platform.isWindows) {
-      return WebViewScreenWindows(url: url, title: title);
+      return WebViewScreenWindows(url: page, title: title);
     }
-    return _WebViewScreenMobile(url: url, title: title);
+    return _WebViewScreenMobile(url: page, title: title);
   }
 }
 
@@ -64,6 +67,67 @@ class _WebViewScreenMobile extends StatefulWidget {
 
 class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   late final WebViewController _controller;
+  bool get _workspace => WorkspaceWeb.title(Uri.tryParse(widget.url)) != null;
+  Uri? _workspacePage;
+  HttpClient? _workspaceClient;
+  Timer? _pageDeadline;
+  int _generation = 0;
+  String? _reason;
+  bool _leaving = false;
+
+  void _pageFailure(String reason) {
+    if (!mounted) return;
+    _pageDeadline?.cancel();
+    _dungWatchdog();
+    setState(() {
+      _reason = reason;
+      _dangTai = false;
+      _loiMang = true;
+    });
+  }
+
+  void _waitForPage() {
+    _pageDeadline?.cancel();
+    _pageDeadline = Timer(const Duration(seconds: 35), () {
+      if (!_dangTai || !mounted) return;
+      _generation++;
+      _pageFailure('Trang chưa phản hồi. Kiểm tra kết nối rồi thử lại.');
+    });
+  }
+
+  Future<void> _workspaceFile(Uri url) async {
+    if (!mounted || _dangTaiFile) return;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    setState(() {
+      _workspaceClient = client;
+      _dangTaiFile = true;
+    });
+    try {
+      await openWorkspaceFile(context, client, url);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _workspaceClient = null;
+          _dangTaiFile = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _leaveWorkspace(Future<void> Function() action) async {
+    if (_leaving || !mounted) return;
+    _leaving = true;
+    try {
+      final page = _workspacePage;
+      if (await canLeaveQuiz(context, page) && mounted && page == _workspacePage) {
+        await action();
+      }
+    } catch (_) {
+      _pageFailure('Không tải lại được nội dung. Hãy kiểm tra kết nối.');
+    } finally {
+      _leaving = false;
+    }
+  }
   bool _dangTai = true;
   bool _loiMang = false;
   bool _dangTaiFile =
@@ -109,6 +173,11 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                 _capNhatTrangCuaSite(url);
                 _dungWatchdog(); // tạm ngưng "bắt mạch" trong lúc đang chuyển trang, tránh báo nhầm
                 if (!mounted) return;
+                if (_workspace) {
+                  _waitForPage();
+                  final page = Uri.tryParse(url);
+                  if (WorkspaceWeb.title(page) != null) _workspacePage = page;
+                }
                 setState(() {
                   _dangTai = true;
                   _loiMang = false;
@@ -122,7 +191,19 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
               onUrlChange: (change) => _capNhatTrangCuaSite(change.url),
               onPageFinished: (url) {
                 _capNhatTrangCuaSite(url);
+                if (!mounted) return;
+                if (_workspace) {
+                  _pageDeadline?.cancel();
+                  final page = Uri.tryParse(url);
+                  _workspacePage = WorkspaceWeb.title(page) != null ? page : null;
+                  if (_workspacePage != null) {
+                    _controller.runJavaScript(WorkspaceWeb.links(
+                      Theme.of(context).brightness == Brightness.dark,
+                    )).catchError((Object _) {});
+                  }
+                }
                 if (!url.contains('app-session-login') &&
+                    (!_workspace || !url.contains('ticket=')) &&
                     (_lichSuTrang.isEmpty || _lichSuTrang.last != url)) {
                   _lichSuTrang.add(url);
                 }
@@ -146,6 +227,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                 // 1 tài nguyên phụ bên trong.
                 final loiToanTrang = error.isForMainFrame ?? true;
                 if (loiToanTrang && !_trangDaTaiXongLanNao && mounted) {
+                  if (_workspace) {
+                    _pageFailure('Kiểm tra Internet hoặc đăng nhập lại rồi thử lại.');
+                    return;
+                  }
                   setState(() {
                     _dangTai = false;
                     _loiMang = true;
@@ -199,6 +284,30 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                 // Google...) trước đây cũng bị coi là "link ra ngoài" -> tự bật
                 // trình duyệt ngoài ngay khi vừa mở trang. Chỉ xử lý trang chính.
                 if (!request.isMainFrame) return NavigationDecision.navigate;
+
+                if (_workspace && uri != null) {
+                  if (!WorkspaceWeb.own(uri)) {
+                    if (uri.scheme == 'https' && uri.host.isNotEmpty &&
+                        uri.userInfo.isEmpty && !uri.queryParameters.containsKey('ticket')) {
+                      try {
+                        final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        if (!ok) throw const FormatException();
+                      } catch (_) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Không thể mở liên kết bên ngoài.')),
+                          );
+                        }
+                      }
+                    }
+                    return NavigationDecision.prevent;
+                  }
+                  if (WorkspaceWeb.download(uri)) {
+                    if (_trangCuaSite) _workspaceFile(uri);
+                    return NavigationDecision.prevent;
+                  }
+                  return NavigationDecision.navigate;
+                }
 
                 // Link ra domain KHÁC (VD notebooklm.google.com) -> Google chặn nhúng,
                 // mở bằng trình duyệt ngoài máy thay vì cố tải trong WebView.
@@ -823,6 +932,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   }
 
   Future<void> _kiemTraTrangConSong() async {
+    if (_workspace && WorkspaceWeb.quiz(_workspacePage)) return;
     if (!mounted || _dangTai || _loiMang || _dangTaiFile || _webDangXuLy)
       return;
     try {
@@ -835,6 +945,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
       // Chờ đủ 2 lần liên tiếp không phản hồi (khoảng 12 giây) mới kết luận
       // treo thật - tránh tải lại nhầm chỉ vì 1 lần chậm thoáng qua.
       if (_watchdogLoiLienTiep >= 2 && mounted) {
+        if (_workspace && (_dangTai || WorkspaceWeb.quiz(_workspacePage))) return;
         _watchdogLoiLienTiep = 0;
         _dungWatchdog();
         // GHI CHÚ: từng thử ép Flutter hủy/dựng lại hẳn bề mặt hiển thị
@@ -855,11 +966,50 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
 
   @override
   void dispose() {
+    _generation++;
+    _pageDeadline?.cancel();
+    _workspaceClient?.close(force: true);
     _dungWatchdog();
     super.dispose();
   }
 
   Future<void> _taiTrangCoDangNhap() async {
+    if (_workspace) {
+      final generation = ++_generation;
+      _dungWatchdog();
+      setState(() {
+        _dangTai = true;
+        _loiMang = false;
+        _reason = null;
+        _tienDoTai = 0;
+      });
+      _waitForPage();
+      try {
+        final target = Uri.parse(widget.url);
+        final ticket = await AuthService.getWebTicket();
+        if (!mounted || generation != _generation) return;
+        final guest = ticket == null || ticket.trim().isEmpty;
+        if (guest) {
+          final token = await AuthService.getToken();
+          if (!mounted || generation != _generation) return;
+          if (token != null && token.isNotEmpty) {
+            _pageFailure('Chưa xác nhận được phiên đăng nhập. Kiểm tra kết nối hoặc đăng nhập lại.');
+            return;
+          }
+          // Only public content for a signed-out visitor. Never reuse an old session.
+          await WebViewCookieManager().clearCookies();
+        }
+        await _controller.clearCache();
+        if (!mounted || generation != _generation) return;
+        _lichSuTrang.clear();
+        await _controller.loadRequest(guest ? target : WorkspaceWeb.login(target, ticket));
+      } catch (_) {
+        if (generation == _generation) {
+          _pageFailure('Không tải được nội dung. Kiểm tra mạng rồi thử lại.');
+        }
+      }
+      return;
+    }
     // Trang Bản đồ Hộp cáp GPON và Bản đồ số khách hàng đều cần quyền định vị
     // - CHỦ ĐỘNG xin bằng hộp thoại hệ thống chuẩn TRƯỚC khi vào trang. Chỉ
     // khai báo quyền trong AndroidManifest.xml là CHƯA ĐỦ - từ Android 6.0
@@ -930,6 +1080,14 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   /// TRƯỚC ĐÂY: bấm Quay lại 1 lần là thoát hẳn khỏi module, mất trang đang
   /// xem dở (VD đang đọc chi tiết 1 tin tức -> văng ra Trang chủ app).
   Future<void> _xuLyQuayLai() async {
+    if (_workspace) {
+      await _leaveWorkspace(_goBack);
+    } else {
+      await _goBack();
+    }
+  }
+
+  Future<void> _goBack() async {
     if (_lichSuTrang.length > 1) {
       try {
         if (await _controller.canGoBack()) {
@@ -953,7 +1111,32 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
         _xuLyQuayLai();
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: _workspace
+            ? UtilityBar(
+                leading: BackButton(onPressed: _xuLyQuayLai),
+                title: WorkspaceWeb.title(_workspacePage) ?? widget.title,
+                actions: [
+                  IconButton(
+                    tooltip: 'Tải lại',
+                    onPressed: _dangTai || _dangTaiFile ? null : () =>
+                        _leaveWorkspace(_loiMang ? _taiTrangCoDangNhap : _controller.reload),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  if (_lichSuTrang.length > 1)
+                    IconButton(
+                      tooltip: 'Đóng',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => _leaveWorkspace(() async { Navigator.pop(context); }),
+                    ),
+                ],
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(3),
+                  child: _dangTai && !_loiMang
+                      ? LinearProgressIndicator(minHeight: 3, value: _tienDoTai > 0 ? _tienDoTai / 100 : null)
+                      : const SizedBox(height: 3),
+                ),
+              )
+            : AppBar(
           flexibleSpace: const StudioBackdrop(
             compact: true,
             child: SizedBox.expand(),
@@ -1028,7 +1211,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                 ),
               if (_loiMang)
                 Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(28),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1059,7 +1242,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Kiểm tra lại kết nối Internet (Wi-Fi hoặc 4G/5G) rồi thử lại.',
+                          _reason ?? 'Kiểm tra lại kết nối Internet (Wi-Fi hoặc 4G/5G) rồi thử lại.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: context.mauChuPhu,
@@ -1070,7 +1253,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                         SizedBox(
                           width: 200,
                           child: ElevatedButton.icon(
-                            onPressed: _taiTrangCoDangNhap,
+                            onPressed: _workspace
+                                ? () => _leaveWorkspace(_taiTrangCoDangNhap)
+                                : _taiTrangCoDangNhap,
                             icon: const StudioIcon(Icons.refresh),
                             label: const Text('Thử lại'),
                           ),

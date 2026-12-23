@@ -1,0 +1,183 @@
+import 'dart:convert';
+import 'dart:io';
+
+import '../config.dart';
+import 'an_toan.dart';
+
+/// Embedded workspace routes are explicit. Preserve other WebView modules,
+/// repeated filter parameters, signed document links and lesson anchors.
+class WorkspaceWeb {
+  static const titles = {
+    '/e-tai-lieu.php': 'Thư viện tài liệu',
+    '/tai-lieu-xem.php': 'Xem tài liệu',
+    '/kho-du-lieu-excel.php': 'Kho dữ liệu bán hàng',
+    '/tien-ich-noi-bo.php': 'Tiện ích nội bộ',
+    '/khoa-hoc.php': 'E-Learning',
+    '/khoa-hoc-chi-tiet.php': 'Chi tiết khóa học',
+    '/lich-su-hoc-tap.php': 'Lịch sử học tập',
+    '/chung-chi-cua-toi.php': 'Chứng chỉ của tôi',
+    '/xac-thuc-chung-chi.php': 'Xác thực chứng chỉ',
+    '/e-hoc.php': 'Phòng thi',
+    '/e-hoc-lam-bai.php': 'Làm bài',
+    '/e-hoc-ket-qua.php': 'Kết quả',
+  };
+
+  static final _site = Uri.parse(AppConfig.baseUrl);
+  static final _login = Uri.parse(AppConfig.urlSessionLogin);
+  static const filePattern =
+      r'([/-](tai-xuong|download)\.php|\.(pdf|xlsx?|docx?|pptx?|zip|csv|rar|txt|mp4|mp3|wav|m4a|mov|avi|mkv|webm|png|jpe?g|webp))$';
+  static final _file = RegExp(filePattern, caseSensitive: false);
+
+  static bool own(Uri? u) =>
+      u != null && u.scheme == 'https' && u.host == _site.host &&
+      u.port == _site.port && u.userInfo.isEmpty &&
+      !u.path.startsWith('//') && !RegExp(r'%2f|%5c', caseSensitive: false).hasMatch(u.path);
+
+  static String? title(Uri? url) => own(url) ? titles[url!.path] : null;
+  static bool quiz(Uri? url) => own(url) && url!.path == '/e-hoc-lam-bai.php';
+  static bool download(Uri url) => own(url) && _file.hasMatch(url.path);
+
+  static String embedded(String raw, bool dark) {
+    final url = Uri.tryParse(raw);
+    if (url == null || title(url) == null) return raw;
+    return url.replace(queryParameters: {
+      ...url.queryParametersAll,
+      'app': '1',
+      'giao_dien': dark ? 'toi' : 'sang',
+    }).toString();
+  }
+
+  static Uri login(Uri target, String ticket) {
+    if (!own(target) || target.path == _login.path || ticket.trim().isEmpty) {
+      throw const FormatException();
+    }
+    return _login.replace(queryParameters: {
+      'ticket': ticket,
+      'redirect': target.toString().substring(target.origin.length),
+    });
+  }
+
+  /// Do not copy query strings from the current page into the next URL.
+  static String links(bool dark) => '''
+    (() => {
+      if (window.top !== window || location.origin !== ${jsonEncode(_site.origin)}) return;
+      const pages = ${jsonEncode(titles.keys.toList())};
+      if (!pages.includes(location.pathname) || window.__vkvLinks) return;
+      window.__vkvLinks = true;
+      const file = new RegExp(${jsonEncode(filePattern)}, 'i');
+      document.addEventListener('click', event => {
+        const a = event.target.closest?.('a[href]');
+        if (!a || event.defaultPrevented || !event.isTrusted) return;
+        const u = new URL(a.href, location.href);
+        if (u.username || u.password) return;
+        if (u.origin !== location.origin) {
+          if (u.protocol === 'https:' && a.target === '_blank') a.target = '_self';
+          return;
+        }
+        if (file.test(u.pathname)) {
+          a.removeAttribute('download');
+          a.target = '_self';
+        } else if (pages.includes(u.pathname) && !a.getAttribute('href').startsWith('#')) {
+          u.searchParams.set('app','1');
+          u.searchParams.set('giao_dien','${dark ? 'toi' : 'sang'}');
+          a.href = u.href;
+          a.target = '_self';
+        }
+      }, true);
+    })();
+  ''';
+
+  static String filename(Uri source, String? disposition, String? mime) {
+    final header = disposition ?? '';
+    final extended = RegExp(r"filename\*=UTF-8''([^;]+)", caseSensitive: false).firstMatch(header);
+    final simple = RegExp(r'filename="?([^";]+)', caseSensitive: false).firstMatch(header);
+    String? name;
+    if (extended != null) {
+      try { name = Uri.decodeComponent(extended[1]!.trim()); } on FormatException {
+        // Fall back to the ASCII filename.
+      } on ArgumentError {
+        // Invalid UTF-8 sequences also fall back.
+      }
+    }
+    name ??= simple?[1] ?? source.pathSegments.last;
+    name = AnToan.tenFile(name).replaceAll(RegExp(r'[\u202a-\u202e\u2066-\u2069]'), '');
+    if (RegExp(r'^(com[1-9]|lpt[1-9]|con|aux|nul|prn)\.', caseSensitive: false).hasMatch(name)) {
+      name = 'vkv-$name';
+    }
+    final ext = const {
+      'application/pdf': 'pdf', 'text/csv': 'csv', 'text/plain': 'txt',
+      'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp',
+      'application/vnd.ms-excel': 'xls',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+    }[mime];
+    if (!_file.hasMatch(name) || name.toLowerCase().endsWith('.php')) {
+      if (ext == null) throw const FormatException();
+      return 'tai-lieu.$ext';
+    }
+    return name;
+  }
+
+  static const maxBytes = 256 * 1024 * 1024;
+  static const _timeout = Duration(seconds: 30);
+
+  /// Stream to a private folder, following only redirects on the login origin.
+  /// Never open a login or access-denied page as if it were a PDF or workbook.
+  static Future<File> fetch(
+    HttpClient client, Uri source, String? ticket, Directory folder,
+  ) async {
+    if (!download(source)) throw const FormatException();
+    Uri next = ticket == null ? source : login(source, ticket);
+    final cookies = <String, Cookie>{};
+    for (var i = 0; i < 6; i++) {
+      if (!own(next)) throw const FormatException();
+      final request = await client.getUrl(next).timeout(_timeout);
+      request.followRedirects = false;
+      request.cookies.addAll(cookies.values);
+      final response = await request.close().timeout(_timeout);
+      if (response.isRedirect) {
+        final location = response.headers.value(HttpHeaders.locationHeader);
+        if (location == null) throw const FormatException();
+        for (final cookie in response.cookies) {
+          cookies[cookie.name] = cookie;
+        }
+        next = next.resolve(location);
+        await response.drain<void>().timeout(_timeout);
+        continue;
+      }
+      final mime = response.headers.contentType?.mimeType;
+      if (response.statusCode != 200 || const ['text/html', 'application/json', 'application/xhtml+xml'].contains(mime)) {
+        throw const FormatException();
+      }
+      if (response.contentLength > maxBytes) throw const FileTooLarge();
+      final name = filename(source, response.headers.value(HttpHeaders.contentDisposition), mime);
+      final file = File('${folder.path}/$name');
+      final out = file.openWrite();
+      var size = 0;
+      final header = <int>[];
+      try {
+        await out.addStream(response.timeout(_timeout).map((data) {
+          size += data.length;
+          if (size > maxBytes) throw const FileTooLarge();
+          if (header.length < 512) header.addAll(data.take(512 - header.length));
+          return data;
+        }));
+      } finally {
+        await out.close();
+      }
+      final prefix = utf8.decode(header, allowMalformed: true).trimLeft().toLowerCase();
+      if (size == 0 || prefix.startsWith('<!doctype html') ||
+          prefix.startsWith('<html') || prefix.startsWith('<form') ||
+          (name.toLowerCase().endsWith('.pdf') && !prefix.startsWith('%pdf-'))) {
+        throw const FormatException();
+      }
+      return file;
+    }
+    throw const FormatException();
+  }
+}
+
+class FileTooLarge implements Exception {
+  const FileTooLarge();
+}
