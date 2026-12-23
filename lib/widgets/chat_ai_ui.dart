@@ -1,3 +1,4 @@
+import 'vkv_robot.dart';
 import 'studio_icon.dart';
 import 'package:flutter/material.dart';
 import '../appearance.dart';
@@ -27,24 +28,18 @@ class AiAvatar extends StatelessWidget {
   const AiAvatar({super.key, this.kichThuoc = 28});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: kichThuoc,
-    height: kichThuoc,
-    decoration: BoxDecoration(
-      gradient: mauAiGradient,
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
       shape: BoxShape.circle,
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFFDB2777).withValues(alpha: .3),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ],
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFFF4663), Color(0xFFBE002A)],
+      ),
     ),
-    child: StudioIcon(
-      Icons.auto_awesome,
-      color: Colors.white,
-      size: kichThuoc * .55,
+    child: VkvRobot(
+      size: kichThuoc,
+      animate: kichThuoc >= 32 && Appearance.of(context).motion,
     ),
   );
 }

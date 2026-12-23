@@ -10,6 +10,7 @@ class ChatComposer extends StatelessWidget {
   final FocusNode focus;
   final bool busy, emoji, compact;
   final String hint;
+  final VoidCallback? onDictate;
   final VoidCallback onAdd, onEmoji, onSend, onMic, onTap, onCancel;
   final ValueChanged<String> onChanged;
   final GestureLongPressStartCallback onHold;
@@ -28,6 +29,7 @@ class ChatComposer extends StatelessWidget {
     required this.onEmoji,
     required this.onSend,
     required this.onMic,
+    this.onDictate,
     required this.onTap,
     required this.onChanged,
     required this.onHold,
@@ -125,6 +127,17 @@ class ChatComposer extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2.2),
                       ),
                     ),
+                  );
+                }
+                if (value.text.trim().isEmpty && onDictate != null) {
+                  return IconButton.filled(
+                    tooltip: 'Đọc câu hỏi bằng tiếng Việt',
+                    onPressed: onDictate,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Appearance.of(context).primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.mic_rounded, size: 25),
                   );
                 }
                 if (value.text.trim().isEmpty) {

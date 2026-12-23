@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import '../services/voice_question.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'package:flutter/material.dart';
@@ -150,6 +152,42 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   // trước đây nhận lệnh từ BẤT KỲ trang nào đang mở trong WebView. Nay chỉ
   // nhận khi trang chính đang ở đúng domain hệ thống qua https.
   bool _trangCuaSite = false;
+  bool _hoiDapReady = false;
+  bool get _isHoiDap => Platform.isAndroid && widget.url == AppConfig.urlHoiDap;
+
+  Future<void> _readQuestion() async {
+    if (!_isHoiDap || !_hoiDapReady || _dangTai || _loiMang) return;
+    final text = await VoiceQuestion.listen(context);
+    if (text == null || !mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    try {
+      final url = await _controller.currentUrl();
+      if (!mounted || !_hoiDapReady || !VoiceQuestion.isSupportPage(url)) return;
+      final result = await _controller.runJavaScriptReturningResult(VoiceQuestion.fill(text));
+      if (result == true || result == 'true') return;
+    } catch (_) {
+      // Chưa có ô nhập từ trang web. Giữ văn bản trong hộp thoại để sao chép.
+    }
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Câu hỏi chưa được gửi'),
+        content: SingleChildScrollView(
+          child: SelectableText('Mở lại ô Hỏi đáp để dán nội dung sau.\n\n$text'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+          FilledButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Sao chép'),
+          ),
+        ],
+      ),
+    );
+  }
   int _tienDoTai = 0; // 0-100, hiển thị thanh tiến trình mảnh trên cùng
   // Lịch sử trang THẬT đã đi qua (bỏ trang đăng nhập bằng vé) - để nút Quay
   // lại của Android lùi về trang web trước, thay vì thoát hẳn màn hình.
@@ -170,6 +208,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
           ..setNavigationDelegate(
             NavigationDelegate(
               onPageStarted: (url) {
+                _hoiDapReady = false;
                 _capNhatTrangCuaSite(url);
                 _dungWatchdog(); // tạm ngưng "bắt mạch" trong lúc đang chuyển trang, tránh báo nhầm
                 if (!mounted) return;
@@ -190,6 +229,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
               },
               onUrlChange: (change) => _capNhatTrangCuaSite(change.url),
               onPageFinished: (url) {
+                _hoiDapReady = _isHoiDap && VoiceQuestion.isSupportPage(url);
+                if (mounted && _hoiDapReady) {
+                  _controller.runJavaScript(VoiceQuestion.exposeMic()).catchError((Object _) {});
+                }
                 _capNhatTrangCuaSite(url);
                 if (!mounted) return;
                 if (_workspace) {
@@ -1148,6 +1191,12 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
             overflow: TextOverflow.ellipsis,
           ),
           actions: [
+            if (_hoiDapReady && !_dangTai && !_loiMang)
+              IconButton(
+                tooltip: 'Đọc câu hỏi bằng tiếng Việt',
+                icon: const Icon(Icons.mic_rounded),
+                onPressed: _readQuestion,
+              ),
             IconButton(
               tooltip: 'Tải lại',
               icon: const StudioIcon(Icons.refresh),

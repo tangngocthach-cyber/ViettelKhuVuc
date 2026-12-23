@@ -1,16 +1,72 @@
 package com.vinhhung.vinhhung_app
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-/**
- * BẮT BUỘC dùng FlutterFragmentActivity (không phải FlutterActivity mặc định
- * mà `flutter create` tự sinh ra) - vì thư viện local_auth (đăng nhập vân
- * tay/Face ID) cần Activity kiểu FragmentActivity để hiển thị được hộp thoại
- * xác thực sinh trắc học của hệ thống Android.
- *
- * Lỗi thật đã gặp khi thiếu file này: "local_auth plugin requires activity
- * to be a FragmentActivity." - vì file này đặt SẴN trong repo (không phải do
- * `flutter create` tự sinh), bước rsync --ignore-existing trong CI sẽ GIỮ
- * NGUYÊN file này thay vì ghi đè bằng bản mặc định.
- */
-class MainActivity : FlutterFragmentActivity()
+// Giữ FragmentActivity cho đăng nhập sinh trắc học. Android hiển thị giao
+// diện nhận dạng, chỉ trả văn bản về ô soạn khi người dùng xác nhận.
+class MainActivity : FlutterFragmentActivity() {
+    private var pending: MethodChannel.Result? = null
+    private var voiceChannel: MethodChannel? = null
+    private val dictation = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { response ->
+        val reply = pending
+        pending = null
+        val text = response.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull { it.isNotBlank() }?.trim()
+        when {
+            response.resultCode == Activity.RESULT_CANCELED -> reply?.success(null)
+            response.resultCode != Activity.RESULT_OK || text.isNullOrEmpty() ->
+                reply?.error("no_speech", "No transcription", null)
+            else -> reply?.success(text)
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vkv/voice_question")
+        voiceChannel = channel
+        channel.setMethodCallHandler { call, result ->
+            when {
+                call.method != "dictate" -> result.notImplemented()
+                pending != null -> result.error("busy", "Already listening", null)
+                else -> {
+                    val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+                        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói câu hỏi bằng tiếng Việt")
+                    }
+                    pending = result
+                    try {
+                        dictation.launch(speech)
+                    } catch (e: ActivityNotFoundException) {
+                        pending = null
+                        result.error("unsupported", "No speech recognizer", null)
+                    } catch (e: SecurityException) {
+                        pending = null
+                        result.error("denied", "Microphone unavailable", null)
+                    } catch (e: RuntimeException) {
+                        pending = null
+                        result.error("unavailable", "Cannot listen", null)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        voiceChannel?.setMethodCallHandler(null)
+        voiceChannel = null
+        pending = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+}

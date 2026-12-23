@@ -1,3 +1,4 @@
+import '../../services/voice_question.dart';
 import '../../widgets/studio_backdrop.dart';
 import '../../widgets/studio_icon.dart';
 import 'dart:async';
@@ -661,6 +662,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     _focusNode.requestFocus();
   }
 
+  bool get _voiceEnabled => Platform.isAndroid && widget.conversation.laTroLy;
+
+  Future<void> _docCauHoi() async {
+    if (!_voiceEnabled || _dangGhiAm || _dangXuLyAm) return;
+    _focusNode.unfocus();
+    if (_hienEmoji) setState(() => _hienEmoji = false);
+    final text = await VoiceQuestion.listen(context);
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false || text == null) return;
+    _datVanBan(VoiceQuestion.append(_tinNhanCtrl.text, text));
+  }
+
   Future<void> _moGuiSticker() async {
     setState(() => _hienEmoji = false);
     FocusScope.of(context).unfocus();
@@ -1310,6 +1322,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     _focusNode.unfocus();
     setState(() => _hienEmoji = false);
     final tools = <(IconData, String, Color, VoidCallback)>[
+      if (_voiceEnabled)
+        (
+          Icons.graphic_eq_rounded,
+          'Gửi ghi âm',
+          Appearance.of(context).accent,
+          _batDauGhiAm,
+        ),
       (
         Icons.image_rounded,
         'Ảnh',
@@ -1759,7 +1778,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           child: Row(
             children: [
               if (widget.conversation.laTroLy)
-                const AiAvatar(kichThuoc: 32)
+                const AiAvatar(kichThuoc: 38)
               else if (widget.conversation.laHopThuOa && !_laNhanVienTrucOa)
                 const OaAvatarChu(kichThuoc: 32)
               else
@@ -1865,6 +1884,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               onPressed: _moChonNenChat,
             ),
           ],
+          if (_voiceEnabled && !_dangTaiBanDau && !_loiTaiBanDau)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _tinNhanCtrl,
+              builder: (context, value, _) => value.text.trim().isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      tooltip: 'Đọc thêm câu hỏi bằng tiếng Việt',
+                      icon: const Icon(Icons.record_voice_over_rounded),
+                      onPressed: _dangGhiAm ? null : _docCauHoi,
+                    ),
+            ),
           IconButton(
             icon: const StudioIcon(Icons.search_rounded),
             tooltip: 'Tìm tin nhắn',
@@ -1928,6 +1958,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                         onChanged: _baoDangGo,
                                         onSend: () => _guiTinNhan(),
                                         onMic: _batDauGhiAm,
+                                        onDictate: _voiceEnabled ? _docCauHoi : null,
                                         onHold: _batDauGiuNutGui,
                                         onDrag: _keoNutGui,
                                         onRelease: _thaNutGui,

@@ -1,3 +1,4 @@
+import '../widgets/ask_mascot.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:async';
 
@@ -296,7 +297,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   MediaQuery.viewInsetsOf(context).bottom > 0 ||
                   !hoiDapBubbleController.hienThi)
                 return const SizedBox.shrink();
-              return FloatingActionButton.extended(
+              return AskMascot(
+                animate: a.motion,
                 onPressed:
                     () => Navigator.push(
                       context,
@@ -308,15 +310,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                       ),
                     ),
-                backgroundColor: a.primary,
-                icon: const StudioIcon(Icons.chat_bubble, color: Colors.white),
-                label: const Text(
-                  'Hỏi đáp',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               );
             },
           ),
