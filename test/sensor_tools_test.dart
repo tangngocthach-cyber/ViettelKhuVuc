@@ -82,6 +82,29 @@ void main() {
     expect(writes, [true, false, false, false]);
   });
 
+  testWidgets('Lệnh bật quá hạn trả về muộn vẫn tắt lại LED', (tester) async {
+    final lateEnable = Completer<void>();
+    final writes = <bool>[];
+    final output = TorchOutput((on) async {
+      writes.add(on);
+      if (on) await lateEnable.future;
+    }, timeout: const Duration(seconds: 2));
+    bool? recovered;
+    final playing = output.play(
+      LightPattern.slow,
+      onStarted: () => fail('Lệnh quá hạn'),
+      onError: (off) => recovered = off,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await playing;
+    expect(recovered, isTrue);
+    expect(writes, [true, false]);
+    lateEnable.complete();
+    await tester.pump();
+    expect(writes, [true, false, false]);
+  });
+
   testWidgets('Nhịp SOS và dừng ngay giữa hai xung', (tester) async {
     final sequence = <bool>[];
     final output = TorchOutput((on) async { sequence.add(on); });

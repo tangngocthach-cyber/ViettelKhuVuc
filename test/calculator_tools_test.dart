@@ -171,7 +171,7 @@ void main() {
       await t.enterText(find.byType(TextField).first, '100.000');
       await t.pumpAndSettle();
       expect(shown('converted-result'), '110.000 đ');
-      await tap(find.text('Máy tính').last);
+      await tap(find.descendant(of: find.byType(TabBar), matching: find.text('Máy tính')));
       expect(shown('calc-result'), '56');
     });
   }

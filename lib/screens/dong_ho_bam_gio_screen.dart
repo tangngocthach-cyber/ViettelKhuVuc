@@ -158,6 +158,7 @@ class _DongHoBamGioScreenState extends State<DongHoBamGioScreen>
     }
   }
 
+  // Tần suất này chỉ điều khiển việc vẽ lại. Đổi thẻ không dừng phiên.
   void _refreshRate() {
     _pulse?.cancel();
     if (!_ready || !_running || _backgroundAt != null) return;
@@ -456,6 +457,7 @@ class _DongHoBamGioScreenState extends State<DongHoBamGioScreen>
     ], count: count, row: (context, reverseIndex) {
       final i = count - reverseIndex - 1;
       final split = _laps.splitAt(i);
+      final end = _laps.totalAt(i);
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: UtilityPanel(
@@ -480,14 +482,18 @@ class _DongHoBamGioScreenState extends State<DongHoBamGioScreen>
                       backgroundColor: colors.surfaceContainerHighest,
                     ),
                     const SizedBox(height: 4),
-                    Text('Tổng ${clock(_laps.totalAt(i))}', style: TextStyle(color: colors.onSurfaceVariant)),
+                    Text('Tổng ${clock(end)}', style: TextStyle(color: colors.onSurfaceVariant)),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: 'Xóa vòng ${i + 1}',
                 icon: const Icon(Icons.close_rounded, size: 19),
-                onPressed: () => _change(() => _laps.remove(i)),
+                onPressed: () {
+                  if (i < _laps.count && _laps.totalAt(i) == end) {
+                    _change(() => _laps.remove(i));
+                  }
+                },
               ),
             ],
           ),

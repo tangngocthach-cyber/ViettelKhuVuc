@@ -53,7 +53,7 @@ class GhiChuTuDo {
 
   factory GhiChuTuDo.fromJson(Map<String, dynamic> j) {
     final day = j['ngay_lich'] as String?;
-    if (day != null && (DateTime.tryParse(day) == null || ngay(DateTime.parse(day)) != day)) {
+    if (day != null && (DateTime.tryParse(day) == null || DateTime.parse(day).year < 1900 || DateTime.parse(day).year > 2100 || ngay(DateTime.parse(day)) != day)) {
       throw const FormatException('Ngày gắn ghi chú không hợp lệ');
     }
     return GhiChuTuDo(

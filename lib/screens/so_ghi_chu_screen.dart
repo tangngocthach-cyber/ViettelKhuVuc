@@ -11,7 +11,8 @@ import 'ghi_chu_tu_do_editor.dart';
 export 'ghi_chu_tu_do_editor.dart' show GhiChuTuDoChiTietScreen;
 
 class SoGhiChuScreen extends StatefulWidget {
-  const SoGhiChuScreen({super.key});
+  const SoGhiChuScreen({super.key, this.loadNotes});
+  final Future<List<GhiChuTuDo>> Function()? loadNotes;
 
   @override
   State<SoGhiChuScreen> createState() => _SoGhiChuScreenState();
@@ -41,7 +42,7 @@ class _SoGhiChuScreenState extends State<SoGhiChuScreen> {
 
   Future<void> _load() async {
     try {
-      final notes = await GhiChuTuDoService.layDanhSach();
+      final notes = await (widget.loadNotes ?? GhiChuTuDoService.layDanhSach)();
       final backup = await GhiChuTuDoService.layLanSaoLuuCuoi();
       if (!mounted) return;
       _index.clear();

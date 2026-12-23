@@ -221,7 +221,17 @@ class _DenPinScreenState extends State<DenPinScreen> with WidgetsBindingObserver
       child: lit
           ? _readingLight()
           : Scaffold(
-              appBar: const UtilityBar(title: 'Đèn pin'),
+              appBar: UtilityBar(
+                title: 'Đèn pin',
+                actions: [
+                  if (_active || _needsStop)
+                    IconButton.filledTonal(
+                      tooltip: 'Tắt đèn ngay',
+                      onPressed: _stop,
+                      icon: const StudioIcon(Icons.stop_rounded),
+                    ),
+                ],
+              ),
               body: SafeArea(
                 top: false,
                 child: Align(

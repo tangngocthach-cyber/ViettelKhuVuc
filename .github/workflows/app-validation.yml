@@ -65,6 +65,14 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test --no-pub --reporter expanded
+      - name: Lưu giao diện từ Flutter với dữ liệu kiểm thử
+        run: flutter test --no-pub --reporter expanded --dart-define=VKV_PREVIEW=true test/utility_preview_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViettelKV-GiaoDien
+          path: build/utility-preview/*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Biên dịch bản kiểm thử độc lập
         run: |
           flutter build apk --debug --no-pub

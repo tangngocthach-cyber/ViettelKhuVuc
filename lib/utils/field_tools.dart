@@ -63,20 +63,38 @@ enum LightPattern {
 /// Cancel pending flashes immediately. An already submitted enable is always
 /// followed by a disable before a newly opened screen can take ownership.
 class TorchOutput {
-  TorchOutput(this.write);
+  TorchOutput(this.write, {this.timeout = const Duration(seconds: 4)});
+  final Duration timeout;
   final Future<void> Function(bool on) write;
   Future<void> _tail = Future<void>.value();
   Timer? _next;
   int _epoch = 0;
   bool _possiblyOn = false;
+  bool _requestedOn = false;
 
-  Future<bool> _send(int token, bool on) {
+  Future<bool> _send(int token, bool on, {bool force = false}) {
+    _requestedOn = on;
     final result = _tail.then((_) async {
-      if (token != _epoch) return false;
-      if (!on && !_possiblyOn) return true;
+      if (on && token != _epoch) return false;
+      if (!on && !_possiblyOn && !force) return true;
       if (on) _possiblyOn = true;
       try {
-        await write(on);
+        final command = write(on);
+        try {
+          await command.timeout(timeout);
+        } on TimeoutException {
+          // The native call may settle after the user stopped or left.
+          // If a late enable succeeds, reconcile it with the latest request.
+          if (on) {
+            unawaited(command.then<void>((_) {
+              if (!_requestedOn) {
+                _possiblyOn = true;
+                unawaited(_send(_epoch, false, force: true));
+              }
+            }, onError: (Object _) {}));
+          }
+          return false;
+        }
         _possiblyOn = on;
         return true;
       } catch (_) {

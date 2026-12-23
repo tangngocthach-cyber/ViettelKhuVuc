@@ -19,6 +19,7 @@ class CalculatorScreen extends StatefulWidget {
 class _CalculatorScreenState extends State<CalculatorScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  final _calculatorFocus = FocusNode(debugLabel: 'Calculator keypad');
 
   @override
   void initState() {
@@ -27,12 +28,17 @@ class _CalculatorScreenState extends State<CalculatorScreen>
   }
 
   void _onTab() {
-    if (_tabs.index == 0) FocusScope.of(context).unfocus();
+    if (_tabs.index == 0) {
+      _calculatorFocus.requestFocus();
+    } else if (_calculatorFocus.hasFocus) {
+      _calculatorFocus.unfocus();
+    }
   }
 
   @override
   void dispose() {
     _tabs.dispose();
+    _calculatorFocus.dispose();
     super.dispose();
   }
 
@@ -50,7 +56,7 @@ class _CalculatorScreenState extends State<CalculatorScreen>
         top: false,
         child: TabBarView(
           controller: _tabs,
-          children: const [_Calculator(), _Converter()],
+          children: [_Calculator(_calculatorFocus), const _Converter()],
         ),
       ),
     );
@@ -104,7 +110,8 @@ class _Display extends StatelessWidget {
 }
 
 class _Calculator extends StatefulWidget {
-  const _Calculator();
+  const _Calculator(this.focus);
+  final FocusNode focus;
 
   @override
   State<_Calculator> createState() => _CalculatorState();
@@ -371,6 +378,7 @@ class _CalculatorState extends State<_Calculator>
     super.build(context);
     return Focus(
       autofocus: true,
+      focusNode: widget.focus,
       onKeyEvent: _onKey,
       child: LayoutBuilder(builder: (context, bounds) {
         final wide = bounds.maxWidth >= 670 && bounds.maxHeight < 520;
@@ -566,8 +574,8 @@ class _ConverterState extends State<_Converter>
     final left = _pick('Từ', options, from, (value) => onChanged(value, to));
     final right = _pick('Đến', options, to, (value) => onChanged(from, value));
     return LayoutBuilder(builder: (context, constraints) {
-      final vertical = _mode == 0 &&
-          (constraints.maxWidth < 440 || MediaQuery.textScalerOf(context).scale(14) > 17);
+      final largeText = MediaQuery.textScalerOf(context).scale(14) > 17;
+      final vertical = largeText || constraints.maxWidth < (_mode == 0 ? 440 : 284);
       final swap = IconButton(
         tooltip: 'Đảo chiều',
         color: scheme.primary,

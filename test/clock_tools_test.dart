@@ -118,9 +118,13 @@ void main() {
     }));
     expect(find.text('00:04.50'), findsOneWidget);
     expect(find.text('2 vòng'), findsOneWidget);
+    await t.ensureVisible(find.byTooltip('Xóa vòng 2'));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Xóa vòng 2'));
     await t.pumpAndSettle();
     expect(find.text('1 vòng'), findsOneWidget);
+    await t.ensureVisible(find.byTooltip('Đặt lại'));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Đặt lại'));
     await t.pumpAndSettle();
     await t.tap(find.text('Đặt lại'));
@@ -132,6 +136,8 @@ void main() {
   testWidgets('Đặt thời gian, chặn giá trị sai và giữ lựa chọn qua các thẻ', (t) async {
     await launch(t, const Size(390, 840), '{}');
     await t.tap(find.text('Hẹn giờ'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Tùy chỉnh thời gian'));
     await t.pumpAndSettle();
     await t.tap(find.text('Tùy chỉnh thời gian'));
     await t.pumpAndSettle();
@@ -152,6 +158,37 @@ void main() {
     await t.tap(find.text('Hẹn giờ'));
     await t.pumpAndSettle();
     expect(find.text('00:15'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Tiếp tục phiên bấm giờ, ghi vòng, tạm dừng và lưu mốc', (t) async {
+    await launch(t, const Size(390, 840), jsonEncode({
+      'watch': [1234, 0],
+    }));
+    await t.tap(find.text('Tiếp tục'));
+    await t.pump();
+    await t.tap(find.byTooltip('Ghi vòng'));
+    await t.pump();
+    await t.tap(find.text('Tạm dừng'));
+    await t.pumpAndSettle();
+    expect(find.text('1 vòng'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final data = jsonDecode(prefs.getString('vkv.clock.v1')!);
+    expect(data['watch'][1], 0);
+    expect(data['laps'][0], greaterThanOrEqualTo(1234));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Mở lại hẹn giờ đã hết khi ứng dụng ở nền', (t) async {
+    await launch(t, const Size(390, 840), jsonEncode({
+      'tab': 1,
+      'timer': [0, DateTime.now().millisecondsSinceEpoch - 30000],
+      'limit': 10000,
+    }));
+    expect(find.text('00:00'), findsOneWidget);
+    expect(find.text('Lặp lại'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(jsonDecode(prefs.getString('vkv.clock.v1')!)['timer'], [10000, 0]);
     expect(t.takeException(), isNull);
   });
 }

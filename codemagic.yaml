@@ -242,7 +242,7 @@ workflows:
             <key>NSPhotoLibraryAddUsageDescription</key>
             <string>Ứng dụng cần quyền lưu ảnh vào Thư viện ảnh sau khi chụp.</string>
             <key>NSMicrophoneUsageDescription</key>
-            <string>Ứng dụng cần quyền Micro để ghi âm tin nhắn thoại trong Chat nội bộ.</string>
+            <string>Ứng dụng dùng micro để ghi âm trong Sổ ghi chú và Chat nội bộ.</string>
             <key>NSFaceIDUsageDescription</key>
             <string>Ứng dụng dùng Face ID/Touch ID để đăng nhập nhanh, thay vì gõ lại mật khẩu mỗi lần.</string>
             <key>NSBluetoothAlwaysUsageDescription</key>
@@ -250,6 +250,9 @@ workflows:
             <key>NSBluetoothPeripheralUsageDescription</key>
             <string>Ứng dụng cần quyền Bluetooth để kết nối máy in hóa đơn nhiệt khi thu cước.</string>
           """
+          if "NSMotionUsageDescription" not in content:
+              motion = "<key>NSMotionUsageDescription</key><string>Ứng dụng dùng gia tốc kế để đo độ nghiêng trên thước thủy.</string>"
+              content = content.replace("</dict>\n</plist>", motion + "</dict>\n</plist>")
           if "NSLocationWhenInUseUsageDescription" not in content:
               content = content.replace("</dict>\n</plist>", them + "</dict>\n</plist>")
           with open(path, "w", encoding="utf-8") as f:
