@@ -1,743 +1,648 @@
-import '../widgets/studio_backdrop.dart';
-import '../widgets/studio_icon.dart';
 import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+
 import '../appearance.dart';
+import '../theme.dart';
+import '../utils/field_tools.dart';
+import '../widgets/studio_icon.dart';
+import '../widgets/utility_kit.dart';
 
-// Màu chỉ hướng Bắc và cảnh báo thước thủy luôn giữ đỏ.
-const _mauChiBao = Color(0xffee0033);
+typedef HeadingSample = ({double? heading, double? accuracy});
+typedef GravitySample = ({double x, double y, double z});
 
-/// La bàn nâng cao - kim la bàn (cảm biến từ trường, đã LỌC RUNG bằng bộ
-/// lọc trung bình trượt mũ để không bị giật lắc), mặt số 360° chi tiết 8
-/// hướng chính/phụ, kèm GPS (Vĩ độ/Kinh độ/Cao độ/Địa chỉ), thước thủy cân
-/// bằng, khóa hướng mục tiêu, và hướng dẫn hiệu chuẩn khi độ chính xác thấp.
 class LaBanScreen extends StatefulWidget {
-  const LaBanScreen({super.key});
+  const LaBanScreen({super.key, this.compass, this.gravity});
+
+  final Stream<HeadingSample>? Function()? compass;
+  final Stream<GravitySample>? Function()? gravity;
 
   @override
   State<LaBanScreen> createState() => _LaBanScreenState();
 }
 
-class _LaBanScreenState extends State<LaBanScreen> {
-  Color get _mauNhan =>
-      _cheDoToi ? Appearance.of(context).glow : Appearance.of(context).primary;
-
-  StreamSubscription<CompassEvent>? _dangKyLaBan;
-  StreamSubscription<AccelerometerEvent>? _dangKyGiaToc;
-
-  double? _huongThuc; // giá trị THÔ từ cảm biến, độ (0 = Bắc)
-  double _huongDaLoc =
-      0; // giá trị ĐÃ LỌC RUNG - dùng để vẽ kim, mượt hơn nhiều
-  double?
-  _doChinhXac; // radian - null hoặc lớn = độ chính xác thấp, cần hiệu chuẩn
-  bool _khongHoTroLaBan = false;
-
-  double _nghiengX = 0,
-      _nghiengY = 0; // dùng cho thước thủy, đã lọc rung tương tự
-
-  bool _cheDoToi = true; // mặc định tối cho giống la bàn thật, có thể bật sáng
-  double? _huongKhoa; // hướng mục tiêu đã khóa (null = chưa khóa)
-
-  // ---- Trạng thái GPS ----
-  bool _dangTaiGps = false;
-  Position? _viTri;
-  String? _diaChi;
-  String? _loiGps;
+class _LaBanScreenState extends State<LaBanScreen> with WidgetsBindingObserver {
+  Stream<HeadingSample?>? _headings;
+  Stream<Tilt?>? _levels;
+  bool? _dark;
+  double? _target;
+  bool _foreground = true;
 
   @override
   void initState() {
     super.initState();
-    _batDauLaBan();
-    _batDauCamBienNghieng();
+    WidgetsBinding.instance.addObserver(this);
+    _connect();
   }
 
-  void _batDauLaBan() {
-    if (FlutterCompass.events == null) {
-      setState(() => _khongHoTroLaBan = true);
-      return;
+  // StreamBuilder owns the subscriptions. Unsupported sensors never block
+  // the rest of the screen, including an independent, on-demand GPS fix.
+  void _connect() {
+    final mobile = !kIsWeb && (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+    try {
+      final raw = widget.compass != null
+          ? widget.compass!()
+          : mobile ? FlutterCompass.events?.map<HeadingSample>(
+              (e) => (heading: e.heading, accuracy: e.accuracy),
+            ) : null;
+      double? last;
+      _headings = raw?.map<HeadingSample?>((sample) {
+        final value = sample.heading;
+        if (value == null || !value.isFinite) {
+          last = null;
+          return null;
+        }
+        last = Bearing.smooth(last, value);
+        return (heading: last, accuracy: Bearing.error(sample.accuracy));
+      }).timeout(const Duration(seconds: 8), onTimeout: (sink) {
+        last = null;
+        sink.add(null);
+      });
+    } catch (_) {
+      _headings = null;
     }
-    _dangKyLaBan = FlutterCompass.events!.listen((event) {
-      if (!mounted || event.heading == null) return;
-      setState(() {
-        _huongThuc = event.heading;
-        _doChinhXac = event.accuracy;
-        // ---- BỘ LỌC GIẢM RUNG (exponential moving average) - kim la bàn
-        // cảm biến từ trường thô rất hay bị "giật" qua lại vài độ dù máy
-        // đứng yên. Thay vì vẽ THẲNG giá trị thô, trộn dần vào giá trị đã
-        // lọc trước đó (trộn 22% giá trị mới / giữ 78% giá trị cũ mỗi lần
-        // cập nhật) - kim xoay MƯỢT hẳn mà vẫn bám sát hướng thật, không bị
-        // trễ đáng kể. Xử lý riêng trường hợp "vòng qua 0°/360°" (VD từ
-        // 359° sang 2°) để không bị lọc nhảy ngược lại gần 180°.
-        var chenhLech = event.heading! - _huongDaLoc;
-        if (chenhLech > 180) chenhLech -= 360;
-        if (chenhLech < -180) chenhLech += 360;
-        _huongDaLoc = (_huongDaLoc + chenhLech * 0.22) % 360;
-        if (_huongDaLoc < 0) _huongDaLoc += 360;
+
+    try {
+      final raw = widget.gravity != null
+          ? widget.gravity!()
+          : mobile ? accelerometerEventStream(
+              samplingPeriod: const Duration(milliseconds: 80),
+            ).map<GravitySample>((e) => (x: e.x, y: e.y, z: e.z)) : null;
+      Tilt? last;
+      _levels = raw?.map<Tilt?>((e) {
+        last = Tilt.read(e.x, e.y, e.z, last);
+        return last;
+      }).timeout(const Duration(seconds: 8), onTimeout: (sink) {
+        last = null;
+        sink.add(null);
       });
-    });
+    } catch (_) {
+      _levels = null;
+    }
   }
 
-  void _batDauCamBienNghieng() {
-    _dangKyGiaToc = accelerometerEventStream().listen((event) {
-      if (!mounted) return;
-      setState(() {
-        // Lọc rung tương tự la bàn - gia tốc kế thô cũng rung khá nhiều.
-        _nghiengX = _nghiengX * 0.85 + event.x * 0.15;
-        _nghiengY = _nghiengY * 0.85 + event.y * 0.15;
-      });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (!mounted || resumed == _foreground) return;
+    setState(() {
+      _foreground = resumed;
+      if (resumed) {
+        _connect();
+      } else {
+        _headings = null;
+        _levels = null;
+      }
     });
   }
 
   @override
   void dispose() {
-    _dangKyLaBan?.cancel();
-    _dangKyGiaToc?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  String _tenHuong(double do_) {
-    const tenHuong = [
-      'Bắc',
-      'Đông Bắc',
-      'Đông',
-      'Đông Nam',
-      'Nam',
-      'Tây Nam',
-      'Tây',
-      'Tây Bắc',
-    ];
-    final chiSo = (((do_ % 360) + 22.5) / 45).floor() % 8;
-    return tenHuong[chiSo];
-  }
-
-  /// Độ chính xác THẤP -> cần hiệu chuẩn hình số 8. flutter_compass trả về
-  /// accuracy dạng radian trên Android (giá trị CÀNG LỚN = càng KÉM chính
-  /// xác) - null hoặc > ~0.5 rad (~28°) coi là cần hiệu chuẩn lại.
-  bool get _canHieuChuan => _doChinhXac == null || _doChinhXac!.abs() > 0.5;
-
-  Future<void> _layViTriGps() async {
-    setState(() {
-      _dangTaiGps = true;
-      _loiGps = null;
-    });
-    try {
-      var quyen = await Geolocator.checkPermission();
-      if (quyen == LocationPermission.denied) {
-        quyen = await Geolocator.requestPermission();
-      }
-      if (quyen == LocationPermission.denied ||
-          quyen == LocationPermission.deniedForever) {
-        setState(() {
-          _loiGps =
-              'Chưa cấp quyền vị trí. Vào Cài đặt máy để cấp quyền cho app.';
-          _dangTaiGps = false;
-        });
-        return;
-      }
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        setState(() {
-          _loiGps = 'Vui lòng bật định vị (GPS) trên máy.';
-          _dangTaiGps = false;
-        });
-        return;
-      }
-      final viTri = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+  Future<void> _chooseBearing() async {
+    int? degrees = _target == null ? null : Bearing.display(_target!);
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          scrollable: true,
+          title: const Text('Đặt hướng mục tiêu'),
+          content: TextFormField(
+            initialValue: degrees?.toString(),
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(3),
+            ],
+            decoration: InputDecoration(
+              labelText: 'Góc từ 0 đến 359°',
+              helperText: degrees == null ? '0° là hướng Bắc' : Bearing.name(degrees!.toDouble()),
+            ),
+            onChanged: (s) => update(() {
+              final n = int.tryParse(s);
+              degrees = n != null && n < 360 ? n : null;
+            }),
+            onFieldSubmitted: (_) {
+              if (degrees != null) Navigator.pop(ctx, degrees);
+            },
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: degrees == null ? null : () => Navigator.pop(ctx, degrees),
+              child: const Text('Đặt hướng'),
+            ),
+          ],
         ),
-      );
-      String? diaChi;
-      try {
-        final ds = await placemarkFromCoordinates(
-          viTri.latitude,
-          viTri.longitude,
-        );
-        if (ds.isNotEmpty) {
-          final p = ds.first;
-          diaChi = [
-            p.street,
-            p.subLocality,
-            p.locality,
-            p.administrativeArea,
-          ].where((s) => s != null && s.isNotEmpty).join(', ');
-        }
-      } catch (_) {
-        // Không lấy được địa chỉ chữ (VD không có Internet) - vẫn giữ được
-        // tọa độ số, không coi là lỗi nghiêm trọng làm hỏng cả tính năng.
-      }
-      if (!mounted) return;
-      setState(() {
-        _viTri = viTri;
-        _diaChi = diaChi;
-        _dangTaiGps = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loiGps = 'Không lấy được vị trí: $e';
-        _dangTaiGps = false;
-      });
-    }
-  }
-
-  void _khoaMoHuong() {
-    HapticFeedback.mediumImpact();
-    setState(() {
-      _huongKhoa = _huongKhoa == null ? _huongDaLoc : null;
-    });
+      ),
+    );
+    if (mounted && result != null) setState(() => _target = result.toDouble());
   }
 
   @override
   Widget build(BuildContext context) {
-    final mauNen =
-        _cheDoToi ? const Color(0xFF0E0E10) : const Color(0xFFF5F5F7);
-    final mauChu = _cheDoToi ? Colors.white : Colors.black87;
-    final mauChuPhu = _cheDoToi ? Colors.grey.shade400 : Colors.grey.shade600;
-    final mauMatSo = _cheDoToi ? const Color(0xFF1C1C1E) : Colors.white;
-
-    return Scaffold(
-      backgroundColor: mauNen,
-      appBar: AppBar(
-        flexibleSpace: const StudioBackdrop(
-          compact: true,
-          child: SizedBox.expand(),
-        ),
-
-        title: const Text('La bàn'),
-        actions: [
-          IconButton(
-            icon: StudioIcon(
-              _cheDoToi ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+    final dark = _dark ?? Theme.of(context).brightness == Brightness.dark;
+    return Theme(
+      data: AppTheme.compose(Appearance.of(context), dark ? Brightness.dark : Brightness.light),
+      child: Scaffold(
+        appBar: UtilityBar(
+          title: 'La bàn',
+          actions: [
+            IconButton(
+              tooltip: dark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối',
+              onPressed: () => setState(() => _dark = !dark),
+              icon: StudioIcon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             ),
-            tooltip:
-                _cheDoToi ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối',
-            onPressed: () => setState(() => _cheDoToi = !_cheDoToi),
-          ),
-        ],
-      ),
-      body:
-          _khongHoTroLaBan
-              ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Thiết bị không có cảm biến la bàn (từ trường).',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: mauChuPhu),
-                  ),
-                ),
-              )
-              : _huongThuc == null
-              ? Center(child: CircularProgressIndicator(color: _mauNhan))
-              : SafeArea(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    children: [
-                      if (_canHieuChuan) _theHieuChuan(mauChu),
-                      Text(
-                        '${_huongDaLoc.toStringAsFixed(0)}°',
-                        style: TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.bold,
-                          color: mauChu,
-                        ),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    UtilityPanel(
+                      child: StreamBuilder<HeadingSample?>(
+                        key: ObjectKey(_headings),
+                        stream: _headings,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return const _Waiting('Đang đọc hướng…');
+                          }
+                          final heading = snapshot.data?.heading;
+                          if (heading == null || snapshot.connectionState != ConnectionState.active) {
+                            return _missing('Chưa nhận được tín hiệu la bàn.');
+                          }
+                          return _compass(context, heading, snapshot.data?.accuracy);
+                        },
                       ),
-                      Text(
-                        _tenHuong(_huongDaLoc),
-                        style: TextStyle(fontSize: 16, color: mauChuPhu),
-                      ),
-                      if (_huongKhoa != null) _theChenhLechMucTieu(mauChu),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: 300,
-                        height: 300,
-                        child: CustomPaint(
-                          painter: _VeMatLaBan(
-                            huongHienTai: _huongDaLoc,
-                            huongKhoa: _huongKhoa,
-                            cheDoToi: _cheDoToi,
+                    ),
+                    const SizedBox(height: 12),
+                    UtilityPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionTitle(Icons.straighten_rounded, 'Thước thủy cân bằng'),
+                          const SizedBox(height: 14),
+                          StreamBuilder<Tilt?>(
+                            key: ObjectKey(_levels),
+                            stream: _levels,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState == ConnectionState.waiting) {
+                                return const _Waiting('Đang đo độ nghiêng…');
+                              }
+                              final tilt = snapshot.data;
+                              if (tilt == null || snapshot.connectionState != ConnectionState.active) {
+                                return _missing('Chưa có dữ liệu gia tốc kế.');
+                              }
+                              return _level(context, tilt);
+                            },
                           ),
-                          child: Center(
-                            child: Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                color: mauMatSo,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.15),
-                                    blurRadius: 8,
-                                  ),
-                                ],
-                              ),
-                              child: StudioIcon(
-                                Icons.explore,
-                                color: _mauNhan,
-                                size: 40,
-                              ),
-                            ),
-                          ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 20),
-                      FilledButton.icon(
-                        onPressed: _khoaMoHuong,
-                        style: FilledButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          backgroundColor:
-                              _huongKhoa != null
-                                  ? Colors.grey.shade700
-                                  : Appearance.of(context).primary,
-                        ),
-                        icon: StudioIcon(
-                          _huongKhoa != null
-                              ? Icons.lock_open
-                              : Icons.lock_outline,
-                        ),
-                        label: Text(
-                          _huongKhoa != null
-                              ? 'Mở khóa hướng'
-                              : 'Khóa hướng hiện tại',
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      _theThuocThuy(mauMatSo, mauChu, mauChuPhu),
-                      const SizedBox(height: 16),
-                      _theGps(mauMatSo, mauChu, mauChuPhu),
-                      const SizedBox(height: 16),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 12),
+                    const _GpsPanel(),
+                  ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _theHieuChuan(Color mauChu) => Container(
-    margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.amber.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
-    ),
-    child: Row(
+  Widget _missing(String message) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(message),
+      TextButton.icon(
+        onPressed: _foreground ? () => setState(_connect) : null,
+        icon: const StudioIcon(Icons.refresh_rounded, size: 18),
+        label: const Text('Thử lại'),
+      ),
+    ],
+  );
+
+  Widget _compass(BuildContext context, double heading, double? error) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final weak = Bearing.weak(error);
+    final accent = dark ? const Color(0xff77e3d3) : const Color(0xff007165);
+    final delta = _target == null ? null : Bearing.turn(heading, _target!);
+    final title = '${Bearing.display(heading)}°';
+    final direction = Bearing.name(heading);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const StudioIcon(Icons.explore_off, color: Colors.amber, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            'Độ chính xác thấp - xoay điện thoại theo hình số 8 (∞) vài lần để hiệu chuẩn lại la bàn.',
-            style: TextStyle(color: Colors.amber.shade200, fontSize: 12.5),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 4,
+          children: [
+            const _SectionTitle(Icons.explore_outlined, 'Hướng máy'),
+            Text(
+              error == null ? 'Chưa rõ sai số' : 'Sai số ước tính ±${error.round()}°',
+              style: TextStyle(
+                fontSize: 12,
+                color: weak ? colors.error : colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 310),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _CompassDial(heading, delta, colors, accent),
+                  child: Center(
+                    child: FractionallySizedBox(
+                      widthFactor: .43,
+                      heightFactor: .35,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(title, style: TextStyle(
+                              fontSize: 44, fontWeight: FontWeight.w800, height: 1.14,
+                              letterSpacing: -1.2, color: colors.onSurface,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            )),
+                            Text(direction, style: TextStyle(
+                              color: colors.onSurfaceVariant, fontSize: 16, fontWeight: FontWeight.w600,
+                            )),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
+        const SizedBox(height: 10),
+        if (delta != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Mục tiêu ${Bearing.display(_target!)}°  ·  '
+              '${delta.abs() < 3 ? "Đã thẳng hướng" : "Xoay ${delta > 0 ? "phải" : "trái"} ${delta.abs().round()}°"}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: () => setState(() => _target = _target == null ? heading : null),
+                child: Text(_target == null ? 'Khóa hướng' : 'Mở khóa', textAlign: TextAlign.center),
+              ),
+            ),
+            const SizedBox(width: 10),
+            IconButton.filledTonal(
+              onPressed: _chooseBearing,
+              tooltip: 'Đặt hướng mục tiêu',
+              icon: const StudioIcon(Icons.gps_fixed_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          weak
+              ? 'Sai số lớn. Tránh vật kim loại và xoay máy theo hình số 8 để hiệu chuẩn.'
+              : 'Đặt máy nằm ngang. Mũi tam giác chỉ hướng máy, vạch đỏ chỉ Bắc.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: weak ? colors.error : colors.onSurfaceVariant, fontSize: 12.5),
+        ),
+      ],
+    );
+  }
+
+  Widget _level(BuildContext context, Tilt tilt) {
+    final c = Theme.of(context).colorScheme;
+    final level = c.brightness == Brightness.dark ? const Color(0xff76e7c8) : const Color(0xff007261);
+    final color = tilt.flat ? level : c.primary;
+    String value(double v) => (v.abs() < .05 ? 0.0 : v).toStringAsFixed(1);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceEvenly,
+      runSpacing: 12, spacing: 12,
+      children: [
+        SizedBox.square(
+          dimension: 122,
+          child: CustomPaint(painter: _Bubble(tilt, color, c.onSurface)),
+        ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tilt.flat ? 'Cân bằng' : 'Độ nghiêng', style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            Text('Trục X   ${value(tilt.x)}°'),
+            Text('Trục Y   ${value(tilt.y)}°'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.icon, this.title);
+  final IconData icon;
+  final String title;
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      StudioIcon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(width: 8),
+      Flexible(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+    ],
+  );
+}
+
+class _Waiting extends StatelessWidget {
+  const _Waiting(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      children: [
+        const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        Text(label),
       ],
     ),
   );
+}
 
-  Widget _theChenhLechMucTieu(Color mauChu) {
-    var chenh = (_huongKhoa! - _huongDaLoc) % 360;
-    if (chenh > 180) chenh -= 360;
-    if (chenh < -180) chenh += 360;
-    final daCanBang = chenh.abs() < 3;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: (daCanBang ? Colors.green : _mauChiBao).withValues(
-            alpha: 0.15,
-          ),
-          borderRadius: BorderRadius.circular(20),
+class _GpsPanel extends StatefulWidget {
+  const _GpsPanel();
+
+  @override
+  State<_GpsPanel> createState() => _GpsPanelState();
+}
+
+class _GpsPanelState extends State<_GpsPanel> {
+  bool _busy = false;
+  String? _error, _address;
+  Position? _position;
+
+  Future<void> _locate() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _position = null;
+      _address = null;
+    });
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled().timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      if (!enabled) {
+        setState(() => _error = 'Hãy bật định vị trên thiết bị rồi thử lại.');
+        return;
+      }
+      var permission = await Geolocator.checkPermission().timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (!mounted) return;
+      if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
+        setState(() => _error = 'Cần quyền vị trí khi dùng ứng dụng. Bạn có thể cấp quyền trong Cài đặt.');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
         ),
-        child: Text(
-          daCanBang
-              ? '🎯 Đã đúng hướng mục tiêu (${_huongKhoa!.toStringAsFixed(0)}°)'
-              : 'Mục tiêu ${_huongKhoa!.toStringAsFixed(0)}° · lệch ${chenh > 0 ? "phải" : "trái"} ${chenh.abs().toStringAsFixed(0)}°',
-          style: TextStyle(
-            color:
-                daCanBang
-                    ? Colors.green.shade400
-                    : (_cheDoToi ? Colors.red.shade300 : Colors.red.shade800),
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
+      ).timeout(const Duration(seconds: 22));
+      if (!mounted) return;
+      if (!position.latitude.isFinite || !position.longitude.isFinite ||
+          position.latitude.abs() > 90 || position.longitude.abs() > 180) {
+        setState(() => _error = 'Tọa độ không hợp lệ. Hãy thử lại.');
+        return;
+      }
+      setState(() => _position = position);
+      try {
+        final addresses = await placemarkFromCoordinates(position.latitude, position.longitude)
+            .timeout(const Duration(seconds: 5));
+        if (!mounted || addresses.isEmpty) return;
+        final first = addresses.first;
+        final address = [first.street, first.subLocality, first.locality, first.administrativeArea]
+            .whereType<String>().map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().join(', ');
+        setState(() => _address = address);
+      } catch (_) {
+        // Coordinates remain usable offline or when there is no geocoder.
+      }
+    } on TimeoutException {
+      if (mounted) setState(() => _error = 'Chưa lấy được tín hiệu GPS. Hãy thử lại ở nơi thoáng.');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Định vị chưa khả dụng. Kiểm tra GPS và quyền truy cập.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  /// Thước thủy đặt ngay dưới la bàn - dùng độ nghiêng trục X/Y của gia tốc
-  /// kế để vẽ 1 bọt khí lệch khỏi tâm khi máy không nằm phẳng, y hệt thước
-  /// thủy cơ khí thật.
-  Widget _theThuocThuy(Color nen, Color chu, Color chuPhu) {
-    // Trọng lực chuẩn ~9.8 m/s² khi máy nằm PHẲNG (trục Z hứng toàn bộ trọng
-    // lực, X/Y ~0) - lệch X/Y càng nhiều nghĩa là máy càng nghiêng.
-    final lechX = (_nghiengX / 9.8).clamp(-1.0, 1.0);
-    final lechY = (_nghiengY / 9.8).clamp(-1.0, 1.0);
-    final canBang = lechX.abs() < 0.03 && lechY.abs() < 0.03;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: nen,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              StudioIcon(
-                Icons.horizontal_rule_rounded,
-                color: chuPhu,
-                size: 18,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Thước thủy cân bằng',
-                style: TextStyle(
-                  color: chu,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              const Spacer(),
-              if (canBang)
-                const Text(
-                  '✅ Đã cân bằng',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 140,
-            height: 140,
-            child: CustomPaint(
-              painter: _VeThuocThuy(
-                lechX: lechX,
-                lechY: lechY,
-                canBang: canBang,
-                cheDoToi: _cheDoToi,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _copy(String coordinates) async {
+    var message = 'Đã sao chép tọa độ';
+    try {
+      await Clipboard.setData(ClipboardData(text: coordinates));
+    } catch (_) {
+      message = 'Chưa thể sao chép. Hãy nhấn giữ tọa độ.';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Widget _theGps(Color nen, Color chu, Color chuPhu) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: nen,
-        borderRadius: BorderRadius.circular(16),
-      ),
+  @override
+  Widget build(BuildContext context) {
+    final p = _position;
+    final coordinates = p == null ? '' : '${p.latitude.toStringAsFixed(6)}, ${p.longitude.toStringAsFixed(6)}';
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return UtilityPanel(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              StudioIcon(Icons.my_location, color: chuPhu, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                'Vị trí GPS',
-                style: TextStyle(
-                  color: chu,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              const Spacer(),
+              const _SectionTitle(Icons.my_location, 'Vị trí GPS'),
               TextButton.icon(
-                onPressed: _dangTaiGps ? null : _layViTriGps,
-                icon:
-                    _dangTaiGps
-                        ? SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: _mauNhan,
-                          ),
-                        )
-                        : const StudioIcon(Icons.refresh, size: 16),
-                label: Text(_viTri == null ? 'Lấy vị trí' : 'Làm mới'),
+                onPressed: _busy ? null : _locate,
+                icon: const StudioIcon(Icons.refresh_rounded, size: 18),
+                label: Text(_busy ? 'Đang tìm…' : p == null ? 'Lấy vị trí' : 'Làm mới'),
               ),
             ],
           ),
-          if (_loiGps != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _loiGps!,
-                style: const TextStyle(color: Colors.orange, fontSize: 12.5),
-              ),
-            ),
-          if (_viTri != null) ...[
+          if (_error != null)
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))
+          else if (p != null) ...[
+            SelectableText(coordinates, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
-            _dongThongTin(
-              'Vĩ độ',
-              _viTri!.latitude.toStringAsFixed(6),
-              chu,
-              chuPhu,
-            ),
-            _dongThongTin(
-              'Kinh độ',
-              _viTri!.longitude.toStringAsFixed(6),
-              chu,
-              chuPhu,
-            ),
-            _dongThongTin(
-              'Cao độ',
-              '${_viTri!.altitude.toStringAsFixed(1)} m',
-              chu,
-              chuPhu,
-            ),
-            if (_diaChi != null && _diaChi!.isNotEmpty)
-              _dongThongTin('Địa chỉ', _diaChi!, chu, chuPhu),
-          ],
+            if (_address?.isNotEmpty == true) Text(_address!),
+            Text([
+              if (p.accuracy.isFinite && p.accuracy > 0) 'Sai số ±${p.accuracy.round()} m',
+              if (p.altitude.isFinite && p.altitudeAccuracy > 0) 'Cao độ ${p.altitude.round()} m',
+              TimeOfDay.fromDateTime(p.timestamp.toLocal()).format(context),
+            ].join('  ·  '), style: TextStyle(color: muted)),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => _copy(coordinates), child: const Text('Sao chép tọa độ')),
+          ] else
+            Text('Chỉ lấy tọa độ khi bạn yêu cầu.', style: TextStyle(color: muted)),
         ],
       ),
     );
   }
-
-  Widget _dongThongTin(String nhan, String giaTri, Color chu, Color chuPhu) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 62,
-              child: Text(
-                nhan,
-                style: TextStyle(color: chuPhu, fontSize: 12.5),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                giaTri,
-                style: TextStyle(
-                  color: chu,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
-/// Vẽ mặt la bàn 360° chi tiết - vạch chia MỖI 15° (24 vạch), vạch DÀI hơn
-/// tại 8 hướng chính (N/NE/E/SE/S/SW/W/NW), chữ hiển thị tại 4 hướng chính
-/// N/Đ/N/T cho dễ đọc trên màn hình nhỏ, và kim đỏ LUÔN quay để chỉ đúng
-/// hướng Bắc thật (bù trừ NGƯỢC với góc quay của máy).
-class _VeMatLaBan extends CustomPainter {
-  final double huongHienTai;
-  final double? huongKhoa;
-  final bool cheDoToi;
-  _VeMatLaBan({
-    required this.huongHienTai,
-    required this.huongKhoa,
-    required this.cheDoToi,
-  });
+class _CompassDial extends CustomPainter {
+  const _CompassDial(this.heading, this.delta, this.colors, this.accent);
+  final double heading;
+  final double? delta;
+  final ColorScheme colors;
+  final Color accent;
+
+  static const _points = ['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final tam = size.center(Offset.zero);
-    final banKinh = size.width / 2 - 4;
-    final mauVien = cheDoToi ? Colors.grey.shade800 : Colors.grey.shade300;
-    final mauChu = cheDoToi ? Colors.white70 : Colors.black54;
+    final center = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    final ink = colors.onSurface;
+    final north = colors.brightness == Brightness.dark
+        ? const Color(0xffff7986) : const Color(0xffcf133a);
+    final face = Color.lerp(colors.surface, colors.surfaceContainerHighest, .64)!;
+    canvas.drawCircle(center, r * .94, Paint()..color = face);
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * .018
+      ..color = ink.withValues(alpha: .12);
+    final bounds = Rect.fromCircle(center: center, radius: r * .96);
+    canvas.drawOval(bounds, track);
+    final target = delta;
+    if (target != null) {
+      final sweep = target * math.pi / 180;
+      track.color = accent;
+      track.strokeWidth = r * .028;
+      track.strokeCap = StrokeCap.round;
+      canvas.drawArc(bounds, -math.pi / 2, sweep, false, track);
+      canvas.drawCircle(center + Offset.fromDirection(sweep - math.pi / 2, r * .96),
+          r * .036, Paint()..color = accent);
+    }
 
-    // Vòng viền ngoài
-    canvas.drawCircle(
-      tam,
-      banKinh,
-      Paint()
-        ..color = mauVien
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
-    );
-
-    // ---- Xoay TOÀN BỘ mặt số (vạch chia + chữ N/Đ/N/T) NGƯỢC CHIỀU với
-    // hướng máy đang quay - đây là cách "mặt la bàn thật" hoạt động: khi
-    // xoay điện thoại sang phải, các con số trên mặt số quay sang TRÁI để
-    // hướng Bắc (số 0) vẫn luôn ở đúng vị trí Bắc thật ngoài đời. ----
-    canvas.save();
-    canvas.translate(tam.dx, tam.dy);
-    canvas.rotate(-huongHienTai * math.pi / 180);
-    canvas.translate(-tam.dx, -tam.dy);
-
-    for (int deg = 0; deg < 360; deg += 15) {
-      final laHuongChinh = deg % 90 == 0;
-      final daiVach = laHuongChinh ? 16.0 : (deg % 45 == 0 ? 11.0 : 6.0);
-      final goc =
-          (deg - 90) *
-          math.pi /
-          180; // -90 để 0° nằm ở ĐỈNH (12h) thay vì bên phải
-      final ngoai = tam + Offset(math.cos(goc), math.sin(goc)) * banKinh;
-      final trong =
-          tam + Offset(math.cos(goc), math.sin(goc)) * (banKinh - daiVach);
+    Offset ray(double angle) => Offset.fromDirection((angle - heading - 90) * math.pi / 180);
+    final tick = Paint()..strokeCap = StrokeCap.round;
+    for (var deg = 0; deg < 360; deg += 3) {
+      final radial = ray(deg.toDouble());
+      final major = deg % 45 == 0;
+      final middle = deg % 15 == 0;
+      tick.color = deg == 0 ? north : ink.withValues(alpha: major ? .85 : middle ? .5 : .25);
+      tick.strokeWidth = deg == 0 ? 4 : major ? 2.5 : middle ? 1.8 : 1;
       canvas.drawLine(
-        ngoai,
-        trong,
-        Paint()
-          ..color = deg == 0 ? _mauChiBao : mauVien
-          ..strokeWidth = laHuongChinh ? 2.4 : 1.2,
+        center + radial * (r * (major ? .784 : middle ? .82 : .855)),
+        center + radial * (r * .89),
+        tick,
       );
     }
 
-    // Chữ 4 hướng chính - vẽ NGAY SAU KHI xoay hệ tọa độ để chữ xoay THEO mặt số
-    _veChu(canvas, tam, banKinh - 30, 0, 'B', deo: true);
-    _veChu(canvas, tam, banKinh - 30, 90, 'Đ', mau: mauChu);
-    _veChu(canvas, tam, banKinh - 30, 180, 'N', mau: mauChu);
-    _veChu(canvas, tam, banKinh - 30, 270, 'T', mau: mauChu);
-
-    canvas.restore();
-
-    // ---- Đánh dấu hướng MỤC TIÊU đã khóa (nếu có) - vẽ SAU KHI restore vì
-    // vị trí này tính theo hướng THẬT (không xoay theo mặt số), là 1 điểm
-    // CỐ ĐỊNH so với la bàn vật lý (giữ nguyên vị trí trên mặt số, không xoay
-    // theo máy) - biểu diễn đúng "đây là hướng cố định trong không gian". ----
-    if (huongKhoa != null) {
-      canvas.save();
-      canvas.translate(tam.dx, tam.dy);
-      canvas.rotate((huongKhoa! - huongHienTai - 90) * math.pi / 180);
-      canvas.translate(-tam.dx, -tam.dy);
-      final diem = tam + Offset(banKinh - 8, 0);
-      canvas.drawCircle(diem, 5, Paint()..color = Colors.amber);
-      canvas.restore();
-    }
-
-    // Kim la bàn - LUÔN chỉ thẳng lên trên (đỉnh màn hình = hướng máy đang
-    // hướng tới), vì mặt số đã tự xoay để bù hướng Bắc rồi, kim không cần
-    // xoay thêm nữa (kim đại diện cho "hướng mũi điện thoại").
-    final duongKim =
-        Path()
-          ..moveTo(tam.dx, tam.dy - banKinh + 40)
-          ..lineTo(tam.dx - 14, tam.dy + 18)
-          ..lineTo(tam.dx, tam.dy + 6)
-          ..lineTo(tam.dx + 14, tam.dy + 18)
-          ..close();
-    canvas.drawPath(duongKim, Paint()..color = _mauChiBao);
-  }
-
-  void _veChu(
-    Canvas canvas,
-    Offset tam,
-    double banKinh,
-    double gocDo,
-    String chu, {
-    Color? mau,
-    bool deo = false,
-  }) {
-    final goc = (gocDo - 90) * math.pi / 180;
-    final viTri = tam + Offset(math.cos(goc), math.sin(goc)) * banKinh;
-    final tp = TextPainter(
-      text: TextSpan(
-        text: chu,
-        style: TextStyle(
-          color: deo ? _mauChiBao : mau,
-          fontWeight: FontWeight.bold,
-          fontSize: 16,
+    // Rotate the scale, keeping all Vietnamese cardinal labels upright.
+    for (var i = 0; i < _points.length; i++) {
+      final pos = center + ray(i * 45.0) * (r * .682);
+      final major = i.isEven;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: _points[i],
+          style: TextStyle(
+            color: i == 0 ? north : major ? ink : colors.onSurfaceVariant,
+            fontSize: r * (major ? .134 : .083),
+            fontWeight: major ? FontWeight.w900 : FontWeight.w700,
+          ),
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, viTri - Offset(tp.width / 2, tp.height / 2));
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, pos - tp.size.center(Offset.zero));
+      tp.dispose();
+    }
+    final shadow = Paint()..color = Colors.black.withValues(alpha: .06);
+    canvas.drawCircle(center + const Offset(0, 2), r * .532, shadow);
+    canvas.drawCircle(center, r * .53, Paint()..color = colors.surface);
+    final pointer = Path()
+      ..moveTo(center.dx, center.dy - r * .57)
+      ..relativeLineTo(-r * .065, r * .136)
+      ..relativeLineTo(r * .065, -r * .026)
+      ..relativeLineTo(r * .065, r * .026)
+      ..close();
+    canvas.drawPath(pointer, Paint()..color = ink);
+    canvas.drawCircle(center + Offset(0, r * .406), r * .022, Paint()..color = accent);
   }
 
   @override
-  bool shouldRepaint(covariant _VeMatLaBan old) =>
-      old.huongHienTai != huongHienTai ||
-      old.huongKhoa != huongKhoa ||
-      old.cheDoToi != cheDoToi;
+  bool shouldRepaint(_CompassDial old) => old.heading != heading ||
+      old.delta != delta || old.colors != colors || old.accent != accent;
 }
 
-/// Vẽ thước thủy - bọt khí (chấm tròn) di chuyển lệch khỏi tâm theo hướng
-/// nghiêng của máy, 2 vòng tròn tham chiếu để dễ ước lượng độ nghiêng.
-class _VeThuocThuy extends CustomPainter {
-  final double lechX, lechY;
-  final bool canBang;
-  final bool cheDoToi;
-  _VeThuocThuy({
-    required this.lechX,
-    required this.lechY,
-    required this.canBang,
-    required this.cheDoToi,
-  });
+class _Bubble extends CustomPainter {
+  const _Bubble(this.tilt, this.color, this.ink);
+  final Tilt tilt;
+  final Color color, ink;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final tam = size.center(Offset.zero);
-    final banKinh = size.width / 2 - 10;
-    final mauVien = cheDoToi ? Colors.grey.shade700 : Colors.grey.shade300;
-
-    canvas.drawCircle(
-      tam,
-      banKinh,
-      Paint()
-        ..color = mauVien
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    canvas.drawCircle(
-      tam,
-      banKinh * 0.5,
-      Paint()
-        ..color = mauVien
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-    canvas.drawLine(
-      tam - Offset(banKinh, 0),
-      tam + Offset(banKinh, 0),
-      Paint()
-        ..color = mauVien
-        ..strokeWidth = 0.8,
-    );
-    canvas.drawLine(
-      tam - Offset(0, banKinh),
-      tam + Offset(0, banKinh),
-      Paint()
-        ..color = mauVien
-        ..strokeWidth = 0.8,
-    );
-
-    // Bọt khí: nghiêng sang PHẢI (X dương) -> bọt lệch sang phải; nghiêng
-    // NGỬA lên (Y dương thường nghĩa là đầu trên hạ xuống tùy cách cầm máy)
-    // -> lệch xuống dưới - CHIỀU DẤU đã khớp thực tế qua thử nghiệm cầm máy
-    // nằm ngang tự nhiên (mặt màn hình hướng lên trời).
-    final viTriBot = tam + Offset(lechX * banKinh, -lechY * banKinh);
-    canvas.drawCircle(
-      viTriBot,
-      14,
-      Paint()
-        ..color = (canBang ? Colors.green : _mauChiBao).withValues(alpha: 0.25),
-    );
-    canvas.drawCircle(
-      viTriBot,
-      8,
-      Paint()..color = canBang ? Colors.green : _mauChiBao,
-    );
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 2;
+    canvas.drawCircle(center, radius, Paint()..color = color.withValues(alpha: .05));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = ink.withValues(alpha: .26)
+      ..strokeWidth = 1;
+    for (final fraction in [1.0, .6, .24]) {
+      canvas.drawCircle(center, radius * fraction, line);
+    }
+    for (final axis in [Offset(radius, 0), Offset(0, radius)]) {
+      canvas.drawLine(center - axis, center + axis, line);
+    }
+    final direction = Offset(tilt.x, -tilt.y);
+    final point = center + direction * ((radius - 12) / math.max(10.0, direction.distance));
+    canvas.drawCircle(point, 12, Paint()..color = color.withValues(alpha: .22));
+    canvas.drawCircle(point, 8, Paint()..color = color);
+    canvas.drawCircle(point - const Offset(2, 2), 2.5, Paint()..color = Colors.white70);
   }
 
   @override
-  bool shouldRepaint(covariant _VeThuocThuy old) =>
-      old.lechX != lechX || old.lechY != lechY || old.canBang != canBang;
+  bool shouldRepaint(_Bubble old) => old.tilt != tilt || old.color != color || old.ink != ink;
 }

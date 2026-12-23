@@ -4,11 +4,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/ghi_chu_tu_do.dart';
 
-/// Lưu trữ Sổ ghi chú kiểu iOS Notes - dùng file JSON RIÊNG BIỆT
-/// (so_ghi_chu_tu_do.json), KHÔNG chung với file "so_ghi_chu.json" của màn
-/// "Quản lý dữ liệu khách hàng" (trước đây gọi là Sổ ghi chú, nay đổi tên -
-/// dữ liệu 2 bên hoàn toàn tách biệt, không được lẫn vào nhau).
+/// A single writer for the original JSON notebook. Failed parsing must never
+/// be treated as an empty notebook by a subsequent save.
 class GhiChuTuDoService {
+  static Future<void> _queue = Future.value();
+  static Future<T> _serial<T>(Future<T> Function() job) {
+    final result = _queue.then((_) => job());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   static Future<File> _fileDuLieu() async {
     final dir = await getApplicationDocumentsDirectory();
     return File('${dir.path}/so_ghi_chu_tu_do.json');
@@ -16,183 +21,211 @@ class GhiChuTuDoService {
 
   static Future<Directory> _thuMucTepDinhKem() async {
     final dir = await getApplicationDocumentsDirectory();
-    final thuMuc = Directory('${dir.path}/ghi_chu_tu_do_dinh_kem');
-    if (!await thuMuc.exists()) await thuMuc.create(recursive: true);
-    return thuMuc;
+    return Directory('${dir.path}/ghi_chu_tu_do_dinh_kem').create(recursive: true);
   }
 
-  static Future<List<GhiChuTuDo>> layDanhSach() async {
-    try {
-      final file = await _fileDuLieu();
-      if (!await file.exists()) return [];
-      final danhSachTho = jsonDecode(await file.readAsString()) as List;
-      final ds = danhSachTho.map((e) => GhiChuTuDo.fromJson(e)).toList();
-      ds.sort((a, b) => b.ngayCapNhat.compareTo(a.ngayCapNhat)); // mới sửa gần đây lên đầu
-      return ds;
-    } catch (e) {
-      return [];
+  static Future<List<GhiChuTuDo>> _read() async {
+    final file = await _fileDuLieu();
+    if (!await file.exists()) return [];
+    final rows = jsonDecode(await file.readAsString()) as List;
+    final notes = rows.map((e) => GhiChuTuDo.fromJson(e)).toList();
+    if (notes.map((n) => n.id).toSet().length != notes.length) {
+      throw const FormatException('Có ghi chú trùng mã');
     }
+    notes.sort((a, b) => a.ghim == b.ghim
+        ? b.ngayCapNhat.compareTo(a.ngayCapNhat)
+        : a.ghim ? -1 : 1);
+    return notes;
   }
+
+  static Future<List<GhiChuTuDo>> layDanhSach() => _serial(_read);
 
   static Future<void> _luuTatCa(List<GhiChuTuDo> ds) async {
     final file = await _fileDuLieu();
-    await file.writeAsString(jsonEncode(ds.map((g) => g.toJson()).toList()));
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(jsonEncode(ds), flush: true);
+    await tmp.rename(file.path);
   }
 
-  static Future<void> luu(GhiChuTuDo ghiChu) async {
-    final ds = await layDanhSach();
-    final viTri = ds.indexWhere((g) => g.id == ghiChu.id);
-    if (viTri >= 0) {
-      ds[viTri] = ghiChu;
-    } else {
-      ds.add(ghiChu);
-    }
-    await _luuTatCa(ds);
-  }
+  static Iterable<String> _paths(GhiChuTuDo n) =>
+      [n.duongDanVeTay, n.duongDanGhiAm].whereType<String>();
 
-  static Future<void> xoa(int id) async {
-    final ds = await layDanhSach();
-    final ghiChu = ds.where((g) => g.id == id).firstOrNull;
-    ds.removeWhere((g) => g.id == id);
-    await _luuTatCa(ds);
-    // Dọn luôn file đính kèm (ảnh vẽ tay/ghi âm) - tránh rác chiếm bộ nhớ máy.
-    if (ghiChu != null) {
-      for (final duongDan in [ghiChu.duongDanVeTay, ghiChu.duongDanGhiAm]) {
-        if (duongDan == null) continue;
-        final f = File(duongDan);
-        if (await f.exists()) await f.delete();
-      }
-    }
-  }
-
-  /// Đường dẫn file MỚI (chưa tồn tại) để lưu 1 tệp đính kèm (ảnh vẽ tay hoặc
-  /// ghi âm) - đặt trong thư mục riêng, tên theo timestamp để không trùng.
-  static Future<String> duongDanTepMoi(String duoiFile) async {
-    final thuMuc = await _thuMucTepDinhKem();
-    return '${thuMuc.path}/${DateTime.now().millisecondsSinceEpoch}.$duoiFile';
-  }
-
-  // ============================================================================
-  // SAO LƯU / KHÔI PHỤC - dữ liệu Sổ ghi chú CHỈ nằm trên máy (không đồng bộ
-  // server) - XÓA APP CÀI LẠI SẼ MẤT TRẮNG nếu không sao lưu trước. File sao
-  // lưu NHÚNG LUÔN cả ảnh vẽ tay + ghi âm dạng base64 vào trong 1 file JSON
-  // duy nhất (không cần thư viện nén .zip riêng) - khôi phục lại đầy đủ
-  // 100%, không thiếu file đính kèm nào.
-  // ============================================================================
-
-  /// Xuất TOÀN BỘ ghi chú (kèm ảnh vẽ tay + ghi âm) ra 1 file JSON duy nhất.
-  static Future<File> xuatBackup() async {
-    final ds = await layDanhSach();
-    final dir = await getTemporaryDirectory();
-    await _donDepFileTamSaoLuu(dir);
-
-    final dsXuat = <Map<String, dynamic>>[];
-    for (final gc in ds) {
-      final j = gc.toJson();
-      if (gc.duongDanVeTay != null) {
-        final f = File(gc.duongDanVeTay!);
-        if (await f.exists()) {
-          j['ve_tay_base64'] = base64Encode(await f.readAsBytes());
-          j['ve_tay_duoi_file'] = gc.duongDanVeTay!.split('.').last;
-        }
-      }
-      if (gc.duongDanGhiAm != null) {
-        final f = File(gc.duongDanGhiAm!);
-        if (await f.exists()) {
-          j['ghi_am_base64'] = base64Encode(await f.readAsBytes());
-          j['ghi_am_duoi_file'] = gc.duongDanGhiAm!.split('.').last;
-        }
-      }
-      dsXuat.add(j);
-    }
-
-    final tenFile = 'sao-luu-so-ghi-chu-${DateTime.now().millisecondsSinceEpoch}.json';
-    final file = File('${dir.path}/$tenFile');
-    await file.writeAsString(jsonEncode(dsXuat));
-    await _luuThoiGianSaoLuuCuoi();
-    return file;
-  }
-
-  static const _khoaLanSaoLuuCuoi = 'so_ghi_chu_tu_do_lan_sao_luu_cuoi';
-
-  static Future<void> _luuThoiGianSaoLuuCuoi() async {
+  // Delete only managed files after their replacement has been committed.
+  static Future<void> _cleanup(Iterable<String> paths, List<GhiChuTuDo> notes) async {
+    final unused = paths.toSet()..removeAll(notes.expand(_paths));
+    if (unused.isEmpty) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_khoaLanSaoLuuCuoi, DateTime.now().toIso8601String());
-    } catch (_) {}
+      final dir = await _thuMucTepDinhKem();
+      for (final path in unused) {
+        final f = File(path);
+        if (f.parent.absolute.path == dir.absolute.path && await f.exists()) {
+          await f.delete();
+        }
+      }
+    } catch (_) {
+      // A locked audio file should not turn a committed save into a failure.
+    }
   }
 
-  /// Lấy thời điểm sao lưu gần nhất - dùng để nhắc người dùng nếu đã lâu
-  /// chưa sao lưu (dữ liệu chỉ nằm trên máy, xóa app cài lại là mất trắng).
+  static Future<void> luu(GhiChuTuDo note) => _serial(() async {
+    final notes = await _read();
+    final old = notes.where((n) => n.id == note.id).firstOrNull;
+    notes.removeWhere((n) => n.id == note.id);
+    notes.add(note);
+    await _luuTatCa(notes);
+    if (old != null) await _cleanup(_paths(old), notes);
+  });
+
+  static Future<void> xoa(int id) => _serial(() async {
+    final notes = await _read();
+    final old = notes.where((n) => n.id == id && n.daXoa).firstOrNull;
+    if (old == null) return;
+    notes.remove(old);
+    await _luuTatCa(notes);
+    await _cleanup(_paths(old), notes);
+  });
+
+  static int _last = 0;
+  static Future<String> duongDanTepMoi(String ext) async {
+    if (ext != 'png' && ext != 'm4a') throw const FormatException();
+    final dir = await _thuMucTepDinhKem();
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    _last = stamp > _last ? stamp : _last + 1;
+    return '${dir.path}/$_last.$ext';
+  }
+
+  static const _backupKey = 'so_ghi_chu_tu_do_lan_sao_luu_cuoi';
+  static Future<void> danhDauSaoLuu() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_backupKey, DateTime.now().toIso8601String());
+  }
+
   static Future<DateTime?> layLanSaoLuuCuoi() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final luu = prefs.getString(_khoaLanSaoLuuCuoi);
-      return luu != null ? DateTime.tryParse(luu) : null;
+      return DateTime.tryParse(prefs.getString(_backupKey) ?? '');
     } catch (_) {
       return null;
     }
   }
 
-  static Future<void> _donDepFileTamSaoLuu(Directory dir) async {
+  /// Export active notes only. Write each record separately so a large audio
+  /// collection doesn't have to fit in memory as both bytes and JSON.
+  static Future<File> xuatBackup() => _serial(() async {
+    final notes = (await _read()).where((n) => !n.daXoa);
+    if (notes.isEmpty) throw const FormatException('Sổ trống');
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/sao-luu-so-ghi-chu-${DateTime.now().microsecondsSinceEpoch}.json');
+    final out = await file.open(mode: FileMode.write);
     try {
-      for (final f in dir.listSync()) {
-        if (f is File && f.path.split('/').last.startsWith('sao-luu-so-ghi-chu-')) {
-          try { await f.delete(); } catch (_) {}
-        }
+      await out.writeString('[');
+      var first = true;
+      for (final n in notes) {
+        final row = n.toJson()
+          ..remove('duong_dan_ve_tay')
+          ..remove('duong_dan_ghi_am');
+        if (n.coVeTay) row['ve_tay_base64'] = base64Encode(await File(n.duongDanVeTay!).readAsBytes());
+        if (n.coGhiAm) row['ghi_am_base64'] = base64Encode(await File(n.duongDanGhiAm!).readAsBytes());
+        if (!first) await out.writeString(',');
+        await out.writeString(jsonEncode(row));
+        first = false;
       }
-    } catch (_) {}
-  }
+      await out.writeString(']');
+      await out.flush();
+    } finally {
+      await out.close();
+    }
+    return file;
+  });
 
-  /// Đọc file sao lưu JSON, giải mã lại ảnh vẽ tay/ghi âm thành file THẬT
-  /// trên máy, rồi THÊM MỚI/CẬP NHẬT vào Sổ ghi chú theo ID - KHÔNG xóa ghi
-  /// chú hiện có nào không nằm trong file sao lưu (an toàn, không mất dữ
-  /// liệu ngoài ý muốn). Trả về số lượng đã khôi phục thành công.
-  static Future<int> khoiPhucTuFile(File file) async {
-    final noiDung = await file.readAsString();
-    final danhSachTho = jsonDecode(noiDung) as List;
-    final dsHienCo = await layDanhSach();
-
-    var soLuongKhoiPhuc = 0;
-    for (final tho in danhSachTho) {
-      try {
-        String? duongDanVeTayMoi;
-        if (tho['ve_tay_base64'] != null) {
-          duongDanVeTayMoi = await duongDanTepMoi(tho['ve_tay_duoi_file'] ?? 'png');
-          await File(duongDanVeTayMoi).writeAsBytes(base64Decode(tho['ve_tay_base64']));
+  /// Read both the old single-array format and new backups, one JSON object at
+  /// a time. Split only after a top-level object, never on commas inside text.
+  static Stream<Map<String, dynamic>> _rows(File file) async* {
+    final buf = StringBuffer();
+    var started = false, ended = false, quoted = false, escaped = false;
+    var depth = 0, count = 0;
+    var needComma = false;
+    await for (final chunk in file.openRead().transform(utf8.decoder)) {
+      for (final code in chunk.codeUnits) {
+        if (depth == 0) {
+          if (code == 32 || code == 10 || code == 13 || code == 9) continue;
+          if (ended) throw const FormatException();
+          if (!started) {
+            if (code != 91) throw const FormatException();
+            started = true;
+            continue;
+          }
+          if (needComma) {
+            if (code == 93) {
+              ended = true;
+            } else if (code != 44) {
+              throw const FormatException();
+            }
+            needComma = false;
+            continue;
+          }
+          if (code != 123) throw const FormatException();
         }
-        String? duongDanGhiAmMoi;
-        if (tho['ghi_am_base64'] != null) {
-          duongDanGhiAmMoi = await duongDanTepMoi(tho['ghi_am_duoi_file'] ?? 'm4a');
-          await File(duongDanGhiAmMoi).writeAsBytes(base64Decode(tho['ghi_am_base64']));
+        buf.writeCharCode(code);
+        if (escaped) {
+          escaped = false;
+        } else if (quoted && code == 92) {
+          escaped = true;
+        } else if (code == 34) {
+          quoted = !quoted;
+        } else if (!quoted && code == 123) {
+          depth++;
+        } else if (!quoted && code == 125 && --depth == 0) {
+          yield jsonDecode(buf.toString()) as Map<String, dynamic>;
+          count++;
+          buf.clear();
+          needComma = true;
         }
-
-        final gc = GhiChuTuDo(
-          id: tho['id'],
-          tieuDe: tho['tieu_de'] ?? '',
-          noiDung: tho['noi_dung'] ?? '',
-          duongDanVeTay: duongDanVeTayMoi,
-          duongDanGhiAm: duongDanGhiAmMoi,
-          giayGhiAm: tho['giay_ghi_am'],
-          ngayTao: DateTime.tryParse(tho['ngay_tao'] ?? '') ?? DateTime.now(),
-          ngayCapNhat: DateTime.tryParse(tho['ngay_cap_nhat'] ?? '') ?? DateTime.now(),
-        );
-        final viTri = dsHienCo.indexWhere((e) => e.id == gc.id);
-        if (viTri >= 0) {
-          dsHienCo[viTri] = gc;
-        } else {
-          dsHienCo.add(gc);
-        }
-        soLuongKhoiPhuc++;
-      } catch (_) {
-        // 1 dòng lỗi định dạng thì bỏ qua, không làm hỏng cả quá trình khôi phục
       }
     }
-    await _luuTatCa(dsHienCo);
-    return soLuongKhoiPhuc;
+    if (!ended || count == 0) throw const FormatException();
   }
-}
 
-extension _FirstOrNullExt<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
+  static Future<int> khoiPhucTuFile(File file) => _serial(() async {
+    final notes = await _read();
+    final merged = {for (final n in notes) n.id: n};
+    final seen = <int>{};
+    final created = <String>[], replaced = <String>[];
+    var restored = 0;
+    Future<String?> restoreMedia(Map<String, dynamic> row, String key, String ext) async {
+      final data = row['${key}_base64'];
+      if (data == null) {
+        if (row['duong_dan_$key'] != null) throw const FormatException();
+        return null;
+      }
+      final bytes = base64Decode(data);
+      if (bytes.isEmpty) throw const FormatException();
+      final path = await duongDanTepMoi(ext);
+      created.add(path);
+      await File(path).writeAsBytes(bytes, flush: true);
+      return path;
+    }
+
+    try {
+      await for (final row in _rows(file)) {
+        final incoming = GhiChuTuDo.fromJson(row);
+        if (!seen.add(incoming.id)) throw const FormatException();
+        final old = merged[incoming.id];
+        if (old != null && !incoming.ngayCapNhat.isAfter(old.ngayCapNhat)) continue;
+        row['duong_dan_ve_tay'] = await restoreMedia(row, 've_tay', 'png');
+        row['duong_dan_ghi_am'] = await restoreMedia(row, 'ghi_am', 'm4a');
+        final note = GhiChuTuDo.fromJson(row);
+        if (note.rong) throw const FormatException();
+        if (old != null) replaced.addAll(_paths(old));
+        merged[note.id] = note;
+        restored++;
+      }
+      if (restored > 0) await _luuTatCa(merged.values.toList());
+    } catch (_) {
+      await _cleanup(created, notes);
+      rethrow;
+    }
+    await _cleanup(replaced, merged.values.toList());
+    return restored;
+  });
 }

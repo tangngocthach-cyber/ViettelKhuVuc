@@ -1,28 +1,23 @@
-import '../widgets/studio_backdrop.dart';
-import '../widgets/studio_icon.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../appearance.dart';
-import '../theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../services/reminder_notification_service.dart';
+import '../utils/clock_session.dart';
+import '../widgets/clock_face.dart';
+import '../widgets/utility_kit.dart';
 
-/// ID thông báo DÀNH RIÊNG cho Đồng hồ hẹn giờ - chọn số RẤT LỚN, ngoài
-/// phạm vi ID tin nhắn thật (message_id trong CSDL Chat) để KHÔNG BAO GIỜ
-/// trùng/ghi đè lịch nhắc hẹn của Chat khi tái sử dụng chung 1 dịch vụ
-/// thông báo (ReminderNotificationService).
-const _idThongBaoHenGio = 987654321;
+const _alarmId = 987654321;
+const _sessionKey = 'vkv.clock.v1';
+const _day = 86400000;
 
-/// Bộ công cụ Đồng hồ - 3 chế độ trong 1 màn hình (dùng chung AppBar/TabBar):
-///  - Bấm giờ (Stopwatch): đếm lên, lưu vòng (lap), xuất CSV.
-///  - Hẹn giờ (Timer): đếm ngược từ 1 khoảng thời gian chọn sẵn, BÁO ĐƯỢC dù
-///    tắt màn hình/thoát app (đặt lịch thông báo cục bộ thật sự, không chỉ
-///    dựa vào Timer của Dart - Timer sẽ NGỪNG chạy nếu OS đóng băng app).
-///  - Luyện tập ngắt quãng (Interval/HIIT): lặp lại chu kỳ Làm việc/Nghỉ
-///    theo số hiệp đã đặt.
 class DongHoBamGioScreen extends StatefulWidget {
   const DongHoBamGioScreen({super.key});
 
@@ -31,985 +26,814 @@ class DongHoBamGioScreen extends StatefulWidget {
 }
 
 class _DongHoBamGioScreenState extends State<DongHoBamGioScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final TabController _tabs;
+  final _watch = ClockRun();
+  final _timer = ClockRun();
+  final _sets = ClockRun();
+  final _laps = ClockLaps();
+  final _monotonic = Stopwatch()..start();
+  final _time = ValueNotifier<int>(0);
+  SharedPreferences? _prefs;
+  Timer? _pulse;
+  int _offset = 0;
+  int? _backgroundAt;
+  int _limit = 300000;
+  int _extra = 0;
+  int _alertRevision = 0;
+  bool _ready = false;
+  bool _canSave = true;
+  bool _alertFailed = false;
+  bool _sharing = false;
+  IntervalPlan _plan = const IntervalPlan();
+
+  int get _now => _offset + _monotonic.elapsedMilliseconds;
+  int get _duration => _limit + _extra;
+  int get _wall => DateTime.now().millisecondsSinceEpoch;
+  bool get _running => _watch.running || _timer.running || _sets.running;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 3, vsync: this)..addListener(_refreshRate);
+    WidgetsBinding.instance.addObserver(this);
+    _restore();
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _tabs.removeListener(_refreshRate);
+    _tabs.dispose();
+    _pulse?.cancel();
+    _monotonic.stop();
+    _time.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_backgroundAt == null) return;
+      _offset += math.max(0, _wall - _backgroundAt!);
+      _backgroundAt = null;
+      _monotonic.start();
+      if (_ready) {
+        _tick();
+        _refreshRate();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      if (_backgroundAt != null) return;
+      _monotonic.stop();
+      _backgroundAt = _wall;
+      _pulse?.cancel();
+    }
+  }
+
+  Future<void> _restore() async {
+    try {
+      _prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final raw = _prefs!.getString(_sessionKey);
+      final data = raw == null ? null : jsonDecode(raw);
+      if (data is Map<String, dynamic>) {
+        int read(String key, int min, int max, int fallback) {
+          final v = data[key];
+          return v is int && v >= min && v <= max ? v : fallback;
+        }
+
+        final now = _now;
+        final wall = _backgroundAt ?? _wall;
+        _limit = read('limit', 1000, _day - 1000, _limit);
+        _extra = read('extra', 0, _day - _limit, 0);
+        _plan = IntervalPlan(
+          rounds: read('rounds', 1, 50, 5),
+          work: read('work', 5, 3600, 30),
+          rest: read('rest', 0, 1800, 15),
+        );
+        _watch.restore(data['watch'], now, wall);
+        _timer.restore(data['timer'], now, wall);
+        _sets.restore(data['sets'], now, wall);
+        final laps = data['laps'];
+        if (laps is List) {
+          for (final end in laps) {
+            if (end is int && end <= _watch.elapsed(now)) _laps.add(end);
+          }
+        }
+        _tabs.index = read('tab', 0, 2, 0);
+        if (_timer.running && _timer.elapsed(now) < _duration) _schedule();
+      }
+    } on FormatException {
+      // Bad local data must never lock the user out of the clock.
+    } catch (_) {
+      _canSave = false;
+    }
+    if (!mounted) return;
+    setState(() => _ready = true);
+    _tick();
+    _refreshRate();
+  }
+
+  Future<void> _persist() async {
+    if (!_ready || !_canSave || _prefs == null) return;
+    final now = _now;
+    final wall = _backgroundAt ?? _wall;
+    try {
+      final ok = await _prefs!.setString(_sessionKey, jsonEncode({
+        'watch': _watch.snapshot(now, wall),
+        'timer': _timer.snapshot(now, wall),
+        'sets': _sets.snapshot(now, wall),
+        'laps': _laps.ends,
+        'limit': _limit,
+        'extra': _extra,
+        'rounds': _plan.rounds,
+        'work': _plan.work,
+        'rest': _plan.rest,
+        'tab': _tabs.index,
+      }));
+      if (!ok && mounted) setState(() => _canSave = false);
+    } catch (_) {
+      if (mounted) setState(() => _canSave = false);
+    }
+  }
+
+  void _refreshRate() {
+    _pulse?.cancel();
+    if (!_ready || !_running || _backgroundAt != null) return;
+    final ms = _watch.running && _tabs.index == 0 ? 32 : 125;
+    _pulse = Timer.periodic(Duration(milliseconds: ms), (_) => _tick());
+  }
+
+  void _tick() {
+    final now = _now;
+    var completed = false;
+    var vibrate = false;
+    if (_timer.running && _timer.elapsed(now) >= _duration) {
+      _timer.reset(_duration);
+      completed = true;
+      _alertFailed = false;
+    }
+    if (_sets.running) {
+      final last = _plan.at(_sets.elapsed(_time.value));
+      final phase = _plan.at(_sets.elapsed(now));
+      if (phase.done) {
+        _sets.reset(_plan.total);
+        completed = true;
+      } else {
+        vibrate = last.round != phase.round || last.resting != phase.resting;
+      }
+    }
+    if (completed || vibrate) HapticFeedback.heavyImpact();
+    _time.value = now;
+    if (completed) {
+      _refreshRate();
+      _persist();
+      setState(() {});
+    }
+  }
+
+  Future<void> _schedule() async {
+    final revision = ++_alertRevision;
+    final deadline = _timer.running
+        ? DateTime.now().add(Duration(milliseconds: _duration - _timer.elapsed(_now)))
+        : null;
+    final ok = await ReminderNotificationService.henGio(_alarmId, deadline);
+    if (mounted && revision == _alertRevision) {
+      setState(() => _alertFailed = _timer.running && !ok);
+    }
+  }
+
+  void _change(VoidCallback change, {bool schedule = false}) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      change();
+      _time.value = _now;
+      if (schedule) _alertFailed = false;
+    });
+    _refreshRate();
+    _persist();
+    if (schedule) _schedule();
+  }
+
+  void _toggle(ClockRun run, {int? limit}) {
+    final now = _now;
+    if (run.running && limit != null && run.elapsed(now) >= limit) {
+      _tick();
+      return;
+    }
+    _change(() {
+      if (run.running) {
+        run.pause(now);
+      } else {
+        if (limit != null && run.elapsed(now) >= limit) run.reset();
+        run.start(now);
+      }
+    }, schedule: run == _timer);
+  }
+
+  Future<void> _reset(ClockRun run) async {
+    final hasLaps = run == _watch && _laps.count > 0;
+    if (hasLaps || run.running) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Đặt lại đồng hồ?'),
+          content: Text(hasLaps
+              ? 'Thời gian và toàn bộ ${_laps.count} vòng sẽ bị xóa.'
+              : 'Phiên đang chạy sẽ kết thúc.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Đặt lại')),
+          ],
+        ),
+      );
+      if (!mounted || accepted != true) return;
+    }
+    _change(() {
+      run.reset();
+      if (run == _watch) _laps.clear();
+      if (run == _timer) _extra = 0;
+    }, schedule: run == _timer);
+  }
+
+  Future<void> _export() async {
+    final data = _laps.csv();
+    final total = _laps.count;
+    final render = context.findRenderObject() as RenderBox?;
+    final origin = render == null ? null : render.localToGlobal(Offset.zero) & render.size;
+    setState(() => _sharing = true);
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/vong_bam_gio_$_wall.csv');
+      await file.writeAsString(data, flush: true);
+      if (!mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'text/csv')],
+        text: 'Kết quả $total vòng bấm giờ',
+        sharePositionOrigin: origin,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không thể chia sẻ tệp CSV. Vui lòng thử lại.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        flexibleSpace: const StudioBackdrop(
-          compact: true,
-          child: SizedBox.expand(),
+      appBar: UtilityBar(
+        title: 'Đồng hồ',
+        bottom: UtilityTabs(
+          controller: _tabs,
+          labels: const ['Bấm giờ', 'Hẹn giờ', 'Ngắt quãng'],
         ),
+      ),
+      body: !_ready
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
+              top: false,
+              child: TabBarView(
+                controller: _tabs,
+                children: [_stopwatch(), _countdown(), _interval()],
+              ),
+            ),
+    );
+  }
 
-        title: const Text('Đồng hồ bấm giờ'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          // Giữ độ tương phản của chữ trên nền thanh tiêu đề.
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.normal,
-            fontSize: 15,
-          ),
-          tabs: const [
-            Tab(text: 'Bấm giờ'),
-            Tab(text: 'Hẹn giờ'),
-            Tab(text: 'Ngắt quãng'),
+  Widget _page(String id, List<Widget> children, {int count = 0, IndexedWidgetBuilder? row}) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: CustomScrollView(
+          key: PageStorageKey(id),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              sliver: SliverList.list(children: [
+                if (!_canSave)
+                  const Text('Không thể lưu phiên trên thiết bị. Hãy giữ màn hình này mở.'),
+                ...children,
+              ]),
+            ),
+            if (count > 0 && row != null)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(itemCount: count, itemBuilder: row),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const [_TabBamGio(), _TabHenGio(), _TabNgatQuang()],
-      ),
-    );
-  }
-}
-
-/// Định dạng Duration -> "GIỜ:PHÚT:GIÂY.PHẦN_TRĂM_GIÂY" (bỏ phần GIỜ nếu = 0
-/// để đỡ rối mắt cho các phép đếm ngắn, đúng thói quen đồng hồ bấm giờ thật).
-String _dinhDangThoiGian(Duration d, {bool coMili = true}) {
-  final am = d.isNegative;
-  final dTuyetDoi = d.abs();
-  final gio = dTuyetDoi.inHours;
-  final phut = dTuyetDoi.inMinutes.remainder(60);
-  final giay = dTuyetDoi.inSeconds.remainder(60);
-  final phanTramGiay = (dTuyetDoi.inMilliseconds.remainder(1000) / 10).floor();
-  final phanGio = gio > 0 ? '${gio.toString().padLeft(2, '0')}:' : '';
-  final phanMili = coMili ? '.${phanTramGiay.toString().padLeft(2, '0')}' : '';
-  return '${am ? '-' : ''}$phanGio${phut.toString().padLeft(2, '0')}:${giay.toString().padLeft(2, '0')}$phanMili';
-}
-
-// =============================================================================
-// TAB 1: BẤM GIỜ (Stopwatch + Lap)
-// =============================================================================
-
-class _Vong {
-  final Duration tongThoiGian;
-  final Duration chenhLech;
-  _Vong({required this.tongThoiGian, required this.chenhLech});
-}
-
-class _TabBamGio extends StatefulWidget {
-  const _TabBamGio();
-  @override
-  State<_TabBamGio> createState() => _TabBamGioState();
-}
-
-class _TabBamGioState extends State<_TabBamGio> {
-  // ---- Tính thời gian trôi qua dựa trên MỐC THỜI GIAN THỰC (DateTime), KHÔNG
-  // chỉ dựa vào việc Timer.periodic có "tích tắc đủ số lần" hay không - vì
-  // khi màn hình tắt/app bị hệ điều hành tạm dừng nền, Timer có thể bị delay
-  // hoặc ngừng tích tắc, nhưng CÔNG THỨC "giờ hiện tại - giờ bắt đầu" vẫn cho
-  // ra kết quả ĐÚNG ngay khi app hoạt động trở lại - đây là cách duy nhất để
-  // "chạy nền chuẩn xác" mà không cần viết Foreground Service gốc Android
-  // (phức tạp, rủi ro cao, ngoài phạm vi 1 tiện ích đơn giản). ----
-  DateTime? _thoiDiemBatDau;
-  Duration _thoiGianDaTichLuy = Duration.zero;
-  Timer? _timerCapNhatUI;
-  bool _dangChay = false;
-  final List<_Vong> _dsVong = [];
-
-  Duration get _thoiGianHienTai =>
-      _thoiGianDaTichLuy +
-      (_dangChay ? DateTime.now().difference(_thoiDiemBatDau!) : Duration.zero);
-
-  void _batDauTamDung() {
-    HapticFeedback.mediumImpact();
-    setState(() {
-      if (_dangChay) {
-        _thoiGianDaTichLuy = _thoiGianHienTai;
-        _dangChay = false;
-        _timerCapNhatUI?.cancel();
-      } else {
-        _thoiDiemBatDau = DateTime.now();
-        _dangChay = true;
-        _timerCapNhatUI = Timer.periodic(
-          const Duration(milliseconds: 30),
-          (_) => setState(() {}),
-        );
-      }
-    });
-  }
-
-  void _luuVong() {
-    if (!_dangChay) return;
-    HapticFeedback.lightImpact();
-    final tongHienTai = _thoiGianHienTai;
-    final chenhLech =
-        _dsVong.isEmpty
-            ? tongHienTai
-            : tongHienTai - _dsVong.first.tongThoiGian;
-    setState(
-      () => _dsVong.insert(
-        0,
-        _Vong(tongThoiGian: tongHienTai, chenhLech: chenhLech),
-      ),
     );
   }
 
-  void _xoaVong(int index) => setState(() => _dsVong.removeAt(index));
-
-  void _datLaiTatCa() {
-    setState(() {
-      _dangChay = false;
-      _timerCapNhatUI?.cancel();
-      _thoiGianDaTichLuy = Duration.zero;
-      _thoiDiemBatDau = null;
-      _dsVong.clear();
-    });
-  }
-
-  Future<void> _xuatCsv() async {
-    if (_dsVong.isEmpty) return;
-    final buffer = StringBuffer('Vong,Thoi gian vong,Tong thoi gian\n');
-    final tongSo = _dsVong.length;
-    for (int i = 0; i < _dsVong.length; i++) {
-      final v =
-          _dsVong[_dsVong.length -
-              1 -
-              i]; // ghi theo thứ tự vòng 1 -> vòng cuối
-      buffer.writeln(
-        '${i + 1},${_dinhDangThoiGian(v.chenhLech)},${_dinhDangThoiGian(v.tongThoiGian)}',
-      );
-    }
-    try {
-      final thuMuc = await getTemporaryDirectory();
-      final file = File(
-        '${thuMuc.path}/vong_bam_gio_${DateTime.now().millisecondsSinceEpoch}.csv',
-      );
-      await file.writeAsString(buffer.toString());
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], text: 'Kết quả $tongSo vòng bấm giờ');
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Không xuất được file: $e')));
-    }
-  }
-
-  @override
-  void dispose() {
-    _timerCapNhatUI?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Duration? nhanhNhat, chamNhat;
-    if (_dsVong.length >= 2) {
-      nhanhNhat = _dsVong
-          .map((v) => v.chenhLech)
-          .reduce((a, b) => a < b ? a : b);
-      chamNhat = _dsVong
-          .map((v) => v.chenhLech)
-          .reduce((a, b) => a > b ? a : b);
-    }
-
-    return SafeArea(
-      child: Column(
+  Widget _controls(ClockRun run, {int? limit, Widget? leading}) {
+    final done = limit != null && run.elapsed(_now) >= limit;
+    final label = run.running ? 'Tạm dừng' : done ? 'Lặp lại' : run.active ? 'Tiếp tục' : 'Bắt đầu';
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      child: Row(
         children: [
-          const SizedBox(height: 30),
-          Text(
-            _dinhDangThoiGian(_thoiGianHienTai),
-            style: const TextStyle(
-              fontSize: 52,
-              fontWeight: FontWeight.bold,
-              fontFeatures: [FontFeature.tabularFigures()],
+          if (leading != null) ...[leading, const SizedBox(width: 10)],
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                minimumSize: const Size(0, 56),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () => _toggle(run, limit: limit),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(run.running ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 26),
+                    const SizedBox(width: 6),
+                    Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          const SizedBox(width: 10),
+          IconButton.filledTonal(
+            style: _sideStyle(),
+            tooltip: 'Đặt lại',
+            onPressed: run.active ? () => _reset(run) : null,
+            icon: const Icon(Icons.restart_alt_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+
+  ButtonStyle _sideStyle() {
+    final colors = Theme.of(context).colorScheme;
+    return IconButton.styleFrom(
+      fixedSize: const Size.square(56),
+      backgroundColor: colors.surfaceContainerHighest,
+      foregroundColor: colors.onSurface,
+    );
+  }
+
+  Widget _stopwatch() {
+    final colors = Theme.of(context).colorScheme;
+    final count = _laps.count;
+    var fastest = 0, slowest = 0;
+    for (var i = 1; i < count; i++) {
+      if (_laps.splitAt(i) < _laps.splitAt(fastest)) fastest = i;
+      if (_laps.splitAt(i) > _laps.splitAt(slowest)) slowest = i;
+    }
+    String clock(int ms) => formatClock(ms, fractions: true);
+    return _page('watch', [
+      ValueListenableBuilder<int>(
+        valueListenable: _time,
+        builder: (_, now, child) {
+          final ms = _watch.elapsed(now);
+          return ClockFace(
+            progress: ms % 60000 / 60000,
+            label: _watch.running ? 'Đang chạy' : _watch.active ? 'Tạm dừng' : 'Sẵn sàng',
+            value: clock(ms),
+            detail: 'Vòng ${count + 1}  ·  ${clock(ms - _laps.last)}',
+            icon: Icons.timer_outlined,
+          );
+        },
+      ),
+      _controls(
+        _watch,
+        leading: IconButton.filledTonal(
+          style: _sideStyle(),
+          tooltip: 'Ghi vòng',
+          onPressed: _watch.running ? () => _change(() => _laps.add(_watch.elapsed(_now))) : null,
+          icon: const Icon(Icons.flag_outlined),
+        ),
+      ),
+      if (count == 0)
+        UtilityPanel(
+          child: Row(
             children: [
-              SizedBox(
-                width: 78,
-                height: 78,
-                child: OutlinedButton(
-                  onPressed: !_dangChay ? null : _luuVong,
-                  style: OutlinedButton.styleFrom(shape: const CircleBorder()),
-                  child: const Text('Vòng'),
+              Icon(Icons.flag_outlined, color: colors.primary),
+              const SizedBox(width: 14),
+              const Expanded(child: Text('Nhấn biểu tượng cờ khi đang bấm giờ để lưu từng vòng.')),
+            ],
+          ),
+        )
+      else ...[
+        UtilityPanel(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              _stat('Nhanh nhất', clock(_laps.splitAt(fastest))),
+              _stat('Trung bình', clock((_laps.last / count).round())),
+              _stat('Chậm nhất', clock(_laps.splitAt(slowest))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: Text('$count vòng', style: Theme.of(context).textTheme.titleMedium)),
+            Flexible(
+              child: TextButton(
+                onPressed: _sharing ? null : _export,
+                child: const Text('Xuất CSV'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ], count: count, row: (context, reverseIndex) {
+      final i = count - reverseIndex - 1;
+      final split = _laps.splitAt(i);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: UtilityPanel(
+          padding: const EdgeInsets.fromLTRB(14, 8, 0, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text('Vòng ${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                        Flexible(child: FittedBox(child: Text(clock(split), style: const TextStyle(fontWeight: FontWeight.w700)))),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    LinearProgressIndicator(
+                      borderRadius: BorderRadius.circular(4),
+                      value: split / _laps.splitAt(slowest),
+                      color: i == fastest && slowest != fastest ? const Color(0xff0baa88) : colors.primary,
+                      backgroundColor: colors.surfaceContainerHighest,
+                    ),
+                    const SizedBox(height: 4),
+                    Text('Tổng ${clock(_laps.totalAt(i))}', style: TextStyle(color: colors.onSurfaceVariant)),
+                  ],
                 ),
               ),
-              const SizedBox(width: 22),
-              SizedBox(
-                width: 78,
-                height: 78,
-                child: ElevatedButton(
-                  onPressed: _batDauTamDung,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _dangChay ? Colors.red : Colors.green,
-                    shape: const CircleBorder(),
-                  ),
-                  child: Text(
-                    _dangChay
-                        ? 'Dừng'
-                        : (_thoiGianDaTichLuy > Duration.zero
-                            ? 'Tiếp tục'
-                            : 'Bắt đầu'),
-                    style: const TextStyle(color: Colors.white, fontSize: 12.5),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 22),
-              SizedBox(
-                width: 78,
-                height: 78,
-                child: OutlinedButton(
-                  onPressed:
-                      (_dsVong.isEmpty && _thoiGianDaTichLuy == Duration.zero)
-                          ? null
-                          : _datLaiTatCa,
-                  style: OutlinedButton.styleFrom(
-                    shape: const CircleBorder(),
-                    foregroundColor: Colors.grey,
-                  ),
-                  child: const Text('Đặt lại'),
-                ),
+              IconButton(
+                tooltip: 'Xóa vòng ${i + 1}',
+                icon: const Icon(Icons.close_rounded, size: 19),
+                onPressed: () => _change(() => _laps.remove(i)),
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          if (_dsVong.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _xuatCsv,
-                  icon: const StudioIcon(Icons.ios_share, size: 16),
-                  label: const Text('Xuất CSV'),
-                ),
-              ),
-            ),
-          const Divider(height: 1),
-          Expanded(
-            child:
-                _dsVong.isEmpty
-                    ? Center(
-                      child: Text(
-                        'Chưa có vòng nào - bấm "Vòng" khi đồng hồ đang chạy để lưu lại.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey.shade500),
-                      ),
-                    )
-                    : ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      itemCount: _dsVong.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, i) {
-                        final v = _dsVong[i];
-                        final soThuTuVong = _dsVong.length - i;
-                        Color? mauChenhLech;
-                        if (nhanhNhat != null && v.chenhLech == nhanhNhat)
-                          mauChenhLech = Colors.green.shade700;
-                        if (chamNhat != null && v.chenhLech == chamNhat)
-                          mauChenhLech = Colors.red.shade700;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 52,
-                                child: Text(
-                                  'Vòng $soThuTuVong',
-                                  style: TextStyle(
-                                    color: context.mauChuPhu,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  '+${_dinhDangThoiGian(v.chenhLech)}',
-                                  style: TextStyle(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                    color: mauChenhLech,
-                                    fontWeight:
-                                        mauChenhLech != null
-                                            ? FontWeight.bold
-                                            : null,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                _dinhDangThoiGian(v.tongThoiGian),
-                                style: TextStyle(
-                                  color: Colors.grey.shade500,
-                                  fontSize: 12.5,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: const StudioIcon(
-                                  Icons.close,
-                                  size: 18,
-                                  color: Colors.grey,
-                                ),
-                                onPressed: () => _xoaVong(i),
-                                tooltip: 'Xóa vòng này',
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =============================================================================
-// TAB 2: HẸN GIỜ (Countdown Timer) - báo được dù tắt màn hình/thoát app
-// =============================================================================
-
-class _TabHenGio extends StatefulWidget {
-  const _TabHenGio();
-  @override
-  State<_TabHenGio> createState() => _TabHenGioState();
-}
-
-class _TabHenGioState extends State<_TabHenGio> {
-  int _gioChon = 0, _phutChon = 5, _giayChon = 0;
-  DateTime? _thoiDiemKetThuc;
-  Timer? _timer;
-  bool _dangChay = false;
-  bool _daBaoXong = false;
-
-  Duration get _tongThoiGianDat =>
-      Duration(hours: _gioChon, minutes: _phutChon, seconds: _giayChon);
-  Duration get _thoiGianConLai {
-    if (_thoiDiemKetThuc == null) return _tongThoiGianDat;
-    final conLai = _thoiDiemKetThuc!.difference(DateTime.now());
-    return conLai.isNegative ? Duration.zero : conLai;
-  }
-
-  void _batDau() {
-    if (_tongThoiGianDat == Duration.zero) return;
-    HapticFeedback.mediumImpact();
-    final ketThuc = DateTime.now().add(_tongThoiGianDat);
-    setState(() {
-      _thoiDiemKetThuc = ketThuc;
-      _dangChay = true;
-      _daBaoXong = false;
-    });
-    // Đặt THÔNG BÁO CỤC BỘ THẬT SỰ tại đúng thời điểm kết thúc - đây mới là
-    // phần đảm bảo "báo được dù tắt màn hình/thoát app", vì hệ điều hành tự
-    // kích hoạt thông báo đúng giờ hẹn dù app đang bị đóng băng/tắt hẳn,
-    // KHÁC HẲN với việc chỉ dựa vào Timer.periodic (chắc chắn dừng khi app
-    // bị hệ điều hành thu hồi tài nguyên chạy nền).
-    ReminderNotificationService.datLich(
-      messageId: _idThongBaoHenGio,
-      tieuDe: 'Hẹn giờ đã kết thúc!',
-      moTa: 'Đã hết ${_dinhDangThoiGian(_tongThoiGianDat, coMili: false)}.',
-      thoiGianNhac: ketThuc,
-    );
-    _timer = Timer.periodic(const Duration(milliseconds: 200), (_) {
-      if (!mounted) return;
-      if (_thoiGianConLai == Duration.zero && !_daBaoXong) {
-        _daBaoXong = true;
-        HapticFeedback.heavyImpact();
-        _timer?.cancel();
-        setState(() => _dangChay = false);
-      } else {
-        setState(() {});
-      }
-    });
-  }
-
-  void _dungVaDatLai() {
-    HapticFeedback.lightImpact();
-    _timer?.cancel();
-    ReminderNotificationService.huyLich(
-      _idThongBaoHenGio,
-    ); // hủy thông báo đã đặt trước đó (nếu dừng sớm)
-    setState(() {
-      _dangChay = false;
-      _thoiDiemKetThuc = null;
-      _daBaoXong = false;
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child:
-          _dangChay || _daBaoXong
-              ? _giaoDienDemNguoc()
-              : _giaoDienChonThoiGian(),
-    );
-  }
-
-  Widget _giaoDienChonThoiGian() {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          const SizedBox(height: 20),
-          Text(
-            'Chọn thời gian đếm ngược',
-            style: TextStyle(color: context.mauChuPhu, fontSize: 14),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 160,
-            child: Row(
-              children: [
-                _oChonSo(
-                  'Giờ',
-                  _gioChon,
-                  23,
-                  (v) => setState(() => _gioChon = v),
-                ),
-                _oChonSo(
-                  'Phút',
-                  _phutChon,
-                  59,
-                  (v) => setState(() => _phutChon = v),
-                ),
-                _oChonSo(
-                  'Giây',
-                  _giayChon,
-                  59,
-                  (v) => setState(() => _giayChon = v),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Nút hẹn giờ nhanh - rất hay dùng (5p/10p/15p/30p) để không phải kéo picker mỗi lần
-          Wrap(
-            spacing: 8,
-            alignment: WrapAlignment.center,
-            children:
-                [1, 3, 5, 10, 15, 30].map((phut) {
-                  return ActionChip(
-                    label: Text('$phut phút'),
-                    onPressed:
-                        () => setState(() {
-                          _gioChon = 0;
-                          _phutChon = phut;
-                          _giayChon = 0;
-                        }),
-                  );
-                }).toList(),
-          ),
-          const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _tongThoiGianDat == Duration.zero ? null : _batDau,
-              style: FilledButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: Appearance.of(context).primary,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              icon: const StudioIcon(Icons.play_arrow),
-              label: const Text('Bắt đầu đếm ngược'),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ),
-    );
-  }
-
-  Widget _oChonSo(
-    String nhan,
-    int giaTri,
-    int max,
-    ValueChanged<int> onChanged,
-  ) {
-    // SỬA LỖI HIỂN THỊ: bản trước dùng perspective/diameterRatio quá mạnh
-    // (0.005 / 1.3) khiến các số ở xa tâm bị BÓP MÉO PHỐI CẢNH 3D trông như
-    // ký tự lạ (không phải lỗi font, mà do hiệu ứng nghiêng/cong quá mức).
-    // Giảm phối cảnh xuống mức nhẹ hơn nhiều + tự tô màu rõ ràng: số ĐANG
-    // CHỌN tô đậm màu chủ đề, số khác màu xám nhạt dần theo khoảng
-    // cách - để mắt nhìn RÕ số nào đang được chọn, không còn mù mờ.
-    final controller = FixedExtentScrollController(initialItem: giaTri);
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            nhan,
-            style: TextStyle(
-              color: context.mauChuPhu,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: context.mauNenThe,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: context.mauVien),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Dải nền nổi bật đúng vị trí số đang chọn (chuẩn UX của mọi bộ chọn giờ/phút)
-                  Container(
-                    height: 42,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: Appearance.of(
-                        context,
-                      ).accent.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  AnimatedBuilder(
-                    animation: controller,
-                    builder: (context, child) {
-                      double viTriHienTai = giaTri.toDouble();
-                      if (controller.hasClients &&
-                          controller.position.hasContentDimensions) {
-                        viTriHienTai = controller.selectedItem.toDouble();
-                        // Nội suy mượt theo offset thực tế khi đang kéo (không chỉ nhảy theo item)
-                        final offset = controller.offset / 42.0;
-                        viTriHienTai = offset;
-                      }
-                      return ListWheelScrollView.useDelegate(
-                        itemExtent: 42,
-                        perspective: 0.0015,
-                        diameterRatio: 2.2,
-                        physics: const FixedExtentScrollPhysics(),
-                        controller: controller,
-                        onSelectedItemChanged: onChanged,
-                        childDelegate: ListWheelChildBuilderDelegate(
-                          childCount: max + 1,
-                          builder: (context, i) {
-                            final khoangCach = (i - viTriHienTai).abs();
-                            final dangChon = khoangCach < 0.5;
-                            final doMo = (1 - (khoangCach * 0.45)).clamp(
-                              0.25,
-                              1.0,
-                            );
-                            return Center(
-                              child: Text(
-                                i.toString().padLeft(2, '0'),
-                                style: TextStyle(
-                                  fontSize: dangChon ? 24 : 20,
-                                  fontWeight:
-                                      dangChon
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                  color:
-                                      dangChon
-                                          ? Appearance.of(context).accent
-                                          : Colors.grey.shade500.withValues(
-                                            alpha: doMo,
-                                          ),
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _giaoDienDemNguoc() {
-    final tongGiay = _tongThoiGianDat.inMilliseconds;
-    final conLaiGiay = _thoiGianConLai.inMilliseconds;
-    final tienDo = tongGiay == 0 ? 0.0 : 1 - (conLaiGiay / tongGiay);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 240,
-            height: 240,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 240,
-                  height: 240,
-                  child: CircularProgressIndicator(
-                    value: tienDo.clamp(0, 1),
-                    strokeWidth: 8,
-                    backgroundColor: Colors.grey.shade300,
-                    color:
-                        _daBaoXong
-                            ? Colors.green
-                            : Appearance.of(context).accent,
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _dinhDangThoiGian(_thoiGianConLai, coMili: false),
-                      style: const TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (_daBaoXong)
-                      const Text(
-                        '⏰ Đã hết giờ!',
-                        style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 32),
-          OutlinedButton.icon(
-            onPressed: _dungVaDatLai,
-            icon: const StudioIcon(Icons.refresh),
-            label: Text(_daBaoXong ? 'Đặt hẹn giờ mới' : 'Dừng và đặt lại'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =============================================================================
-// TAB 3: LUYỆN TẬP NGẮT QUÃNG (Interval / HIIT)
-// =============================================================================
-
-enum _PhaTapLuyen { chuanBi, lamViec, nghi, xongHet }
-
-class _TabNgatQuang extends StatefulWidget {
-  const _TabNgatQuang();
-  @override
-  State<_TabNgatQuang> createState() => _TabNgatQuangState();
-}
-
-class _TabNgatQuangState extends State<_TabNgatQuang> {
-  int _soHiepDat = 5;
-  int _giayLamViecDat = 30;
-  int _giayNghiDat = 15;
-
-  // ignore: unused_field
-  bool _dangChay = false;
-  _PhaTapLuyen _phaHienTai = _PhaTapLuyen.chuanBi;
-  int _hiepHienTai = 1;
-  DateTime? _thoiDiemKetThucPha;
-  Timer? _timer;
-
-  Duration get _conLaiTrongPha {
-    if (_thoiDiemKetThucPha == null) return Duration.zero;
-    final d = _thoiDiemKetThucPha!.difference(DateTime.now());
-    return d.isNegative ? Duration.zero : d;
-  }
-
-  void _batDau() {
-    HapticFeedback.mediumImpact();
-    setState(() {
-      _dangChay = true;
-      _hiepHienTai = 1;
-      _phaHienTai = _PhaTapLuyen.lamViec;
-      _thoiDiemKetThucPha = DateTime.now().add(
-        Duration(seconds: _giayLamViecDat),
+        ),
       );
     });
-    _timer = Timer.periodic(
-      const Duration(milliseconds: 200),
-      (_) => _kiemTraChuyenPha(),
-    );
   }
 
-  /// Chuyển pha tự động khi hết giờ pha hiện tại - LÀM VIỆC -> NGHỈ -> (hiệp
-  /// tiếp theo) LÀM VIỆC -> ... cho tới khi hết đủ số hiệp đã đặt.
-  void _kiemTraChuyenPha() {
-    if (!mounted || _thoiDiemKetThucPha == null) return;
-    if (DateTime.now().isBefore(_thoiDiemKetThucPha!)) {
-      setState(() {}); // chỉ để cập nhật đồng hồ đếm ngược hiển thị
-      return;
-    }
-    HapticFeedback.heavyImpact();
-    setState(() {
-      if (_phaHienTai == _PhaTapLuyen.lamViec) {
-        if (_hiepHienTai >= _soHiepDat) {
-          _ketThucBaiTap();
-          return;
-        }
-        _phaHienTai = _PhaTapLuyen.nghi;
-        _thoiDiemKetThucPha = DateTime.now().add(
-          Duration(seconds: _giayNghiDat),
-        );
-      } else {
-        _hiepHienTai++;
-        _phaHienTai = _PhaTapLuyen.lamViec;
-        _thoiDiemKetThucPha = DateTime.now().add(
-          Duration(seconds: _giayLamViecDat),
-        );
-      }
-    });
-  }
-
-  void _ketThucBaiTap() {
-    _timer?.cancel();
-    setState(() {
-      _phaHienTai = _PhaTapLuyen.xongHet;
-      _dangChay = false;
-    });
-  }
-
-  void _dungVaDatLai() {
-    HapticFeedback.lightImpact();
-    _timer?.cancel();
-    setState(() {
-      _dangChay = false;
-      _phaHienTai = _PhaTapLuyen.chuanBi;
-      _hiepHienTai = 1;
-      _thoiDiemKetThucPha = null;
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_phaHienTai == _PhaTapLuyen.chuanBi)
-      return SafeArea(child: _giaoDienCaiDat());
-    return SafeArea(child: _giaoDienDangTap());
-  }
-
-  Widget _giaoDienCaiDat() {
-    return Padding(
-      padding: const EdgeInsets.all(24),
+  Widget _stat(String title, String value) => Expanded(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Column(
         children: [
-          const SizedBox(height: 12),
-          const Text(
-            'Cài đặt bài luyện tập ngắt quãng (HIIT)',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-          ),
-          const SizedBox(height: 24),
-          _oCauHinhSo(
-            'Số hiệp',
-            _soHiepDat,
-            1,
-            50,
-            (v) => setState(() => _soHiepDat = v),
-          ),
-          const SizedBox(height: 16),
-          _oCauHinhSo(
-            'Thời gian làm việc (giây)',
-            _giayLamViecDat,
-            5,
-            600,
-            (v) => setState(() => _giayLamViecDat = v),
-            buoc: 5,
-          ),
-          const SizedBox(height: 16),
-          _oCauHinhSo(
-            'Thời gian nghỉ (giây)',
-            _giayNghiDat,
-            5,
-            300,
-            (v) => setState(() => _giayNghiDat = v),
-            buoc: 5,
-          ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Appearance.of(context).accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              'Tổng thời gian: ${_dinhDangThoiGian(Duration(seconds: _soHiepDat * (_giayLamViecDat + _giayNghiDat) - _giayNghiDat), coMili: false)}',
-              style: TextStyle(
-                color: Appearance.of(context).accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _batDau,
-              style: FilledButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: Appearance.of(context).primary,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              icon: const StudioIcon(Icons.play_arrow),
-              label: const Text('Bắt đầu luyện tập'),
-            ),
-          ),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(title, style: Theme.of(context).textTheme.bodySmall)),
+          const SizedBox(height: 5),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
         ],
       ),
-    );
+    ),
+  );
+
+  Widget _countdown() {
+    final done = _timer.elapsed(_now) >= _duration;
+    return _page('countdown', [
+      ValueListenableBuilder<int>(
+        valueListenable: _time,
+        builder: (_, now, child) {
+          final left = math.max(0, _duration - _timer.elapsed(now));
+          final deadline = DateTime.now().add(Duration(milliseconds: left));
+          final hour = deadline.hour.toString().padLeft(2, '0');
+          final minute = deadline.minute.toString().padLeft(2, '0');
+          return ClockFace(
+            progress: 1 - left / _duration,
+            label: done ? 'Hết giờ' : _timer.running ? 'Đang đếm' : _timer.active ? 'Tạm dừng' : 'Thời lượng',
+            value: formatClock(left),
+            detail: _timer.running
+                ? 'Kết thúc lúc $hour:$minute'
+                : _timer.active ? 'Tổng ${formatClock(_duration)}' : left >= 3600000 ? 'Giờ · Phút · Giây' : 'Phút · Giây',
+            icon: done ? Icons.check_circle_outline_rounded : Icons.notifications_none_rounded,
+            success: done,
+          );
+        },
+      ),
+      _controls(_timer, limit: _duration),
+      if (_alertFailed)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text('Chưa đặt được thông báo nền. Hãy giữ đồng hồ mở hoặc kiểm tra quyền thông báo và báo thức.'),
+        ),
+      if (!_timer.active || done)
+        UtilityPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Chọn nhanh', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 2,
+                children: [
+                  for (final minutes in [1, 3, 5, 10, 15, 30])
+                    ChoiceChip(
+                      label: Text('$minutes phút'),
+                      selected: _duration == minutes * 60000,
+                      showCheckmark: false,
+                      onSelected: (_) => _chooseLimit(minutes * 60000),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _customTime,
+                child: const Text('Tùy chỉnh thời gian', textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        )
+      else
+        Center(
+          child: OutlinedButton(
+            onPressed: _duration > _day - 60000 ? null : () {
+              if (_timer.elapsed(_now) >= _duration) {
+                _tick();
+                return;
+              }
+              _change(() => _extra += 60000, schedule: _timer.running);
+            },
+            child: const Text('+ 1 phút'),
+          ),
+        ),
+    ]);
   }
 
-  Widget _oCauHinhSo(
-    String nhan,
-    int giaTri,
-    int min,
-    int max,
-    ValueChanged<int> onChanged, {
-    int buoc = 1,
-  }) {
+  void _chooseLimit(int duration) {
+    _change(() {
+      _timer.reset();
+      _extra = 0;
+      _limit = duration;
+    });
+  }
+
+  Future<void> _customTime() async {
+    final duration = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => _DurationSheet(math.min(_day - 1000, _duration)),
+    );
+    if (duration != null && mounted) _chooseLimit(duration);
+  }
+
+  void _configure(IntervalPlan plan) {
+    _change(() {
+      _sets.reset();
+      _plan = plan;
+    });
+  }
+
+  Widget _interval() {
+    final done = _sets.elapsed(_now) >= _plan.total;
+    final theme = Theme.of(context);
+    return _page('interval', [
+      ValueListenableBuilder<int>(
+        valueListenable: _time,
+        builder: (_, now, child) {
+          final elapsed = _sets.elapsed(now);
+          final phase = _plan.at(elapsed);
+          final idle = !_sets.active;
+          return ClockFace(
+            progress: idle ? 0 : 1 - phase.left / phase.length,
+            label: done ? 'Hoàn tất' : idle ? 'Tổng thời gian'
+                : phase.resting ? 'Nghỉ' : 'Làm việc',
+            value: formatClock(idle ? _plan.total : phase.left),
+            detail: idle || done
+                ? '${_plan.rounds} hiệp  ·  ${formatClock(_plan.work * 1000)} / hiệp'
+                : '${_sets.running ? "" : "Tạm dừng  ·  "}Hiệp ${phase.round} / ${_plan.rounds}',
+            icon: done ? Icons.check_circle_outline_rounded
+                : phase.resting ? Icons.spa_outlined : Icons.bolt_rounded,
+            success: done || phase.resting,
+          );
+        },
+      ),
+      _controls(_sets, limit: _plan.total),
+      if (!_sets.active || done)
+        UtilityPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Chương trình', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final item in const [
+                    ('Nhanh', IntervalPlan()),
+                    ('Tabata', IntervalPlan(rounds: 8, work: 20, rest: 10)),
+                    ('Tập trung', IntervalPlan(rounds: 4, work: 1500, rest: 300)),
+                  ])
+                    ChoiceChip(
+                      label: Text(item.$1),
+                      showCheckmark: false,
+                      selected: _plan.rounds == item.$2.rounds &&
+                          _plan.work == item.$2.work && _plan.rest == item.$2.rest,
+                      onSelected: (_) => _configure(item.$2),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _stepper('Số hiệp', _plan.rounds, 1, 50, 1, (v) {
+                _configure(IntervalPlan(rounds: v, work: _plan.work, rest: _plan.rest));
+              }),
+              const Divider(),
+              _stepper('Làm việc', _plan.work, 5, 3600, 5, (v) {
+                _configure(IntervalPlan(rounds: _plan.rounds, work: v, rest: _plan.rest));
+              }),
+              const Divider(),
+              _stepper('Nghỉ', _plan.rest, 0, 1800, 5, (v) {
+                _configure(IntervalPlan(rounds: _plan.rounds, work: _plan.work, rest: v));
+              }),
+              const SizedBox(height: 8),
+              Text(
+                'Không tính thời gian nghỉ sau hiệp cuối.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        )
+      else
+        UtilityPanel(
+          child: ValueListenableBuilder<int>(
+            valueListenable: _time,
+            builder: (_, now, child) {
+              final elapsed = _sets.elapsed(now);
+              final phase = _plan.at(elapsed);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Còn lại ${formatClock(_plan.total - elapsed)}',
+                      style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(
+                    value: (elapsed / _plan.total).clamp(0.0, 1.0).toDouble(),
+                    minHeight: 7,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(phase.round == _plan.rounds ? 'Hiệp cuối cùng'
+                      : phase.resting || _plan.rest == 0
+                          ? 'Tiếp theo · Làm việc ${formatClock(_plan.work * 1000)}'
+                          : 'Tiếp theo · Nghỉ ${formatClock(_plan.rest * 1000)}'),
+                ],
+              );
+            },
+          ),
+        ),
+    ]);
+  }
+
+  Widget _stepper(String title, int value, int min, int max, int step, ValueChanged<int> set) {
+    final decrement = step == 1 ? 1 : value > 600 ? 60 : 5;
+    final increment = step == 1 ? 1 : value >= 600 ? 60 : 5;
     return Row(
       children: [
-        Expanded(child: Text(nhan)),
+        Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
         IconButton(
-          icon: const StudioIcon(Icons.remove_circle_outline),
-          onPressed:
-              giaTri > min
-                  ? () => onChanged((giaTri - buoc).clamp(min, max))
-                  : null,
+          tooltip: 'Giảm $title',
+          onPressed: value <= min ? null : () => set(math.max(min, value - decrement)),
+          icon: const Icon(Icons.remove_circle_outline),
         ),
         SizedBox(
-          width: 44,
-          child: Text(
-            '$giaTri',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          width: 68,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                step == 1 ? '$value' : formatClock(value * 1000),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           ),
         ),
         IconButton(
-          icon: const StudioIcon(Icons.add_circle_outline),
-          onPressed:
-              giaTri < max
-                  ? () => onChanged((giaTri + buoc).clamp(min, max))
-                  : null,
+          tooltip: 'Tăng $title',
+          onPressed: value >= max ? null : () => set(math.min(max, value + increment)),
+          icon: const Icon(Icons.add_circle_outline),
         ),
       ],
     );
   }
+}
 
-  Widget _giaoDienDangTap() {
-    if (_phaHienTai == _PhaTapLuyen.xongHet) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const StudioIcon(Icons.celebration, color: Colors.green, size: 64),
-            const SizedBox(height: 16),
-            const Text(
-              'Hoàn thành bài tập!',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              '$_soHiepDat hiệp đã xong',
-              style: TextStyle(color: context.mauChuPhu),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _dungVaDatLai,
-              style: FilledButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: Appearance.of(context).primary,
-              ),
-              child: const Text('Tập bài mới'),
-            ),
-          ],
-        ),
-      );
+class _DurationSheet extends StatefulWidget {
+  final int milliseconds;
+  const _DurationSheet(this.milliseconds);
+
+  @override
+  State<_DurationSheet> createState() => _DurationSheetState();
+}
+
+class _DurationSheetState extends State<_DurationSheet> {
+  late final List<TextEditingController> _parts;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = Duration(milliseconds: widget.milliseconds);
+    _parts = [
+      for (final v in [d.inHours, d.inMinutes % 60, d.inSeconds % 60])
+        TextEditingController(text: v.toString().padLeft(2, '0')),
+    ];
+  }
+
+  @override
+  void dispose() {
+    for (final c in _parts) {
+      c.dispose();
     }
+    super.dispose();
+  }
 
-    final laLamViec = _phaHienTai == _PhaTapLuyen.lamViec;
-    final mauNen =
-        laLamViec ? Appearance.of(context).primary : Colors.blue.shade700;
-    return Container(
-      color: mauNen,
-      width: double.infinity,
-      child: Center(
+  void _submit() {
+    final parts = _parts.map((c) => int.tryParse(c.text) ?? 0).toList();
+    if (parts[0] > 23 || parts[1] > 59 || parts[2] > 59) {
+      setState(() => _error = 'Giờ từ 0 đến 23, phút và giây từ 0 đến 59.');
+      return;
+    }
+    final ms = Duration(hours: parts[0], minutes: parts[1], seconds: parts[2]).inMilliseconds;
+    if (ms == 0) {
+      setState(() => _error = 'Vui lòng chọn ít nhất 1 giây.');
+      return;
+    }
+    Navigator.pop(context, ms);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 24, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              laLamViec ? 'LÀM VIỆC' : 'NGHỈ',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Hiệp $_hiepHienTai/$_soHiepDat',
-              style: const TextStyle(color: Colors.white70, fontSize: 15),
-            ),
+            Text('Thời gian đếm ngược', style: theme.textTheme.titleLarge),
             const SizedBox(height: 20),
-            Text(
-              _dinhDangThoiGian(_conLaiTrongPha, coMili: false),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 64,
-                fontWeight: FontWeight.bold,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+            Row(
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _parts[i],
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge,
+                      textInputAction: i == 2 ? TextInputAction.done : TextInputAction.next,
+                      onSubmitted: i == 2 ? (_) => _submit() : null,
+                      onTap: () {
+                        _parts[i].selection = TextSelection(baseOffset: 0, extentOffset: _parts[i].text.length);
+                      },
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: theme.colorScheme.surfaceContainerHighest,
+                        labelText: const ['Giờ', 'Phút', 'Giây'][i],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 32),
-            OutlinedButton.icon(
-              onPressed: _dungVaDatLai,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
               ),
-              icon: const StudioIcon(Icons.stop),
-              label: const Text('Dừng bài tập'),
-            ),
+            const SizedBox(height: 20),
+            FilledButton(onPressed: _submit, child: const Text('Áp dụng')),
           ],
         ),
       ),

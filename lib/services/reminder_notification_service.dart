@@ -119,6 +119,44 @@ class ReminderNotificationService {
     }
   }
 
+  /// Hẹn giờ dùng kênh riêng, không kèm các thao tác của tin nhắn chat.
+  /// Tuần tự hóa để lệnh tạm dừng không bị ghi đè bởi lệnh đặt trước đó.
+  static Future<bool> _timerQueue = Future.value(true);
+
+  static Future<bool> henGio(int id, DateTime? deadline) {
+    return _timerQueue = _timerQueue.then((_) async {
+      try {
+        await khoiTao();
+        if (!_daKhoiTao) return false;
+        final android = _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        if (android == null) return false;
+        await _plugin.cancel(id);
+        if (deadline == null) return true;
+        if (await android.areNotificationsEnabled() != true ||
+            !deadline.isAfter(DateTime.now())) return false;
+        await _plugin.zonedSchedule(
+          id,
+          'Đã hết giờ',
+          'Đồng hồ đếm ngược đã hoàn tất.',
+          tz.TZDateTime.from(deadline, tz.local),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'vkv_timer', 'Đồng hồ hẹn giờ',
+              importance: Importance.high, priority: Priority.high,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
+  }
+
   /// Hủy lịch nhắc hẹn (nếu tin nhắn bị thu hồi/xóa) - TỰ BẮT LỖI, lý do
   /// tương tự datLich() ở trên.
   static Future<void> huyLich(int messageId) async {

@@ -1,14 +1,5 @@
 import 'dart:math' as math;
 
-/// Bộ phân tích cú pháp + tính giá trị biểu thức toán học kiểu
-/// "recursive descent parser" - tự viết thuần Dart, KHÔNG dùng thư viện
-/// ngoài (tránh rủi ro phụ thuộc). Đảm bảo ĐÚNG thứ tự ưu tiên phép tính
-/// chuẩn PEMDAS: Ngoặc () -> Hàm/Lũy thừa (sin, cos, ^, √) -> Nhân/Chia
-/// -> Cộng/Trừ, xử lý ĐÚNG cả dấu trừ đứng trước số âm (unary minus).
-///
-/// Ký hiệu chấp nhận trong biểu thức đầu vào (đã chuẩn hóa từ bàn phím máy
-/// tính trước khi gọi): + - × ÷ ^ √ ( ) sin cos tan log ln % và số thập
-/// phân dùng dấu CHẤM (người gọi tự đổi dấu phẩy sang chấm trước khi tính).
 class BieuThucToanException implements Exception {
   final String thongBao;
   BieuThucToanException(this.thongBao);
@@ -16,181 +7,243 @@ class BieuThucToanException implements Exception {
   String toString() => thongBao;
 }
 
+/// Parser for the calculator. Limiting input also bounds recursion when
+/// evaluating nested parentheses, unary signs and right-associative powers.
 class BieuThucToan {
-  final String _bieuThuc;
-  int _viTri = 0;
+  static const maxLength = 180;
+  final String _text;
+  int _pos = 0;
+  BieuThucToan(this._text);
 
-  BieuThucToan(this._bieuThuc);
-
-  /// Điểm vào duy nhất - tính giá trị 1 biểu thức, ném lỗi rõ ràng nếu sai
-  /// cú pháp (thiếu ngoặc, chia cho 0, biểu thức rỗng...) để giao diện hiện
-  /// thông báo "Lỗi cú pháp" thay vì crash hoặc hiện NaN khó hiểu.
   static double tinh(String bieuThuc) {
-    final b = bieuThuc.trim();
-    if (b.isEmpty) return 0;
-    final parser = BieuThucToan(b);
-    final ketQua = parser._boPhauThuc();
-    parser._boTrangTrong();
-    if (parser._viTri < parser._bieuThuc.length) {
-      throw BieuThucToanException('Biểu thức không hợp lệ (dư ký tự tại vị trí ${parser._viTri}).');
+    final text = bieuThuc.trim().replaceAll(',', '.').replaceAll('−', '-');
+    if (text.isEmpty) return 0;
+    if (text.length > maxLength) {
+      throw BieuThucToanException('Biểu thức quá dài.');
     }
-    if (ketQua.isNaN || ketQua.isInfinite) {
-      throw BieuThucToanException('Kết quả không xác định.');
+    final parser = BieuThucToan(text);
+    final value = parser._sum();
+    parser._spaces();
+    if (parser._pos != text.length) {
+      throw BieuThucToanException('Kiểm tra ký tự thứ ${parser._pos + 1}.');
     }
-    return ketQua;
+    return _finite(value);
   }
 
-  void _boTrangTrong() {
-    while (_viTri < _bieuThuc.length && _bieuThuc[_viTri] == ' ') _viTri++;
-  }
-
-  bool _khop(String ky) {
-    _boTrangTrong();
-    if (_viTri < _bieuThuc.length && _bieuThuc[_viTri] == ky) {
-      _viTri++;
-      return true;
+  static double _finite(double value) {
+    if (!value.isFinite) {
+      throw BieuThucToanException('Kết quả vượt giới hạn hoặc không xác định.');
     }
-    return false;
+    return value;
   }
 
-  /// Mức 1 (thấp nhất): Cộng, Trừ - trái sang phải
-  double _boPhauThuc() {
-    var ketQua = _boNhanChia();
+  void _spaces() {
+    while (_pos < _text.length && _text[_pos] == ' ') {
+      _pos++;
+    }
+  }
+
+  bool _take(String token) {
+    _spaces();
+    if (!_text.startsWith(token, _pos)) return false;
+    _pos += token.length;
+    return true;
+  }
+
+  // Standard pocket calculator convention. Only a standalone percentage
+  // after + or - is relative to the subtotal. 10% × 5 is a normal product.
+  static final _percent = RegExp(r'^[+\-]?\s*(?:\d+(?:\.\d*)?|\.\d+)\s*%$');
+  double _sum() {
+    var total = _product();
     while (true) {
-      if (_khop('+')) {
-        ketQua += _boNhanChia();
-      } else if (_khop('-')) {
-        ketQua -= _boNhanChia();
-      } else {
-        break;
+      final minus = _take('-');
+      if (!minus && !_take('+')) return total;
+      final start = _pos;
+      var amount = _product();
+      if (_percent.hasMatch(_text.substring(start, _pos).trim())) {
+        amount *= total;
       }
+      total = _finite(minus ? total - amount : total + amount);
     }
-    return ketQua;
   }
 
-  /// Mức 2: Nhân, Chia - trái sang phải, ưu tiên CAO HƠN cộng/trừ
-  double _boNhanChia() {
-    var ketQua = _boDonVi();
+  double _product() {
+    var result = _signed();
     while (true) {
-      if (_khop('×') || _khop('*')) {
-        ketQua *= _boDonVi();
-      } else if (_khop('÷') || _khop('/')) {
-        final b = _boDonVi();
-        if (b == 0) throw BieuThucToanException('Không thể chia cho 0.');
-        ketQua /= b;
-      } else {
-        break;
-      }
-    }
-    return ketQua;
-  }
-
-  /// Mức 3: Dấu (+/-) đứng TRƯỚC số (unary) - VD -5, -(3+2). Đặt Ở GIỮA
-  /// nhân/chia và lũy thừa (KHÔNG đặt dưới lũy thừa) để "-2^2" tính ĐÚNG
-  /// chuẩn toán học = -(2^2) = -4 (dấu trừ áp dụng SAU KHI đã tính lũy thừa
-  /// của toàn bộ phần còn lại) - khớp hành vi máy tính khoa học thật, và
-  /// cũng khớp Python/JavaScript (`-2**2` = -4 ở cả 2 ngôn ngữ này).
-  double _boDonVi() {
-    if (_khop('-')) return -_boDonVi();
-    if (_khop('+')) return _boDonVi();
-    return _boLuyThua();
-  }
-
-  /// Mức 4: Lũy thừa (^) - PHẢI sang trái (2^3^2 = 2^(3^2) theo chuẩn toán
-  /// học), ưu tiên CAO HƠN dấu unary. Vế phải gọi lại _boDonVi() (không
-  /// phải _boLuyThua()) để vừa giữ tính kết hợp phải, vừa cho phép số mũ âm
-  /// viết tắt không cần ngoặc (VD "2^-2" = 0.25).
-  double _boLuyThua() {
-    final goc = _boHauTo();
-    if (_khop('^')) {
-      final soMu = _boDonVi();
-      return math.pow(goc, soMu).toDouble();
-    }
-    return goc;
-  }
-
-  /// Mức 5: Hậu tố % (phần trăm) - áp dụng NGAY SAU 1 số/biểu thức con,
-  /// nghĩa là "chia cho 100" (VD 50% = 0.5).
-  double _boHauTo() {
-    var ketQua = _boHam();
-    while (_khop('%')) {
-      ketQua /= 100;
-    }
-    return ketQua;
-  }
-
-  /// Mức 6: Hàm khoa học (sin, cos, tan, log, ln, sqrt/√) - nhận đúng 1
-  /// tham số trong ngoặc theo SAU tên hàm. Góc lượng giác tính theo ĐỘ (°)
-  /// cho quen thuộc với người dùng phổ thông (không phải radian).
-  double _boHam() {
-    for (final ten in ['sin', 'cos', 'tan', 'log', 'ln', 'sqrt']) {
-      if (_bieuThuc.startsWith(ten, _viTri)) {
-        _viTri += ten.length;
-        final thamSo = _boThamSoHam();
-        switch (ten) {
-          case 'sin':
-            return math.sin(thamSo * math.pi / 180);
-          case 'cos':
-            return math.cos(thamSo * math.pi / 180);
-          case 'tan':
-            final goc = thamSo % 180;
-            if (goc == 90 || goc == -90) throw BieuThucToanException('tan không xác định tại 90°.');
-            return math.tan(thamSo * math.pi / 180);
-          case 'log':
-            if (thamSo <= 0) throw BieuThucToanException('log chỉ tính được với số dương.');
-            return math.log(thamSo) / math.ln10;
-          case 'ln':
-            if (thamSo <= 0) throw BieuThucToanException('ln chỉ tính được với số dương.');
-            return math.log(thamSo);
-          case 'sqrt':
-            if (thamSo < 0) throw BieuThucToanException('Không tính được căn bậc hai của số âm.');
-            return math.sqrt(thamSo);
+      if (_take('×') || _take('*')) {
+        result = _finite(result * _signed());
+      } else if (_take('÷') || _take('/')) {
+        final divisor = _signed();
+        if (divisor == 0) {
+          throw BieuThucToanException('Không thể chia cho 0.');
         }
+        result = _finite(result / divisor);
+      } else {
+        return result;
       }
     }
-    if (_khop('√')) {
-      final thamSo = _boThamSoHam();
-      if (thamSo < 0) throw BieuThucToanException('Không tính được căn bậc hai của số âm.');
-      return math.sqrt(thamSo);
-    }
-    // KHÔNG phải tên hàm nào cả -> đây là "lá" thật sự của cây cú pháp (số
-    // hoặc biểu thức trong ngoặc) - gọi THẲNG _boSo(), TUYỆT ĐỐI không được
-    // gọi lại _boDonVi()/_boHauTo() ở đây vì sẽ tạo VÒNG LẶP VÔ HẠN (các hàm
-    // đó gọi ngược lại chính _boHam() này).
-    return _boSo();
   }
 
-  /// Tham số của 1 hàm khoa học: chấp nhận CẢ 2 dạng "sin(30)" (có ngoặc,
-  /// cho phép biểu thức phức tạp bên trong) LẪN "sin30" hoặc "sin-30" (không
-  /// ngoặc, quen thuộc khi bấm liên tiếp trên máy tính điện thoại - chỉ nhận
-  /// đúng 1 số đơn, không lồng thêm phép tính, để tránh mơ hồ khi không có
-  /// ngoặc phân định rõ ràng).
-  double _boThamSoHam() {
-    if (_khop('(')) {
-      final ketQua = _boPhauThuc();
-      if (!_khop(')')) throw BieuThucToanException('Thiếu dấu ngoặc đóng ")".');
-      return ketQua;
-    }
-    if (_khop('-')) return -_boSo();
-    return _boSo();
+  double _signed() {
+    if (_take('-')) return -_signed();
+    if (_take('+')) return _signed();
+    var base = _atom();
+    if (_take('%')) base /= 100;
+    if (_take('^')) base = _finite(math.pow(base, _signed()).toDouble());
+    return base;
   }
 
-  /// Mức 7 (cao nhất - "lá" của cây cú pháp): Số hoặc biểu thức trong ngoặc.
-  double _boSo() {
-    if (_khop('(')) {
-      final ketQua = _boPhauThuc();
-      if (!_khop(')')) throw BieuThucToanException('Thiếu dấu ngoặc đóng ")".');
-      return ketQua;
+  double _atom() {
+    if (_take('(')) return _argument();
+    for (final fn in const ['sin', 'cos', 'tan', 'log', 'ln', 'sqrt', '√']) {
+      if (!_take(fn)) continue;
+      final x = _take('-') ? -_number() : _take('(') ? _argument() : _number();
+      if (fn == 'log' || fn == 'ln') {
+        if (x <= 0) throw BieuThucToanException('$fn cần số dương.');
+        return math.log(x) / (fn == 'ln' ? 1 : math.ln10);
+      }
+      if (fn == 'sqrt' || fn == '√') {
+        if (x < 0) throw BieuThucToanException('Không thể lấy căn số âm.');
+        return math.sqrt(x);
+      }
+      // Handle cardinal angles exactly, without reducing tiny values to zero.
+      final degrees = x.remainder(360.0);
+      final rad = degrees * math.pi / 180;
+      if (fn == 'sin') return degrees % 180 == 0 ? 0 : math.sin(rad);
+      if (fn == 'cos') return degrees % 180 == 90 ? 0 : math.cos(rad);
+      if (degrees % 180 == 90) {
+        throw BieuThucToanException('tan không xác định ở góc này.');
+      }
+      return degrees % 180 == 0 ? 0 : math.tan(rad);
     }
-    final batDau = _viTri;
-    while (_viTri < _bieuThuc.length && (_soLaChuSo(_bieuThuc[_viTri]) || _bieuThuc[_viTri] == '.')) {
-      _viTri++;
-    }
-    if (_viTri == batDau) {
-      throw BieuThucToanException('Biểu thức không hợp lệ tại vị trí $_viTri.');
-    }
-    return double.parse(_bieuThuc.substring(batDau, _viTri));
+    return _number();
   }
 
-  bool _soLaChuSo(String ky) => ky.codeUnitAt(0) >= 48 && ky.codeUnitAt(0) <= 57;
+  double _argument() {
+    final result = _sum();
+    if (!_take(')')) throw BieuThucToanException('Thiếu dấu ngoặc đóng.');
+    return result;
+  }
+
+  static final _numeric = RegExp(r'(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?');
+  double _number() {
+    if (_take('π')) return math.pi;
+    final match = _numeric.matchAsPrefix(_text, _pos);
+    if (match == null) {
+      throw BieuThucToanException('Cần một số ở vị trí ${_pos + 1}.');
+    }
+    _pos = match.end;
+    return _finite(double.parse(match[0]!));
+  }
+}
+
+/// Preserve both very small and exponential values when chaining calculations.
+String formatCalculation(double number) {
+  if (number == 0) return '0';
+  if (number.abs() < 1e16 && number == number.truncateToDouble()) {
+    return number.toStringAsFixed(0);
+  }
+  final rounded = double.parse(number.toStringAsPrecision(15));
+  final value = rounded.isFinite ? rounded : number;
+  return value.toString().replaceFirst(RegExp(r'\.0$'), '');
+}
+
+typedef Calculation = ({String formula, String value});
+
+/// One in-memory session. There is no history persisted on shared devices.
+class CalculatorPad {
+  final List<Calculation> history = [];
+  String expression = '';
+  String? result;
+  String? lastFormula;
+  String? error;
+
+  int get _missing => '('.allMatches(expression).length - ')'.allMatches(expression).length;
+  static final _functions = RegExp(r'(?:sin|cos|tan|log|ln|√)\($');
+  static final _numericEnd = RegExp(r'[0-9.π%)]$');
+  static final _operators = RegExp(r'[+×÷^\-]$');
+
+  void recall(Calculation item) {
+    error = null;
+    lastFormula = item.formula;
+    expression = item.value;
+    result = item.value;
+  }
+
+  void clear() {
+    expression = '';
+    result = lastFormula = error = null;
+  }
+
+  void press(String key) {
+    error = null;
+    if (key == 'AC') return clear();
+    if (key == '=') {
+      if (expression.isEmpty || lastFormula != null) return;
+      final completed = expression + ')' * _missing;
+      try {
+        final value = formatCalculation(BieuThucToan.tinh(completed));
+        final item = (formula: completed, value: value);
+        history.insert(0, item);
+        if (history.length > 100) history.removeLast();
+        recall(item);
+      } on BieuThucToanException catch (e) {
+        error = e.thongBao;
+      }
+      return;
+    }
+
+    final isDigit = RegExp(r'^[0-9]$').hasMatch(key);
+    final isFunction = const ['sin', 'cos', 'tan', 'log', 'ln', '√'].contains(key);
+    final startsValue = isDigit || key == '.' || key == '(' || key == 'π' || isFunction;
+    if (lastFormula != null && startsValue) clear();
+    lastFormula = null;
+    final hasNumber = _numericEnd.hasMatch(expression);
+    var next = expression;
+    if (key == '⌫') {
+      if (expression.isEmpty) return;
+      // Remove the function call atomically, never leave "si" or "co".
+      next = _functions.hasMatch(expression)
+          ? expression.replaceFirst(_functions, '')
+          : expression.substring(0, expression.length - 1);
+    } else if (startsValue) {
+      if (hasNumber && (isFunction || key == '(' || key == 'π' ||
+          RegExp(r'[π%)]$').hasMatch(expression))) {
+        next += '×';
+      }
+      if (key == '.') {
+        if (RegExp(r'\.[0-9]*$').hasMatch(next)) return;
+        if (!_numericEnd.hasMatch(next)) next += '0';
+      }
+      next += isFunction ? '$key(' : key;
+    } else if (_operators.hasMatch(key)) {
+      if (next.isEmpty || next.endsWith('(')) {
+        if (key != '-') return;
+      } else if (_operators.hasMatch(next)) {
+        // A negative right operand is allowed after a product or power.
+        final negative = key == '-' && RegExp(r'[×÷^]$').hasMatch(next);
+        if (RegExp(r'(^|\(|[×÷^])-$').hasMatch(next)) return;
+        if (!negative) next = next.substring(0, next.length - 1);
+      }
+      next += key;
+    } else if (key == '%' && hasNumber && !next.endsWith('%')) {
+      next += key;
+    } else if (key == ')' && hasNumber && _missing > 0) {
+      next += key;
+    } else {
+      return;
+    }
+    if (next.length + '('.allMatches(next).length - ')'.allMatches(next).length >
+        BieuThucToan.maxLength) {
+      error = 'Biểu thức quá dài.';
+      return;
+    }
+    expression = next;
+    try {
+      result = next.isEmpty ? null : formatCalculation(BieuThucToan.tinh(next));
+    } on BieuThucToanException {
+      // An incomplete expression has no preview. '=' shows the exact error.
+      result = null;
+    }
+  }
 }

@@ -1,17 +1,15 @@
-/// 1 ghi chú kiểu "Ghi chú" của iOS - hỗ trợ CHỮ, NÉT VẼ TAY (ảnh PNG lưu
-/// trên máy), và GHI ÂM (file audio lưu trên máy). Lưu HOÀN TOÀN OFFLINE,
-/// không đồng bộ server - phù hợp ghi chú cá nhân nhanh, riêng tư.
+/// Ghi chú cá nhân lưu trên thiết bị. Các trường mới đều có giá trị mặc định
+/// để đọc được sổ và các bản sao lưu từ 1.4.1.
 class GhiChuTuDo {
-  final int id; // dùng timestamp lúc tạo làm ID duy nhất
-  String tieuDe;
-  String noiDung;
-  String? duongDanVeTay; // đường dẫn file PNG nét vẽ tay (null = chưa có)
-  String? duongDanGhiAm; // đường dẫn file ghi âm .m4a (null = chưa có)
-  int? giayGhiAm; // thời lượng ghi âm (giây) - hiện cho người dùng biết trước khi bấm nghe
-  final DateTime ngayTao;
-  DateTime ngayCapNhat;
+  final int id;
+  final String tieuDe, noiDung;
+  final String? duongDanVeTay, duongDanGhiAm;
+  final int? giayGhiAm;
+  final DateTime ngayTao, ngayCapNhat;
+  final bool ghim, daXoa;
+  final String? ngayLich;
 
-  GhiChuTuDo({
+  const GhiChuTuDo({
     required this.id,
     this.tieuDe = '',
     this.noiDung = '',
@@ -20,38 +18,77 @@ class GhiChuTuDo {
     this.giayGhiAm,
     required this.ngayTao,
     required this.ngayCapNhat,
+    this.ghim = false,
+    this.daXoa = false,
+    this.ngayLich,
   });
 
   bool get coVeTay => duongDanVeTay != null;
   bool get coGhiAm => duongDanGhiAm != null;
+  bool get rong => tieuDe.trim().isEmpty && noiDung.trim().isEmpty && !coVeTay && !coGhiAm;
 
-  /// Tiêu đề hiển thị trong danh sách - nếu chưa đặt tiêu đề riêng, lấy dòng
-  /// đầu tiên của nội dung (giống cách iOS Notes tự đặt tên).
   String get tieuDeHienThi {
     if (tieuDe.trim().isNotEmpty) return tieuDe.trim();
-    final dongDau = noiDung.trim().split('\n').firstWhere((d) => d.trim().isNotEmpty, orElse: () => '');
-    return dongDau.isNotEmpty ? dongDau : '(Ghi chú trống)';
+    if (noiDung.trim().isNotEmpty) return noiDung.trim().split('\n').first.trim();
+    return coGhiAm ? 'Bản ghi âm' : coVeTay ? 'Bản vẽ tay' : 'Chưa đặt tên';
   }
 
-  factory GhiChuTuDo.fromJson(Map<String, dynamic> j) => GhiChuTuDo(
-        id: j['id'],
-        tieuDe: j['tieu_de'] ?? '',
-        noiDung: j['noi_dung'] ?? '',
-        duongDanVeTay: j['duong_dan_ve_tay'],
-        duongDanGhiAm: j['duong_dan_ghi_am'],
-        giayGhiAm: j['giay_ghi_am'],
-        ngayTao: DateTime.tryParse(j['ngay_tao'] ?? '') ?? DateTime.now(),
-        ngayCapNhat: DateTime.tryParse(j['ngay_cap_nhat'] ?? '') ?? DateTime.now(),
-      );
+  static String ngay(DateTime d) => d.toIso8601String().split('T').first;
+  static String boDau(String s) {
+    const groups = {
+      'a': 'áàảãạăắằẳẵặâấầẩẫậ',
+      'e': 'éèẻẽẹêếềểễệ',
+      'i': 'íìỉĩị',
+      'o': 'óòỏõọôốồổỗộơớờởỡợ',
+      'u': 'úùủũụưứừửữự',
+      'y': 'ýỳỷỹỵ',
+      'd': 'đ',
+    };
+    var value = s.trim().toLowerCase().replaceAll(RegExp(r'[\u0300-\u036f]'), '');
+    groups.forEach((key, chars) {
+      value = value.replaceAll(RegExp('[$chars]'), key);
+    });
+    return value;
+  }
+
+  factory GhiChuTuDo.fromJson(Map<String, dynamic> j) {
+    final day = j['ngay_lich'] as String?;
+    if (day != null && (DateTime.tryParse(day) == null || ngay(DateTime.parse(day)) != day)) {
+      throw const FormatException('Ngày gắn ghi chú không hợp lệ');
+    }
+    return GhiChuTuDo(
+      id: j['id'] as int,
+      tieuDe: j['tieu_de'] ?? '',
+      noiDung: j['noi_dung'] ?? '',
+      duongDanVeTay: j['duong_dan_ve_tay'],
+      duongDanGhiAm: j['duong_dan_ghi_am'],
+      giayGhiAm: j['giay_ghi_am'],
+      ngayTao: DateTime.parse(j['ngay_tao']),
+      ngayCapNhat: DateTime.parse(j['ngay_cap_nhat']),
+      ghim: j['ghim'] ?? false,
+      daXoa: j['da_xoa'] ?? false,
+      ngayLich: day,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'tieu_de': tieuDe,
-        'noi_dung': noiDung,
-        'duong_dan_ve_tay': duongDanVeTay,
-        'duong_dan_ghi_am': duongDanGhiAm,
-        'giay_ghi_am': giayGhiAm,
-        'ngay_tao': ngayTao.toIso8601String(),
-        'ngay_cap_nhat': ngayCapNhat.toIso8601String(),
-      };
+    'id': id,
+    'tieu_de': tieuDe,
+    'noi_dung': noiDung,
+    'duong_dan_ve_tay': duongDanVeTay,
+    'duong_dan_ghi_am': duongDanGhiAm,
+    'giay_ghi_am': giayGhiAm,
+    'ngay_tao': ngayTao.toIso8601String(),
+    'ngay_cap_nhat': ngayCapNhat.toIso8601String(),
+    'ghim': ghim,
+    'da_xoa': daXoa,
+    'ngay_lich': ngayLich,
+  };
+
+  GhiChuTuDo trangThai({bool? ghim, bool? daXoa}) => GhiChuTuDo.fromJson({
+    ...toJson(),
+    if (ghim != null) 'ghim': ghim,
+    if (daXoa != null) 'da_xoa': daXoa,
+    'ngay_cap_nhat': DateTime.now().toIso8601String(),
+  });
 }
