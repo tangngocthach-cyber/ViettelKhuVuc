@@ -3,7 +3,9 @@
 function vkv_module_start(string $key, string $title, string $icon): void {
     global $pdo;
     $signed = is_customer_logged_in();
-    $embedded = ($_GET['app'] ?? null) === '1';
+    // Older mobile builds establish an app session but send no URL flags.
+    $embedded = ($_GET['app'] ?? null) === '1' ||
+        (!isset($_GET['app']) && $signed && ($_SESSION['platform'] ?? '') === 'app');
     $theme = ($_GET['giao_dien'] ?? '') === 'toi' ? 'dark' : 'light';
     $exam = in_array($key, ['exams','exam','results'], true);
     $active = ['lesson'=>'courses','exam'=>'exams','results'=>'exams','reader'=>'library'][$key] ?? $key;
@@ -28,7 +30,11 @@ function vkv_module_start(string $key, string $title, string $icon): void {
     ?>
     <script>
     document.documentElement.classList.add('vm-page'<?= $embedded ? ",'vm-app'" : '' ?>);
-    <?php if ($embedded): ?>document.documentElement.dataset.theme = '<?= $theme ?>';<?php endif ?>
+    <?php if ($embedded && isset($_GET['giao_dien'])): ?>
+    document.documentElement.dataset.theme = '<?= $theme ?>';
+    <?php elseif ($embedded): ?>
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+    <?php endif ?>
     </script>
     <link rel="stylesheet" href="/assets/css/vkv-modules.css?v=20261223.1">
     <script src="/assets/js/vkv-modules.js?v=20261223.1" defer></script>

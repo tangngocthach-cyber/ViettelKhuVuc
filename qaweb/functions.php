@@ -9,6 +9,7 @@ date_default_timezone_set('Asia/Ho_Chi_Minh');
 $qaRole = $_SERVER['HTTP_X_QA_ROLE'] ?? 'guest';
 $_SESSION = match ($qaRole) {
     'staff' => ['customer_id'=>1],
+    'old-app' => ['customer_id'=>1, 'platform'=>'app'],
     'restricted' => ['customer_id'=>2],
     'empty' => ['customer_id'=>3],
     default => [],

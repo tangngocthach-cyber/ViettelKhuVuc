@@ -92,6 +92,14 @@ async function verifyAccess() {
     assert.match(missing.text, /Không tìm thấy chứng chỉ/);
     assert.doesNotMatch(missing.text, /Học viên thử nghiệm/);
   });
+  await check('Bản ứng dụng cũ dùng phiên app, chỉ thu gọn thanh web khi nhúng', async () => {
+    for (const route of [routes.sales, routes.certificates, routes.tools, routes.library]) {
+      const legacy = await request(route, 'old-app');
+      const web = await request(route);
+      assert.match(legacy.text, /classList.add\('vm-page','vm-app'\)/);
+      assert.doesNotMatch(web.text, /classList.add\('vm-page','vm-app'\)/);
+    }
+  });
   await check('Bộ lọc PHP khi tắt JavaScript', async () => {
     const library = await request(routes.library + '?q=bang+doi+chieu&type=excel');
     assert.match(library.text, /data-vf-count>1<\/strong>/);
