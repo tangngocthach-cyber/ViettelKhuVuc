@@ -12,6 +12,7 @@ import '../appearance.dart';
 import 'dart:io';
 import '../models/chat_models.dart';
 import '../models/sticker.dart';
+import 'vkv_stickers.dart';
 import '../theme.dart';
 import '../utils/an_toan.dart';
 import 'chat_ai_ui.dart';
@@ -307,6 +308,9 @@ class MessageBubble extends StatelessWidget {
     }
     // ---- Tin nhắn STICKER - hiện dạng thẻ emoji lớn, KHÔNG có bong bóng nền
     // như tin nhắn chữ thông thường (giống cách sticker hiển thị trong Zalo).
+    final mia = message.loai == 'text' && !message.daThuHoi
+        ? VkvStickers.parse(message.noiDung ?? '')
+        : null;
     final sticker =
         message.loai == 'text' && !message.daThuHoi
             ? Sticker.giaiMa(message.noiDung)
@@ -451,7 +455,29 @@ class MessageBubble extends StatelessWidget {
                                 : CrossAxisAlignment.start,
                         children: [
                           if (message.replyTo != null) _khungTrichDan(context),
-                          _noiDungBongBong(context),
+                          if (mia != null)
+                            Column(
+                              children: [
+                                VkvSticker(id: mia.id, size: 116),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: context.mauNenThe.withValues(alpha: .94),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    mia.label,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: context.mauChuChinh,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            _noiDungBongBong(context),
                         ],
                       ),
                       if (message.tongSoReaction > 0) _huyHieuReaction(context),
@@ -516,7 +542,7 @@ class MessageBubble extends StatelessWidget {
             ),
           ),
           Text(
-            message.replyTo!.noiDung,
+            VkvStickers.parse(message.replyTo!.noiDung)?.label ?? message.replyTo!.noiDung,
             style: TextStyle(fontSize: 12, color: context.mauChuPhu),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

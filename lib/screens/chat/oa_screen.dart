@@ -1,5 +1,6 @@
 import '../../widgets/studio_icon.dart';
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
@@ -10,10 +11,65 @@ import '../../services/chat_service.dart';
 import '../../theme.dart';
 import 'chat_detail_screen.dart';
 import 'oa_bai_screen.dart';
+import 'oa_interactions.dart';
 
 /// OA VIETTEL VĨNH HƯNG – trang tài khoản chính thức giống OA Zalo / Tammi:
 /// ảnh bìa, hồ sơ, nút Nhắn tin, bảng tin (dữ liệu tin tức website dựng lại bằng giao diện gốc của app,
 /// KHÔNG nhúng trang web), lọc chuyên mục, tìm kiếm, cuộn vô hạn.
+class OaFeedFrame extends StatelessWidget {
+  final String title;
+  final Widget child;
+  const OaFeedFrame({super.key, required this.title, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.laCheDoToi
+        ? const Color(0xFF0F1115)
+        : const Color(0xFFF4F5F7),
+    appBar: AppBar(
+      toolbarHeight: 52,
+      backgroundColor: Appearance.of(context).primary,
+      foregroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
+    ),
+    body: SafeArea(top: false, child: child),
+  );
+}
+
+/// The banner sits below the navigation bar and keeps its original dimensions.
+class OaCover extends StatelessWidget {
+  final ImageProvider image;
+  const OaCover({super.key, required this.image});
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.mauNenThe,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 980),
+        child: Image(
+          image: image,
+          width: double.infinity,
+          fit: BoxFit.contain,
+          semanticLabel: 'Ảnh bìa OA',
+          frameBuilder: (_, child, frame, __) => frame == null
+              ? const LinearProgressIndicator(minHeight: 2)
+              : child,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  );
+}
+
 class OaScreen extends StatefulWidget {
   const OaScreen({super.key});
 
@@ -33,6 +89,8 @@ class _OaScreenState extends State<OaScreen> {
   final _cuon = ScrollController();
   final _timCtrl = TextEditingController();
   Timer? _hoanTim;
+  final _interactions = OaInteractions();
+  int _query = 0;
 
   @override
   void initState() {
@@ -47,6 +105,7 @@ class _OaScreenState extends State<OaScreen> {
 
   @override
   void dispose() {
+    _interactions.dispose();
     _cuon.dispose();
     _timCtrl.dispose();
     _hoanTim?.cancel();
@@ -54,7 +113,10 @@ class _OaScreenState extends State<OaScreen> {
   }
 
   Future<void> _tai() async {
+    final query = ++_query;
     setState(() {
+      _dangTaiThem = false;
+      _conNua = false;
       _dangTai = _bai.isEmpty;
       _loi = null;
     });
@@ -64,7 +126,8 @@ class _OaScreenState extends State<OaScreen> {
         tuKhoa: _tuKhoa,
         danhDau: _chuyenMuc.isEmpty && _tuKhoa.isEmpty,
       );
-      if (!mounted) return;
+      if (!mounted || query != _query) return;
+      unawaited(_interactions.load(kq.bai.map((b) => b.newsId)));
       setState(() {
         _oa = kq.oa;
         _bai
@@ -74,7 +137,7 @@ class _OaScreenState extends State<OaScreen> {
         _dangTai = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || query != _query) return;
       setState(() {
         _dangTai = false;
         _loi = e.toString().replaceFirst('Exception: ', '');
@@ -84,6 +147,7 @@ class _OaScreenState extends State<OaScreen> {
 
   Future<void> _taiThem() async {
     if (_dangTaiThem || !_conNua || _bai.isEmpty) return;
+    final query = _query;
     setState(() => _dangTaiThem = true);
     try {
       final kq = await ChatService.layOa(
@@ -91,7 +155,8 @@ class _OaScreenState extends State<OaScreen> {
         chuyenMuc: _chuyenMuc,
         tuKhoa: _tuKhoa,
       );
-      if (!mounted) return;
+      if (!mounted || query != _query) return;
+      unawaited(_interactions.load(kq.bai.map((b) => b.newsId)));
       setState(() {
         _bai.addAll(kq.bai);
         _conNua = kq.conNua;
@@ -99,7 +164,7 @@ class _OaScreenState extends State<OaScreen> {
     } catch (_) {
       // lỗi mạng tạm thời: lần cuộn sau thử lại
     } finally {
-      if (mounted) setState(() => _dangTaiThem = false);
+      if (mounted && query == _query) setState(() => _dangTaiThem = false);
     }
   }
 
@@ -145,12 +210,42 @@ class _OaScreenState extends State<OaScreen> {
         builder:
             (_) => OaBaiScreen(
               newsId: b.newsId,
+              interactions: _interactions,
               oa: _oa,
               onHoiOa:
                   (tieuDe) =>
                       _moNhanTin(cauMoDau: 'Cho em hỏi về bài "$tieuDe": '),
             ),
       ),
+    );
+  }
+
+  Future<void> _tammi() async {
+    final so = (_oa?.hotline ?? '').replaceAll(RegExp(r'[^\d+]'), '');
+    if (so.isEmpty) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: so));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hãy tìm số $so trong Tammi.')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse('https://tammi.vn/chat'),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // The phone number remains available even without a browser.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(opened
+          ? 'Đã sao chép $so. Dán vào ô tìm kiếm của Tammi.'
+          : 'Đã sao chép $so. Hãy mở Tammi và dán số vào ô tìm kiếm.')),
     );
   }
 
@@ -163,32 +258,16 @@ class _OaScreenState extends State<OaScreen> {
   @override
   Widget build(BuildContext context) {
     final oa = _oa;
-    return Scaffold(
-      backgroundColor:
-          context.laCheDoToi
-              ? const Color(0xFF0F1115)
-              : const Color(0xFFF4F5F7),
-      body: RefreshIndicator(
+    final cover = oa?.bia?.trim() ?? '';
+    return OaFeedFrame(
+      title: oa?.ten ?? 'OA Viettel Vĩnh Hưng',
+      child: RefreshIndicator(
         color: Appearance.of(context).accent,
         onRefresh: _tai,
         child: CustomScrollView(
           controller: _cuon,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: 170,
-              backgroundColor: Appearance.of(context).primary,
-              foregroundColor: Colors.white,
-              title: Text(
-                oa?.ten ?? 'OA Viettel Vĩnh Hưng',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              flexibleSpace: FlexibleSpaceBar(background: _anhBia(oa)),
-            ),
             if (_dangTai)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -229,6 +308,10 @@ class _OaScreenState extends State<OaScreen> {
                 ),
               )
             else ...[
+              if (cover.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: OaCover(image: CachedNetworkImageProvider(cover)),
+                ),
               SliverToBoxAdapter(child: _hoSo(oa)),
               SliverToBoxAdapter(child: _thanhLoc(oa)),
               if (_bai.isEmpty)
@@ -300,54 +383,6 @@ class _OaScreenState extends State<OaScreen> {
       ),
     );
   }
-
-  Widget _anhBia(OaThongTin? oa) {
-    final nen = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: Appearance.of(context).colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(right: -60, top: -80, child: _vongTron(260, .14)),
-          Positioned(left: -30, bottom: -50, child: _vongTron(160, .10)),
-        ],
-      ),
-    );
-    if (oa?.bia == null) return nen;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        nen,
-        CachedNetworkImage(
-          imageUrl: oa!.bia!,
-          fit: BoxFit.cover,
-          errorWidget: (_, __, ___) => const SizedBox.shrink(),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0x55000000), Colors.transparent],
-              begin: Alignment.topCenter,
-              end: Alignment.center,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _vongTron(double d, double a) => Container(
-    width: d,
-    height: d,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: Colors.white.withValues(alpha: a),
-    ),
-  );
 
   Widget _hoSo(OaThongTin? oa) {
     if (oa == null) return const SizedBox.shrink();
@@ -442,6 +477,17 @@ class _OaScreenState extends State<OaScreen> {
               ],
             ],
           ),
+          if (oa.hotline.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _tammi,
+                icon: const StudioIcon(Icons.forum_outlined, size: 18),
+                label: const Text('Sao chép số và mở Tammi'),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -548,7 +594,7 @@ class _OaScreenState extends State<OaScreen> {
             children: [
               AspectRatio(aspectRatio: noiBat ? 16 / 9 : 2 / 1, child: anh),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -606,6 +652,13 @@ class _OaScreenState extends State<OaScreen> {
                   ],
                 ),
               ),
+              if (b.newsId > 0) ...[
+                const Divider(height: 1, indent: 12, endIndent: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: OaActions(store: _interactions, id: b.newsId),
+                ),
+              ],
             ],
           ),
         ),

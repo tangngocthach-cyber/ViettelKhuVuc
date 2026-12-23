@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,14 @@ import '../models/chat_models.dart';
 import 'auth_service.dart';
 
 class ChatService {
+  // FCM chỉ đánh thức luồng đọc đã xác thực, không đưa payload vào lịch sử.
+  static final _updates = StreamController<int>.broadcast();
+  static Stream<int> get updates => _updates.stream;
+
+  static void notifyMessage(int conversationId) {
+    if (conversationId > 0 && _updates.hasListener) _updates.add(conversationId);
+  }
+
   static Future<Map<String, String>> _authHeader() async {
     final token = await AuthService.getToken();
     return {'Authorization': 'Bearer $token'};
@@ -142,11 +151,13 @@ class ChatService {
     int? replyToMessageId,
     int? coChu,
     int? durationGiay,
+    String? clientMessageId,
   }) async {
     final token = await AuthService.getToken();
     final request = http.MultipartRequest('POST', Uri.parse(AppConfig.apiChatSend));
     request.headers['Authorization'] = 'Bearer $token';
     request.fields['conversation_id'] = '$conversationId';
+    if (clientMessageId != null) request.fields['client_message_id'] = clientMessageId;
     if (noiDung != null && noiDung.isNotEmpty) request.fields['noi_dung'] = noiDung;
     if (replyToMessageId != null) request.fields['reply_to_message_id'] = '$replyToMessageId';
     if (coChu != null) request.fields['co_chu'] = '$coChu';
@@ -158,7 +169,8 @@ class ChatService {
         .then(http.Response.fromStream)
         .timeout(Duration(seconds: filePath == null ? 18 : 60));
     final data = jsonDecode(utf8.decode(res.bodyBytes));
-    if (data['success'] != true) return null;
+    if (data['success'] == false && res.statusCode < 500) return null;
+    if (data['success'] != true) throw const FormatException('Thiếu xác nhận');
     return ChatMessage.fromJson(data['message']);
   }
 

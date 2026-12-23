@@ -148,6 +148,7 @@ class ChatMessage {
   final int id;
   final int conversationId;
   final int senderId;
+  final String? clientMessageId;
   final String senderName;
   final String loai; // text | image | file | voice
   final String? noiDung;
@@ -176,6 +177,7 @@ class ChatMessage {
     required this.id,
     required this.conversationId,
     required this.senderId,
+    this.clientMessageId,
     required this.senderName,
     required this.loai,
     this.noiDung,
@@ -222,6 +224,7 @@ class ChatMessage {
         id: _docInt(j['id']),
         conversationId: _docInt(j['conversation_id']),
         senderId: _docInt(j['sender_id']),
+        clientMessageId: j['client_message_id']?.toString(),
         senderName: j['sender_name'] ?? '',
         senderAvatar: (j['sender_avatar'] is String && (j['sender_avatar'] as String).startsWith('http')) ? j['sender_avatar'] : null,
         loai: j['loai'] ?? 'text',
