@@ -31,7 +31,7 @@ class StudioIcon extends Icon {
     if (original == null) return super.build(context);
     final resolved = studioGlyph(
       original,
-      pack ?? Appearance.of(context).icons,
+      pack ?? Appearance.of(context).activeIcons,
     );
     if (original == resolved) return super.build(context);
     // Dùng cùng đường vẽ của Flutter để giữ cỡ, RTL, bóng và trợ năng.

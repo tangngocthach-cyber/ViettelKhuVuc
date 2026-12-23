@@ -1,3 +1,4 @@
+import 'icon_collection.dart';
 import 'package:flutter/material.dart';
 
 enum IconPack {
@@ -172,6 +173,7 @@ class Appearance extends ThemeExtension<Appearance> {
   const Appearance({
     this.scene = Scene.silk,
     this.icons = IconPack.round,
+    this.collection = IconCollection.classic,
     this.tile = IconTile.gradient,
     this.radius = 20,
     this.colorValue,
@@ -187,6 +189,11 @@ class Appearance extends ThemeExtension<Appearance> {
   );
   final Scene scene;
   final IconPack icons;
+  final IconCollection collection;
+  IconPack get activeIcons =>
+      collection == IconCollection.classic ? icons : collection.pack;
+  String get iconLabel =>
+      collection == IconCollection.classic ? icons.label : collection.label;
   final IconTile tile;
   final double radius;
   final int? colorValue;
@@ -196,6 +203,7 @@ class Appearance extends ThemeExtension<Appearance> {
   Color get seed => Color(colorValue ?? scene.seed);
   bool get custom =>
       colorValue != null ||
+      collection != IconCollection.classic ||
       icons != scene.iconPack ||
       tile != scene.tile ||
       radius != scene.radius;
@@ -243,6 +251,7 @@ class Appearance extends ThemeExtension<Appearance> {
   Appearance copyWith({
     Scene? scene,
     IconPack? icons,
+    IconCollection? collection,
     IconTile? tile,
     double? radius,
     int? colorValue,
@@ -252,6 +261,7 @@ class Appearance extends ThemeExtension<Appearance> {
   }) => Appearance(
     scene: scene ?? this.scene,
     icons: icons ?? this.icons,
+    collection: collection ?? this.collection,
     tile: tile ?? this.tile,
     radius: radius ?? this.radius,
     colorValue: clearColor ? null : (colorValue ?? this.colorValue),
@@ -266,17 +276,27 @@ class Appearance extends ThemeExtension<Appearance> {
       other is Appearance &&
       scene == other.scene &&
       icons == other.icons &&
+      collection == other.collection &&
       tile == other.tile &&
       radius == other.radius &&
       colorValue == other.colorValue &&
       motion == other.motion &&
       dark == other.dark;
   @override
-  int get hashCode =>
-      Object.hash(scene, icons, tile, radius, colorValue, motion, dark);
+  int get hashCode => Object.hash(
+    scene,
+    icons,
+    tile,
+    radius,
+    colorValue,
+    motion,
+    dark,
+    collection,
+  );
   Map<String, Object?> toMap() => {
     'scene': scene.name,
     'icons': icons.name,
+    'collection': collection.name,
     'tile': tile.name,
     'radius': radius,
     'color': colorValue,
@@ -287,6 +307,11 @@ class Appearance extends ThemeExtension<Appearance> {
     final raw = data['color'], r = data['radius'];
     return Appearance(
       scene: s,
+      collection: _choice(
+        IconCollection.values,
+        data['collection'],
+        IconCollection.classic,
+      ),
       icons: _choice(IconPack.values, data['icons'], s.iconPack),
       tile: _choice(IconTile.values, data['tile'], s.tile),
       radius: r is num && r.isFinite ? r.clamp(8, 28).toDouble() : s.radius,

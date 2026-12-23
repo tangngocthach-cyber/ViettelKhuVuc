@@ -1,3 +1,4 @@
+import '../icon_collection.dart';
 import '../widgets/ask_mascot.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:async';
@@ -148,13 +149,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final accent = a.accent;
     return CallbackShortcuts(
       bindings: {
-        for (final pair
-            in [
-              LogicalKeyboardKey.digit1,
-              LogicalKeyboardKey.digit2,
-              LogicalKeyboardKey.digit3,
-              LogicalKeyboardKey.digit4,
-            ].asMap().entries)
+        for (final pair in [
+          LogicalKeyboardKey.digit1,
+          LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3,
+          LogicalKeyboardKey.digit4,
+        ].asMap().entries)
           SingleActivator(pair.value, control: true): () => _select(pair.key),
       },
       child: Focus(
@@ -193,12 +193,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   destinations: [
                     const NavigationRailDestination(
-                      icon: StudioIcon(Icons.home_outlined),
+                      icon: _NavIcon(Icons.home_outlined),
                       selectedIcon: StudioIcon(Icons.home_rounded),
                       label: Text('Trang chủ'),
                     ),
                     const NavigationRailDestination(
-                      icon: StudioIcon(Icons.grid_view_outlined),
+                      icon: _NavIcon(Icons.grid_view_outlined),
                       selectedIcon: StudioIcon(Icons.grid_view_rounded),
                       label: Text('Cộng đồng'),
                     ),
@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       label: const Text('Chat'),
                     ),
                     const NavigationRailDestination(
-                      icon: StudioIcon(Icons.person_outline_rounded),
+                      icon: _NavIcon(Icons.person_outline_rounded),
                       selectedIcon: StudioIcon(Icons.person_rounded),
                       label: Text('Tài khoản'),
                     ),
@@ -269,10 +269,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     enabled: i == _tabHienTai,
                                     child: ExcludeFocus(
                                       excluding: i != _tabHienTai,
-                                      child:
-                                          _opened.contains(i)
-                                              ? _tabs[i]
-                                              : const SizedBox.shrink(),
+                                      child: _opened.contains(i)
+                                          ? _tabs[i]
+                                          : const SizedBox.shrink(),
                                     ),
                                   ),
                               ],
@@ -299,103 +298,114 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 return const SizedBox.shrink();
               return AskMascot(
                 animate: a.motion,
-                onPressed:
-                    () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder:
-                            (_) => const WebViewScreen(
-                              url: AppConfig.urlHoiDap,
-                              title: 'Hỏi đáp tự động',
-                            ),
-                      ),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const WebViewScreen(
+                      url: AppConfig.urlHoiDap,
+                      title: 'Hỏi đáp tự động',
                     ),
+                  ),
+                ),
               );
             },
           ),
           // v3.1: thanh điều hướng Material 3 – icon to, nền "viên thuốc" nổi bật ở mục đang chọn
-          bottomNavigationBar:
-              wide
-                  ? null
-                  : NavigationBarTheme(
-                    data: NavigationBarThemeData(
-                      height: 68,
-                      backgroundColor: context.mauNenThe,
-                      surfaceTintColor: Colors.transparent,
-                      indicatorColor: a.primary,
-                      indicatorShape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(a.radius * .8),
-                      ),
-                      iconTheme: WidgetStateProperty.resolveWith(
-                        (s) => IconThemeData(
-                          size: 27,
-                          color:
-                              s.contains(WidgetState.selected)
-                                  ? Colors.white
-                                  : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      labelTextStyle: WidgetStateProperty.resolveWith(
-                        (s) => TextStyle(
-                          fontFamily: "Roboto",
-                          fontSize:
-                              MediaQuery.sizeOf(context).width < 355
-                                  ? 10.5
-                                  : 12,
-                          fontWeight:
-                              s.contains(WidgetState.selected)
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                          color:
-                              s.contains(WidgetState.selected)
-                                  ? accent
-                                  : scheme.onSurfaceVariant,
-                        ),
+          bottomNavigationBar: wide
+              ? null
+              : NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    height: 68,
+                    backgroundColor: context.mauNenThe,
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: a.primary,
+                    indicatorShape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(a.radius * .8),
+                    ),
+                    iconTheme: WidgetStateProperty.resolveWith(
+                      (s) => IconThemeData(
+                        size: 27,
+                        color: s.contains(WidgetState.selected)
+                            ? Colors.white
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
-                    child: NavigationBar(
-                      selectedIndex: _tabHienTai,
-                      elevation: 8,
-                      shadowColor: Colors.black26,
-                      labelBehavior:
-                          NavigationDestinationLabelBehavior.alwaysShow,
-                      onDestinationSelected: _select,
-                      destinations: [
-                        const NavigationDestination(
-                          icon: StudioIcon(Icons.home_outlined),
-                          selectedIcon: StudioIcon(Icons.home_rounded),
-                          label: 'Trang chủ',
-                        ),
-                        const NavigationDestination(
-                          icon: StudioIcon(Icons.grid_view_outlined),
-                          selectedIcon: StudioIcon(Icons.grid_view_rounded),
-                          label: 'Cộng đồng',
-                        ),
-                        NavigationDestination(
-                          icon: _iconChatCoBadge(Icons.forum_outlined),
-                          selectedIcon: _iconChatCoBadge(Icons.forum_rounded),
-                          label: 'Chat',
-                        ),
-                        const NavigationDestination(
-                          icon: StudioIcon(Icons.person_outline_rounded),
-                          selectedIcon: StudioIcon(Icons.person_rounded),
-                          label: 'Tài khoản',
-                        ),
-                      ],
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (s) => TextStyle(
+                        fontFamily: "Roboto",
+                        fontSize: MediaQuery.sizeOf(context).width < 355
+                            ? 10.5
+                            : 12,
+                        fontWeight: s.contains(WidgetState.selected)
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        color: s.contains(WidgetState.selected)
+                            ? accent
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
+                  child: NavigationBar(
+                    selectedIndex: _tabHienTai,
+                    elevation: 8,
+                    shadowColor: Colors.black26,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    onDestinationSelected: _select,
+                    destinations: [
+                      const NavigationDestination(
+                        icon: _NavIcon(Icons.home_outlined),
+                        selectedIcon: StudioIcon(Icons.home_rounded),
+                        label: 'Trang chủ',
+                      ),
+                      const NavigationDestination(
+                        icon: _NavIcon(Icons.grid_view_outlined),
+                        selectedIcon: StudioIcon(Icons.grid_view_rounded),
+                        label: 'Cộng đồng',
+                      ),
+                      NavigationDestination(
+                        icon: _iconChatCoBadge(Icons.forum_outlined),
+                        selectedIcon: _iconChatCoBadge(Icons.forum_rounded),
+                        label: 'Chat',
+                      ),
+                      const NavigationDestination(
+                        icon: _NavIcon(Icons.person_outline_rounded),
+                        selectedIcon: StudioIcon(Icons.person_rounded),
+                        label: 'Tài khoản',
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     );
   }
 
   Widget _iconChatCoBadge(IconData icon) {
-    if (_tongTinChuaDoc <= 0) return StudioIcon(icon);
+    final child = icon == Icons.forum_outlined
+        ? _NavIcon(icon)
+        : StudioIcon(icon);
+    if (_tongTinChuaDoc <= 0) return child;
     return Badge(
       label: Text(_tongTinChuaDoc > 99 ? '99+' : '$_tongTinChuaDoc'),
       backgroundColor: Theme.of(context).colorScheme.error,
       textColor: Theme.of(context).colorScheme.onError,
-      child: StudioIcon(icon),
+      child: child,
+    );
+  }
+}
+
+class _NavIcon extends StatelessWidget {
+  const _NavIcon(this.icon);
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) {
+    final a = Appearance.of(context);
+    return StudioIcon(
+      icon,
+      color: a.collection == IconCollection.classic
+          ? null
+          : a.collection.ink(icon, a.dark),
     );
   }
 }

@@ -202,7 +202,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                         ),
                       ),
                       Text(
-                        'Biểu tượng · ' + a.icons.label,
+                        'Biểu tượng · ' + a.iconLabel,
                         style: TextStyle(
                           color: context.mauChuPhu,
                           fontSize: 13,

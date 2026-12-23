@@ -1,3 +1,4 @@
+import '../icon_collection.dart';
 import 'package:flutter/material.dart';
 
 import '../appearance.dart';
@@ -17,6 +18,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   Appearance draft = themeController.appearance;
   ThemeMode mode = themeController.themeMode;
   int play = 0;
+  final collectionKey = GlobalKey();
   bool saving = false;
 
   void edit(Appearance next) => setState(() => draft = next);
@@ -123,7 +125,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                             scene,
                             selected: a.scene == scene,
                             onPick: () => edit(
-                              Appearance.preset(scene, motion: a.motion),
+                              Appearance.preset(
+                                scene,
+                                motion: a.motion,
+                              ).copyWith(collection: a.collection),
                             ),
                           ),
                         ),
@@ -157,32 +162,39 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         title(context, 'Bộ biểu tượng', first: wide),
-        _Options<IconPack>(
-          id: 'pack',
-          values: IconPack.values,
-          selected: a.icons,
-          labels: IconPack.values.map((e) => e.label).toList(),
-          content: (pack) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final icon in [Icons.home_rounded, Icons.forum_rounded])
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: StudioIcon(icon, pack: pack, size: 22),
-                ),
-            ],
+        _CollectionPicker(
+          key: collectionKey,
+          onPick: (v) => edit(draft.copyWith(collection: v)),
+        ),
+        if (a.collection == IconCollection.classic) ...[
+          title(context, 'Nét biểu tượng'),
+          _Options<IconPack>(
+            id: 'pack',
+            values: IconPack.values,
+            selected: a.icons,
+            labels: IconPack.values.map((e) => e.label).toList(),
+            content: (pack) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final icon in [Icons.home_rounded, Icons.forum_rounded])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: StudioIcon(icon, pack: pack, size: 22),
+                  ),
+              ],
+            ),
+            onChanged: (v) => edit(draft.copyWith(icons: v)),
           ),
-          onChanged: (v) => edit(draft.copyWith(icons: v)),
-        ),
-        title(context, 'Nền biểu tượng'),
-        _Options<IconTile>(
-          id: 'tile',
-          values: IconTile.values,
-          selected: a.tile,
-          labels: IconTile.values.map((e) => e.label).toList(),
-          content: (tile) => _SampleIcon(Icons.grid_view_rounded, tile: tile),
-          onChanged: (v) => edit(draft.copyWith(tile: v)),
-        ),
+          title(context, 'Nền biểu tượng'),
+          _Options<IconTile>(
+            id: 'tile',
+            values: IconTile.values,
+            selected: a.tile,
+            labels: IconTile.values.map((e) => e.label).toList(),
+            content: (tile) => _SampleIcon(Icons.grid_view_rounded, tile: tile),
+            onChanged: (v) => edit(draft.copyWith(tile: v)),
+          ),
+        ],
         title(
           context,
           'Màu chủ đạo',
@@ -305,6 +317,22 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
             ),
             title: const Text('Giao diện'),
             actions: [
+              IconButton(
+                tooltip: 'Chọn bộ biểu tượng',
+                key: const ValueKey('jump-icons'),
+                icon: const Icon(Icons.apps_rounded),
+                onPressed: () {
+                  final target = collectionKey.currentContext;
+                  if (target != null)
+                    Scrollable.ensureVisible(
+                      target,
+                      alignment: 0,
+                      duration: a.motion && !reduce
+                          ? const Duration(milliseconds: 260)
+                          : Duration.zero,
+                    );
+                },
+              ),
               IconButton(
                 tooltip: 'Khôi phục mặc định',
                 key: const ValueKey('theme-reset'),
@@ -490,7 +518,9 @@ class _Preview extends StatelessWidget {
                   Icons.forum_rounded,
                   Icons.person_rounded,
                 ])
-                  _SampleIcon(icon, tile: a.tile, size: 40),
+                  a.collection == IconCollection.classic
+                      ? _SampleIcon(icon, tile: a.tile, size: 40)
+                      : a.collection.badge(icon, size: 40, dark: a.dark),
               ],
             ),
           ),
@@ -700,6 +730,143 @@ class _Options<T extends Enum> extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _CollectionPicker extends StatelessWidget {
+  const _CollectionPicker({super.key, required this.onPick});
+  final ValueChanged<IconCollection> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = Appearance.of(context);
+    final theme = Theme.of(context);
+    const examples = [
+      Icons.wifi_outlined,
+      Icons.grid_view_rounded,
+      Icons.person_rounded,
+      Icons.map_rounded,
+    ];
+    Widget choose(IconCollection c, double width) {
+      final active = a.collection == c;
+      final original = c == IconCollection.classic;
+      final ink = original ? a.accent : c.ink(examples[0], a.dark);
+      final outline = active ? ink : theme.colorScheme.outlineVariant;
+      Widget tag() => Row(
+        children: [
+          Expanded(
+            child: Text(
+              c.label,
+              style: TextStyle(
+                color: active ? ink : context.mauChuChinh,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Icon(
+            active
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            color: active ? ink : context.mauChuPhu,
+            size: 18,
+          ),
+        ],
+      );
+      return SizedBox(
+        width: width,
+        child: Semantics(
+          button: true,
+          selected: active,
+          label: c.label,
+          child: Material(
+            color: active
+                ? Color.alphaBlend(
+                    ink.withValues(alpha: .085),
+                    theme.colorScheme.surface,
+                  )
+                : theme.colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: outline, width: active ? 1.8 : 1),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('collection-${c.name}'),
+              onTap: () => onPick(c),
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!original) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (final icon in examples.take(
+                              width < 165 ? 3 : 4,
+                            ))
+                              c.badge(
+                                icon,
+                                size: ((width - 36) / (width < 165 ? 3 : 4))
+                                    .clamp(22, 38)
+                                    .toDouble(),
+                                dark: a.dark,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      tag(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cols = box.maxWidth < 260
+            ? 1
+            : box.maxWidth >= 492
+            ? 3
+            : 2;
+        final w = ((box.maxWidth - 10 * (cols - 1)) / cols).floorToDouble();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Thử 10 bộ màu trên các ô chức năng. Chọn Theo giao diện để dùng lại nét vẽ và nền đã chỉnh.',
+              style: TextStyle(
+                color: context.mauChuPhu,
+                height: 1.45,
+                fontSize: 12.5,
+              ),
+            ),
+            const SizedBox(height: 12),
+            choose(IconCollection.classic, box.maxWidth),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in IconCollection.values.skip(1)) choose(c, w),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

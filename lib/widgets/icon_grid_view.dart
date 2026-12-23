@@ -1,3 +1,4 @@
+import '../icon_collection.dart';
 import 'studio_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -57,15 +58,17 @@ class ModuleGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = Appearance.of(context);
+    if (a.collection != IconCollection.classic) {
+      return a.collection.badge(icon, size: 42, dark: a.dark);
+    }
     final hue = Color.lerp(tint, a.primary, .3)!;
     final hsl = HSLColor.fromColor(hue);
     final ink = hsl.withLightness(a.dark ? .78 : .30).toColor();
     // Bảo đảm nét biểu tượng trắng vẫn rõ trên màu vàng và lục sáng.
     final top = hsl.withLightness(.42).toColor();
-    final start =
-        top.computeLuminance() > .29
-            ? Color.lerp(top, Colors.black, .32)!
-            : top;
+    final start = top.computeLuminance() > .29
+        ? Color.lerp(top, Colors.black, .32)!
+        : top;
     final radius = BorderRadius.circular(a.radius * .68);
     // Tạo viền phản sáng ngay trong ô. Không cần blur toàn bộ lưới.
     final decoration = switch (a.tile) {
@@ -157,10 +160,9 @@ class IconGridView extends StatelessWidget {
       builder: (context, box) {
         final available = box.maxWidth - 32;
         final cols = (available / (size * 6.65)).floor().clamp(2, 8);
-        final count =
-            available > 600
-                ? (available / 148).floor().clamp(4, 8)
-                : cols.clamp(2, 5);
+        final count = available > 600
+            ? (available / 148).floor().clamp(4, 8)
+            : cols.clamp(2, 5);
         return GridView.builder(
           primary: false,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -173,9 +175,8 @@ class IconGridView extends StatelessWidget {
             mainAxisExtent: 66 + size * 3.7,
           ),
           itemCount: items.length,
-          itemBuilder:
-              (context, i) =>
-                  _TheModule(key: ValueKey(items[i].label), item: items[i]),
+          itemBuilder: (context, i) =>
+              _TheModule(key: ValueKey(items[i].label), item: items[i]),
         );
       },
     );
@@ -213,8 +214,10 @@ class _TheModuleState extends State<_TheModule> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final base = (item.mau ?? BangMauIcon.theoTen(item.label)).last;
     final a = Appearance.of(context);
+    final base = a.collection == IconCollection.classic
+        ? (item.mau ?? BangMauIcon.theoTen(item.label)).last
+        : a.collection.ink(item.icon, a.dark);
     return Tooltip(
       message: item.label,
       excludeFromSemantics: true,
