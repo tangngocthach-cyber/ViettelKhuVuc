@@ -55,8 +55,14 @@ void main() {
       await t.tap(find.byTooltip('Tháng sau'));
       await t.pumpAndSettle();
       expect(find.text('23/01/2027'), findsOneWidget);
-      await t.tap(find.byTooltip('Tháng trước'));
+      // Sau khi đổi tháng, vị trí cuộn có thể thay đổi do phần mô tả ngày.
+      final previous = find.byTooltip('Tháng trước');
+      await Scrollable.ensureVisible(t.element(previous), alignment: 0.5);
       await t.pumpAndSettle();
+      expect(previous.hitTestable(), findsOneWidget);
+      await t.tap(previous);
+      await t.pumpAndSettle();
+      expect(find.text('23/12/2026'), findsOneWidget);
       await t.tap(find.byTooltip('Đổi ngày âm và dương'));
       await t.pumpAndSettle();
       await t.ensureVisible(find.text('Âm lịch'));
