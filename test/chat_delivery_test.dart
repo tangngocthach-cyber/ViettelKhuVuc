@@ -109,6 +109,55 @@ void main() {
     expect(queue.pending, isEmpty);
   });
 
+  test('Không nhận nhầm tệp và trích dẫn trên máy chủ cũ', () {
+    final queue = ChatOutbox();
+    final file = PendingSend(
+      conversationId: 17,
+      afterId: 10,
+      text: 'Alo',
+      attachment: 'Ảnh',
+    );
+    final reply = PendingSend(
+      conversationId: 17,
+      afterId: 10,
+      text: 'Alo',
+      replyId: 8,
+    );
+    queue.pending.addAll([file, reply]);
+    queue.reconcile([
+      ChatMessage.fromJson(_row(11)),
+      ChatMessage.fromJson({
+        ..._row(12),
+        'reply_to': {'id': 7},
+      }),
+      ChatMessage.fromJson(_row(13, key: '00000000000000000000000000000000')),
+    ], '1');
+    expect(queue.pending, [file, reply]);
+    queue.reconcile([
+      ChatMessage.fromJson({
+        ..._row(14),
+        'reply_to': {'id': 8},
+      }),
+    ], '1');
+    expect(queue.pending, [file]);
+    queue.reconcile([
+      ChatMessage.fromJson({..._row(15, key: file.clientId), 'loai': 'image'}),
+    ], '1');
+    expect(queue.pending, isEmpty);
+  });
+
+  test('Nội dung nhập tay không trùng nhãn giữ nguyên dạng chữ', () {
+    for (final text in [
+      '[VKV:00] Xin chào',
+      '[VKV:01] Xin chào mọi người',
+      '[VKV:101] Xin chào',
+      '[VKV:01] <i>Xin chào</i>',
+      '[VKV:01] Xin chào\nAlo',
+    ]) {
+      expect(VkvStickers.parse(text), isNull);
+    }
+  });
+
   testWidgets('Gửi kế tiếp ngay, GET xác nhận trước khi POST hết hạn', (
     tester,
   ) async {
