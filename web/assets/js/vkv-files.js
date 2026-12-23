@@ -12,12 +12,28 @@
     const keys = ['q', 'cat', 'type', 'month', 'year', 'sort', 'scope'];
     const defaults = {sort: 'newest', scope: 'all'};
     const order = new Intl.Collator('vi', {numeric: true, sensitivity: 'base'});
+    const advanced = form.querySelector('#vf-detail');
+    const expand = form.querySelector('[data-vf-expand]');
+    const narrow = window.matchMedia('(max-width: 780px)');
+    let showFilters = false;
+    function layout() {
+      advanced.hidden = narrow.matches && !showFilters;
+      form.querySelector('.vf-submit').hidden = narrow.matches;
+      expand.hidden = !narrow.matches;
+      expand.setAttribute('aria-expanded', String(!advanced.hidden));
+    }
+    expand.addEventListener('click', () => { showFilters = !showFilters; layout(); });
+    if (narrow.addEventListener) narrow.addEventListener('change', layout);
+    else narrow.addListener(layout);
+    layout();
     let lastSort = '';
     let pending;
     const render = (sync = true) => {
       clearTimeout(pending);
       const filters = {};
       keys.forEach(key => { filters[key] = form.elements.namedItem(key).value; });
+      const criteria = ['cat','type','month','year','sort'].filter(key => filters[key] && filters[key] !== defaults[key]);
+      expand.querySelector('span').textContent = criteria.length ? '(' + criteria.length + ')' : '';
       const words = fold(filters.q).split(/\s+/).filter(Boolean);
       let count = 0;
       for (const row of rows) {

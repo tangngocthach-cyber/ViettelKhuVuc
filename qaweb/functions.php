@@ -42,8 +42,10 @@ function remove_vietnamese_accents($text) {
         'ử'=>'u', 'ữ'=>'u', 'ự'=>'u', 'ỳ'=>'y', 'ý'=>'y', 'ỹ'=>'y', 'ỵ'=>'y', 'ỷ'=>'y',
     ]);
 }
-function track_document_action($documentId, $action = 'download', $fileId = null) {}
-function track_excel_download($id) {}
+function track_document_action($documentId, $action = 'download', $fileId = null) {
+    header('X-QA-Action: '.$action.'-'.$documentId.'-'.($fileId ?? 'legacy'),false);
+}
+function track_excel_download($id) { header('X-QA-Action: sales-'.$id,false); }
 function document_icon($type) { return 'fa-file-' . (in_array($type, ['pdf','excel','word','powerpoint']) ? $type : 'lines'); }
 function format_file_size($bytes) { return number_format($bytes/1024, 1) . ' KB'; }
 function render_document_preview($path, $type, $download = false) {

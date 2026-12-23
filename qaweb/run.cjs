@@ -124,6 +124,19 @@ async function verifyAccess() {
     assert.match(preview.text, /tai-lieu-tai-xuong\.php\?id=1&amp;file=11/);
     assert.doesNotMatch(preview.text, /assets\/documents\/guide/);
   });
+  await check('Phân biệt lượt xem, tải xuống và tải nội dung của trình xem', async () => {
+    for (const [url, action] of [
+      ['/tai-lieu-xem.php?id=1&file=11', 'view-1-11'],
+      ['/tai-lieu-xem.php?raw=1-11', null],
+      ['/tai-lieu-tai-xuong.php?id=1&file=12', 'download-1-12'],
+      ['/tai-lieu-tai-xuong.php?id=1&file=21', null],
+      ['/excel-tai-xuong.php?id=1', 'sales-1'],
+      ['/kho-du-lieu-excel.php?raw=102', null],
+    ]) {
+      const result = await request(url);
+      assert.equal(result.headers.get('x-qa-action'),action);
+    }
+  });
   await check('Kiểm tra HEAD và tải một phần đúng tệp PDF', async () => {
     const url = host + '/tai-lieu-xem.php?id=1&file=11&raw=1';
     const sample = fs.readFileSync(path.join(docs, 'guide.pdf'));
@@ -212,6 +225,20 @@ async function runBrowser() {
     }
 
     await page.setViewportSize({width:390,height:844});
+    await check('Lọc nâng cao trên màn hình hẹp và giữ bộ lọc khi đổi kích cỡ', async () => {
+      await open(routes.library, 'toi');
+      const toggle = $('[data-vf-expand]');
+      assert.equal(await $('#vf-detail').isVisible(), false);
+      await toggle.click();
+      await $('[name=type]').selectOption('excel');
+      await toggle.click();
+      assert.match(await toggle.innerText(), /1/);
+      assert.equal(await $('#vf-detail').isVisible(), false);
+      await page.setViewportSize({width:1060,height:760});
+      await $('#vf-detail').waitFor({state:'visible'});
+      assert.equal(await $('[name=type]').inputValue(), 'excel');
+      await page.setViewportSize({width:390,height:844});
+    });
     await check('Thư viện · tìm không dấu, mở tệp, trạng thái rỗng, xóa lọc', async () => {
       await open(routes.library, 'sang');
       await $('.vf-filter [name=q]').fill('bang doi chieu');

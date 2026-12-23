@@ -91,6 +91,11 @@ html.vm-page body {background:var(--vm-bg)!important}
   .vm-app .vm-shell {padding-top:12px}
   .vm-tabs {gap:2px;scrollbar-width:none;margin-bottom:14px}
   .vm-tabs::-webkit-scrollbar {display:none}
+  .vm-tabs {scroll-snap-type:x proximity;scroll-padding-inline:5px}
+  .vm-shell .vm-tabs a {flex:1 0 calc((100% - 4px)/3);scroll-snap-align:start;
+    flex-direction:column;line-height:1.2;gap:5px;font-size:12.5px;padding:7px 3px}
+  .vm-tabs a i {font-size:15px}
+  .vm-tabs a:last-child {scroll-snap-align:end}
   .vm-tabs a,.vm-modes button {padding:8px 11px}
   .vm-title span,.vm-symbol {height:40px;width:40px;font-size:17px;border-radius:13px}
   .vm-shell .vm-title {gap:10px;margin-bottom:15px}
@@ -118,3 +123,9 @@ html.vm-page body {background:var(--vm-bg)!important}
   .vm-page :is(#mainNavbar,.vt-footer,.vt-social-bar,#vtChatbotWidget,.vm-tabs,.vm-toolbox,.vm-row button){display:none!important}
   .vm-page .vm-shell {width:100%;margin:0;padding:0}
 }
+
+.vm-shell .cc-zone.cc-verification {padding:0;max-width:100%}
+.vm-app .cc-zone button[data-print] {display:none}
+.vm-shell .cc-zone .cc-tools button {min-height:44px}
+.vm-shell .cc-zone .cc-tools {gap:10px}
+.vm-shell .cc-zone .cc-tools label {font-weight:700}

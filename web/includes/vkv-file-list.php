@@ -130,11 +130,12 @@ $vfActions = static function ($file, $name) { ?>
     <div class="vf-search">
       <label>
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <input name="q" type="search" aria-label="Tìm kiếm" placeholder="<?= $vmSales ? 'Tìm tên tệp, loại dữ liệu, ghi chú…' : 'Tìm tên tài liệu, mô tả, tệp đính kèm…' ?>" value="<?= h($vfQ) ?>" maxlength="150">
+        <input name="q" type="search" aria-label="Tìm kiếm" placeholder="<?= $vmSales ? 'Tìm tệp dữ liệu…' : 'Tìm tài liệu…' ?>" value="<?= h($vfQ) ?>" maxlength="150">
       </label>
-      <button class="vf-btn vf-primary" type="submit">Tìm</button>
+      <button class="vf-btn vf-primary vf-submit" type="submit">Tìm</button>
+      <button class="vf-btn vf-primary" type="button" data-vf-expand aria-controls="vf-detail" aria-expanded="false" hidden><i class="fa-solid fa-sliders" aria-hidden="true"></i> Bộ lọc<span></span></button>
     </div>
-    <div class="vf-controls">
+    <div class="vf-controls" id="vf-detail">
       <?php
       $vfSelect('cat', $vmSales ? 'Loại dữ liệu' : 'Danh mục', $vfCategories, $vfCategory, 'Tất cả');
       $vfSelect('type', 'Định dạng', $vfKinds, $vfType, 'Mọi loại');

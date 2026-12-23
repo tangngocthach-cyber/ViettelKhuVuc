@@ -146,3 +146,18 @@ html[data-theme="dark"] .vf .vf-primary { color: #1d1120; }
   .vf-controls select { padding-inline-start: 6px; }
   .vf-controls .vf-btn { gap: 5px; padding: 8px; }
 }
+
+.vf-search .vf-btn i { position: static; transform: none; color: inherit; }
+.vf-search .vf-btn span:empty { display: none; }
+.vf-search .vf-btn[data-vf-expand] { padding-inline: 12px; gap: 5px; white-space: nowrap; }
+@media(max-width:780px) {
+  .vf-search .vf-btn[aria-expanded="true"] { color:var(--vm-accent)!important; border-color:var(--vm-accent); background:var(--vm-tint); }
+  .vf-filter .vf-search input[type="search"] { padding-inline:36px 4px; font-size:16px; }
+  .vf-filter .vf-search label i {left:12px}
+  .vf-chips { padding-top:10px; }
+}
+@media(max-width:370px) {
+  .vf-search .vf-btn[data-vf-expand] i {display:none}
+  .vf-filter .vf-search input[type="search"] { padding-left: 26px; }
+  .vf-filter .vf-search label i {left:8px;font-size:13px}
+}

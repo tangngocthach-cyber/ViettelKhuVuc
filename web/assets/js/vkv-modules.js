@@ -11,6 +11,7 @@
     };
     center();
     document.fonts?.ready.then(center);
+    window.addEventListener('resize', center, {passive:true});
   }
   if (document.documentElement.classList.contains('vm-app')) {
     const routes = new Set(['e-tai-lieu', 'tai-lieu-xem', 'kho-du-lieu-excel', 'tien-ich-noi-bo',
