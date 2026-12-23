@@ -3,7 +3,7 @@ name: Build Windows EXE (bản cài trên PC)
 on:
   workflow_dispatch:
   push:
-    branches: [main, upgrade-vkv-20261222]
+    branches: [main, upgrade-vkv-20261222, upgrade-vkv-tools-20261223]
     paths:
       - 'lib/**'
       - 'test/**'
