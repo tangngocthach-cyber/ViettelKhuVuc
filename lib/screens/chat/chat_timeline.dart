@@ -6,13 +6,31 @@ class ChatTimeline {
   final List<ChatMessage> messages = [];
   final Set<int> _ids = {};
   int cursor = 0;
+  bool pollUpdated = false;
 
   List<ChatMessage> merge(Iterable<ChatMessage> batch, {bool polled = false}) {
+    pollUpdated = false;
     final added = <ChatMessage>[];
     for (final message in batch) {
       if (message.id <= 0) continue;
       if (polled && message.id > cursor) cursor = message.id;
-      if (_ids.add(message.id)) added.add(message);
+      if (_ids.add(message.id)) {
+        added.add(message);
+      } else if (message.loai == 'poll' && message.poll?.ready == true) {
+        // GET có thể bổ sung lựa chọn cho POST cũ. Không ghi đè
+        // phiếu người dùng vừa cập nhật bằng kết quả GET đến muộn.
+        for (final existing in messages.followedBy(added)) {
+          if (existing.id == message.id &&
+              existing.conversationId == message.conversationId &&
+              existing.loai == 'poll' &&
+              existing.poll?.ready != true &&
+              !existing.daThuHoi) {
+            existing.poll = message.poll;
+            pollUpdated = true;
+            break;
+          }
+        }
+      }
     }
     if (added.isNotEmpty) {
       messages.addAll(added);
