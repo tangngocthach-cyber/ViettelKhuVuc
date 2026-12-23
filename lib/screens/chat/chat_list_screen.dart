@@ -9,6 +9,7 @@ import '../../models/chat_models.dart';
 import '../../services/chat_service.dart';
 import '../../theme.dart';
 import '../../widgets/chat_ai_ui.dart';
+import '../../widgets/vkv_stickers.dart';
 import 'chat_detail_screen.dart';
 import 'chat_timeline.dart';
 import 'tao_nhom_chat_screen.dart';
@@ -30,6 +31,27 @@ class _ChatListScreenState extends State<ChatListScreen>
   bool _hienThi = true;
   bool _tab = false;
   bool _dangLamMoi = false;
+  StreamSubscription<int>? _updates;
+  Timer? _refresh;
+  bool _refreshAgain = false;
+
+  String? _preview(ChatConversation c) {
+    final text = c.lastMessagePreview;
+    final sticker = VkvStickers.parse(text ?? '');
+    return sticker == null ? text : 'Nhãn dán · ${sticker.label}';
+  }
+
+  void _queueRefresh() {
+    if (!_dangXem || _refresh?.isActive == true) return;
+    _refresh = Timer(const Duration(milliseconds: 160), () {
+      if (!_dangXem) return;
+      if (_dangLamMoi) {
+        _refreshAgain = true;
+      } else {
+        _taiDuLieu(im: true);
+      }
+    });
+  }
 
   bool get _dangXem =>
       mounted &&
@@ -68,7 +90,8 @@ class _ChatListScreenState extends State<ChatListScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _timerDs = Timer.periodic(const Duration(seconds: 15), (_) {
+    _updates = ChatService.updates.listen((_) => _queueRefresh());
+    _timerDs = Timer.periodic(const Duration(seconds: 8), (_) {
       if (_dangXem) _taiDuLieu(im: true);
     });
     _timerPing = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -82,6 +105,8 @@ class _ChatListScreenState extends State<ChatListScreen>
     _tim.dispose();
     _timerPing?.cancel();
     _timerDs?.cancel();
+    _updates?.cancel();
+    _refresh?.cancel();
     super.dispose();
   }
 
@@ -91,7 +116,10 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (!im) setState(() => _dangTai = _dsHoiThoai.isEmpty);
     try {
       final ds = await ChatService.getConversations();
-      if (mounted) setState(() => _dsHoiThoai = ds);
+      if (mounted) setState(() {
+        _dsHoiThoai = ds;
+        _dangTai = false;
+      });
     } catch (_) {
       if (mounted && !im)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -101,7 +129,11 @@ class _ChatListScreenState extends State<ChatListScreen>
         );
     } finally {
       _dangLamMoi = false;
-      if (mounted) setState(() => _dangTai = false);
+      if (mounted && _dangTai) setState(() => _dangTai = false);
+      if (_refreshAgain) {
+        _refreshAgain = false;
+        _queueRefresh();
+      }
     }
   }
 
@@ -355,7 +387,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                             ),
                             subtitle: Text(
                               c.lastMessagePreview != null
-                                  ? '${c.lastMessageSender != null ? "${c.lastMessageSender}: " : ""}${c.lastMessagePreview}'
+                                  ? '${c.lastMessageSender != null ? "${c.lastMessageSender}: " : ""}${_preview(c)}'
                                   : 'Chưa có tin nhắn',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -473,8 +505,8 @@ class _ChatListScreenState extends State<ChatListScreen>
         ),
         subtitle: Text(
           oa
-              ? (c.lastMessagePreview ?? 'Tin tức Viettel Khu vực Vĩnh Hưng')
-              : (c.lastMessagePreview ??
+              ? (_preview(c) ?? 'Tin tức Viettel Khu vực Vĩnh Hưng')
+              : (_preview(c) ??
                   'Hỏi đáp, tóm tắt, soạn tin, nhắc việc, giao việc…'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

@@ -10,6 +10,8 @@ import '../../models/chat_models.dart';
 import '../../services/chat_service.dart';
 import '../../theme.dart';
 import 'oa_screen.dart';
+import 'oa_interactions.dart';
+import 'dart:async';
 
 /// TRÌNH ĐỌC BÀI OA – dựng bài viết từ DANH SÁCH KHỐI máy chủ trả về (tiêu đề, đoạn có đậm/nghiêng/liên kết,
 /// ảnh giữ đúng tỉ lệ, danh sách, trích dẫn, bảng, video, kẻ ngang). Không nhúng trang web, không chạy HTML.
@@ -17,13 +19,21 @@ class OaBaiScreen extends StatefulWidget {
   final int newsId;
   final OaThongTin? oa;
   final void Function(String tieuDe)? onHoiOa;
-  const OaBaiScreen({super.key, required this.newsId, this.oa, this.onHoiOa});
+  final OaInteractions? interactions;
+  const OaBaiScreen({
+    super.key,
+    required this.newsId,
+    this.oa,
+    this.onHoiOa,
+    this.interactions,
+  });
 
   @override
   State<OaBaiScreen> createState() => _OaBaiScreenState();
 }
 
 class _OaBaiScreenState extends State<OaBaiScreen> {
+  late final OaInteractions _interactions;
   OaBaiChiTiet? _bai;
   String? _loi;
   final List<TapGestureRecognizer> _boNhan = [];
@@ -31,11 +41,13 @@ class _OaBaiScreenState extends State<OaBaiScreen> {
   @override
   void initState() {
     super.initState();
+    _interactions = widget.interactions ?? OaInteractions();
     _tai();
   }
 
   @override
   void dispose() {
+    if (widget.interactions == null) _interactions.dispose();
     for (final r in _boNhan) {
       r.dispose();
     }
@@ -46,7 +58,9 @@ class _OaBaiScreenState extends State<OaBaiScreen> {
     setState(() => _loi = null);
     try {
       final b = await ChatService.layOaBai(widget.newsId);
-      if (mounted) setState(() => _bai = b);
+      if (!mounted) return;
+      setState(() => _bai = b);
+      unawaited(_interactions.load([widget.newsId]));
     } catch (e) {
       if (mounted)
         setState(() => _loi = e.toString().replaceFirst('Exception: ', ''));
@@ -156,6 +170,15 @@ class _OaBaiScreenState extends State<OaBaiScreen> {
             ),
         ],
       ),
+      bottomNavigationBar: b == null || widget.newsId <= 0
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: OaActions(store: _interactions, id: widget.newsId),
+              ),
+            ),
       body:
           _loi != null
               ? Center(
@@ -340,6 +363,7 @@ class _OaBaiScreenState extends State<OaBaiScreen> {
               builder:
                   (_) => OaBaiScreen(
                     newsId: x.id,
+                    interactions: widget.interactions,
                     oa: widget.oa,
                     onHoiOa: widget.onHoiOa,
                   ),

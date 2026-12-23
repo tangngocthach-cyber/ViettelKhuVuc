@@ -73,6 +73,8 @@ class FcmService {
       // tự hiện bằng flutter_local_notifications (dùng lại kênh đã có cho
       // tính năng Nhắc hẹn để không phải khai báo kênh mới).
       FirebaseMessaging.onMessage.listen((message) {
+        final id = int.tryParse('${message.data['conversation_id']}');
+        if (id != null) ChatService.notifyMessage(id);
         final tieuDe = message.notification?.title ?? 'Thông báo mới';
         final noiDung = message.notification?.body ?? '';
         _localNotif.show(
