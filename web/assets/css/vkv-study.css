@@ -1,0 +1,184 @@
+/* Extend the existing lesson/verification layouts inside the module shell. */
+.vm-shell .vkv-learn.vs-app {
+  --vl-panel:var(--vm-card); --vl-border:var(--vm-line); --vl-ink:var(--vm-fg);
+  --vl-red:var(--vm-accent); --vl-muted:var(--vm-muted); --vl-rose:var(--vm-tint);
+  --vl-tint:var(--vm-bg); --bs-secondary-color:var(--vm-muted);
+  width:100%; max-width:none; min-height:0; margin:0 0 26px;
+}
+.vs-app [hidden] {display:none!important}
+.vs-app .vs-summary {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  border:1px solid var(--vm-line); background:var(--vm-card);
+  border-radius:18px; margin:0 0 18px; padding:17px 0;
+}
+.vs-app .vs-summary>div {
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  color:var(--vm-muted); font-size:.9rem; font-weight:550; text-align:center;
+}
+.vs-app .vs-summary>div+div {border-inline-start:1px solid var(--vm-line)}
+.vs-app .vs-summary strong {
+  font-weight:800; letter-spacing:-.04em; font-size:clamp(24px,3vw,34px);
+  line-height:1.15; color:var(--vm-fg);
+}
+.vs-app .vs-summary>div:first-child strong {color:var(--vm-accent)}
+.vs-app .vs-spot {
+  display:flex; flex-wrap:wrap; align-items:center; gap:20px; padding:clamp(18px,3vw,32px);
+  border-radius:20px; margin:0 0 18px; color:white;
+  background:radial-gradient(ellipse at 95% 125%,#ffffff0c 42%,transparent 42.3%),
+    radial-gradient(ellipse at 101% 155%,transparent 52%,#ffffff15 52.2%,transparent 52.7%),
+    linear-gradient(118deg,#131d39 8%,#3c1c3a 60%,#92133a);
+}
+.vs-app .vs-spot>div {flex:1 1 310px}
+.vs-app .vs-spot .vl-kicker {color:#ffced7}
+.vs-app .vs-spot .vl-kicker::before {background:#ff688b}
+.vs-app .vs-spot h2 {margin:8px 0; color:white; font-size:clamp(19px,2vw,25px)}
+.vs-app .vs-spot small {color:#f6dfe8}
+.vs-app .vs-spot progress {--vl-tint:#ffffff2b; margin-bottom:0}
+.vs-app .vs-spot .vl-action {color:#8b0930; background:white}
+.vs-app .vs-spot .vl-action:hover {color:#580018; background:#fff3f5}
+.vs-app .vs-empty {
+  background:var(--vm-card); border:1px solid var(--vm-line); border-radius:20px;
+  text-align:center; padding:clamp(26px,5vw,60px) 18px;
+}
+.vs-app .vs-empty>i {
+  display:inline-grid; place-items:center; height:76px; width:76px;
+  color:var(--vm-accent); background:var(--vm-tint); border-radius:24px;
+  font-size:32px; margin-bottom:12px;
+}
+.vs-app .vs-empty p {max-width:40ch; margin:6px auto 20px}
+.vs-app .vl-filters {margin:16px 0 8px; align-items:center; gap:8px}
+.vs-app .vl-filters .vl-find {flex-basis:60%}
+.vs-app .vl-filters .vl-row {order:3; flex:1 0 100%; gap:6px}
+.vs-app .vl-filters button {min-height:44px; padding:9px 14px}
+.vs-app .vl-filters button[aria-pressed=true] {
+  color:var(--vm-accent); background:var(--vm-tint); border-color:var(--vm-accent);
+}
+.vs-app .vl-find input {
+  border:0!important; box-shadow:none; padding:0; color:var(--vm-fg);
+  background:transparent; font-size:16px;
+}
+.vs-app .vl-find:focus-within {border-color:var(--vm-accent)}
+.vs-app .vs-controls {
+  display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  margin:8px 0 16px;
+}
+.vs-app .vs-controls select {
+  border:1px solid var(--vm-line); border-radius:12px; min-height:44px;
+  color:var(--vm-fg); background:var(--vm-card); max-width:100%; padding:0 12px; font:inherit;
+}
+.vs-app .vs-controls .vl-link {font-size:14px}
+.vs-app .vs-courses .vl-card {gap:10px; padding:16px}
+.vs-app .vs-cover {
+  position:relative; display:grid; place-items:center; border-radius:13px;
+  overflow:hidden; width:100%; aspect-ratio:2.45;
+  color:white; font-size:40px; background:linear-gradient(118deg,#172744,#2c6190);
+}
+.vs-app .vl-card:nth-child(3n+2) .vs-cover {background:linear-gradient(118deg,#003637,#048378)}
+.vs-app .vl-card:nth-child(3n) .vs-cover {background:linear-gradient(118deg,#5a0929,#d0023a)}
+.vs-app .vs-cover::before,.vs-app .vs-cover::after {
+  content:""; position:absolute; inset:-35% -20% 35% 60%; border-radius:50%;
+  border:1px solid #ffffff25; box-shadow:0 0 0 12px #ffffff0d,0 0 0 24px #ffffff0b;
+}
+.vs-app .vs-cover::after {inset:60% 66% -70% -12%}
+.vs-app .vs-cover img {position:absolute; inset:0; height:100%; width:100%; object-fit:cover; z-index:1}
+.vs-app .vs-cover span {
+  position:absolute; z-index:2; bottom:10px; left:10px; font-size:12px;
+  background:#101831df; color:#fff; font-weight:700; border-radius:9px; padding:4px 10px;
+}
+.vs-app .vs-courses h2 a {text-decoration:none; color:var(--vm-fg)}
+.vs-app .vs-courses h2 a:hover {color:var(--vm-accent)}
+.vs-app .vs-courses p {
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin:0;
+}
+.vs-app .vs-course-progress {margin-top:auto; padding:6px 0}
+.vs-app .vs-course-progress progress {margin:7px 0 0}
+.vs-app [data-vl-item=done] progress::-webkit-progress-value {background:#0c947a}
+.vs-app [data-vl-item=done] progress::-moz-progress-bar {background:#0c947a}
+.vs-app .vs-compact .vs-cover {display:flex; aspect-ratio:auto; background:none!important}
+.vs-app .vs-compact .vs-cover span {position:static; background:var(--vm-tint); color:var(--vm-accent)}
+.vs-app .vs-compact .vs-cover :is(img,i),.vs-app .vs-compact .vs-cover::before,
+.vs-app .vs-compact .vs-cover::after {display:none}
+.vs-app .cc-zone.vs-wallet {
+  --cc-paper:var(--vm-card); --cc-ink:var(--vm-fg); --cc-primary:var(--vm-accent);
+  --cc-line:var(--vm-line); --cc-quiet:var(--vm-muted); --cc-tint:var(--vm-bg);
+  padding:0; font-family:inherit;
+}
+.vs-app .vs-wallet .cc-grid {align-items:start}
+.vs-app .vs-wallet .cc-card {box-shadow:none; border-radius:18px}
+.vs-app .vs-wallet .cc-media img {max-height:235px; object-fit:contain; border-radius:4px}
+.vs-app .vs-wallet .cc-media p {margin:8px auto; max-width:35ch}
+.vs-app .vs-wallet .cc-body {padding:clamp(15px,2vw,22px)}
+.vs-app .vs-wallet .cc-body h2 {margin:12px 0; color:var(--vm-fg)}
+.vs-app .vs-wallet .cc-body dd {user-select:text}
+.vs-app .vs-wallet .cc-actions>* {flex:1 1 auto}
+.vs-app .vs-wallet .cc-grid.vs-compact .cc-media {display:none}
+.vs-app .vs-wallet .vs-alert {
+  display:inline-block; border-radius:10px; font-weight:650; font-size:13px;
+  margin:8px 0 0; background:#fff0ce; color:#7f4501; padding:6px 10px;
+}
+.vs-app #historyAccordion .vl-panel {padding:12px 19px; margin-bottom:11px}
+.vs-app #historyAccordion details[open] {border-color:var(--vm-accent); padding-bottom:20px}
+.vs-app #historyAccordion summary {font-size:17px; padding:9px 0; color:var(--vm-fg)}
+.vs-app #historyAccordion summary::marker,.vs-app .vl-chapters summary::marker {color:var(--vm-accent)}
+.vs-app #historyAccordion .vl-history {gap:8px 14px}
+.vs-app #historyAccordion .text-muted {color:var(--vm-muted)!important}
+.vs-app .vs-progress {
+  padding:4px 18px 10px; border-radius:16px; background:var(--vm-card);
+  border:1px solid var(--vm-line); margin-bottom:12px; font-size:14px;
+}
+.vs-app .vs-progress details {margin:0 0 10px}
+.vs-app .vs-progress strong {font-size:19px; color:var(--vm-accent)}
+.vs-app .vs-lookup {display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 14px}
+.vs-app .vs-lookup>label:first-child {flex:1 0 100%}
+.vs-app .vs-lookup>label:nth-child(2) {
+  display:flex; gap:8px; align-items:center; cursor:pointer;
+  min-height:44px; color:var(--vm-fg); font-size:14px;
+}
+.vs-app .vs-lookup input[type=checkbox] {width:19px; height:19px; accent-color:var(--vm-accent)}
+.vs-app .vs-lookup output {color:var(--vm-muted); font-size:13px}
+.vs-app .vl-chapters details>a {margin-block:4px}
+.vs-app .vl-chapters [aria-current] {border-inline-start:3px solid var(--vm-accent)}
+.vs-app .vl-chapters [data-vs-done="1"] small {color:var(--vl-sea)}
+.vs-app #vl-lesson :is(iframe,video,img) {max-width:100%}
+.vs-app [data-vs-feedback]:not(:empty) {width:100%; font-size:14px; color:var(--vm-fg)}
+@media(max-width:700px) {
+  .vs-app .vs-summary {padding:13px 0; margin-bottom:12px}
+  .vs-app .vs-summary>div {
+    flex-direction:column; gap:5px; justify-content:flex-start; font-size:12px;
+    line-height:1.38; padding:0 5px;
+  }
+  .vs-app .vs-spot {gap:12px; border-radius:16px}
+  .vs-app .vs-spot .vl-action,.vs-app .btn-complete-lesson {width:100%}
+  .vs-app .vl-filters .vl-find {flex-basis:100%}
+  .vs-app .vl-filters .vl-row {order:0; flex-basis:100%}
+  .vs-app .vl-filters output {margin:0 auto 0 0}
+  .vs-app .vl-filters button {font-size:13px; padding:8px 10px}
+  .vs-app .vs-controls select {font-size:16px; padding:0 8px}
+  .vs-app .vs-wallet dl {gap:6px 12px; grid-template-columns:minmax(0,36%) minmax(0,1fr)}
+  .vs-app .vs-wallet .cc-actions>* {flex:1 1 40%}
+  .vs-app #historyAccordion .vl-panel {padding:10px 14px}
+  .vs-app #historyAccordion .vl-history {margin-left:0}
+}
+@media print {
+  .vs-app :is(.vs-controls,.vs-lookup,.vs-cert-extra,.cc-actions,.cc-feedback) {display:none!important}
+  .vs-app .vs-wallet .cc-card {break-inside:avoid}
+}
+/* The assessment templates own their original h1 and terminal </main>. */
+.vm-shell.vkv-learn {
+  --vl-panel:var(--vm-card); --vl-border:var(--vm-line); --vl-ink:var(--vm-fg);
+  --vl-red:var(--vm-accent); --vl-rose:var(--vm-tint); --vl-muted:var(--vm-muted);
+  --vl-tint:var(--vm-bg); --bs-secondary-color:var(--vm-muted);
+}
+.vm-shell.vkv-learn .vl-banner {
+  background:radial-gradient(ellipse at 100% 120%,#ffffff10 36%,transparent 36.5%),
+    linear-gradient(116deg,#151e39,#3c1c3a 61%,#901339);
+}
+.vm-shell.vkv-learn .vl-banner .vl-kicker {color:#ffcede}
+.vm-shell.vkv-learn .vl-heading {margin-top:10px}
+.vm-shell.vkv-learn .vl-banner .vl-metrics {background:#060f263b}
+.vm-shell.vkv-learn .vl-option label {line-height:1.55}
+.vm-shell.vkv-learn .vl-option input:focus-visible+label {
+  outline:3px solid #248aff; outline-offset:3px;
+}
+.vm-shell.vkv-learn .vl-tools .vl-jump {min-height:44px}
+.vm-shell.vkv-learn .vl-question .vl-flag {min-height:44px}

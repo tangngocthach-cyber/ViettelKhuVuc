@@ -1,0 +1,38 @@
+name: Viettel Khu Vực • Kiểm thử module web
+on:
+  push:
+    branches: [qa-web-vkv-20261223]
+    paths: ['web/**', 'qaweb/**', '.github/workflows/web-module-check.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 12
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /web/
+            /qaweb/
+      - name: Kiểm tra PHP và JavaScript
+        run: |
+          php -v
+          node -v
+          find web qaweb -name '*.php' -print0 | xargs -0 -n 1 php -l
+          find web qaweb \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n 1 node --check
+      - name: Chuẩn bị trình duyệt thử nghiệm
+        run: |
+          npm install --no-audit --ignore-scripts --no-fund --no-save playwright@1.56.1 bootstrap@5.3.3 @fortawesome/fontawesome-free@6.7.2 xlsx@0.18.5
+          npx playwright install chromium --only-shell
+      - name: Kiểm thử quyền truy cập, thao tác và giao diện với dữ liệu mẫu
+        run: bash qaweb/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ViettelKV-Web-GiaoDien
+          path: build/web-preview/*.png
+          if-no-files-found: warn
+          retention-days: 7
