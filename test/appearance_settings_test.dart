@@ -31,8 +31,17 @@ void main() {
     tile: IconTile.soft,
   );
 
-  test('Năm mẫu lưu đủ thông số và không lưu độ sáng tức thời', () {
-    expect(Scene.values, hasLength(5));
+  test('Mười lăm mẫu lưu đủ thông số và không lưu độ sáng tức thời', () {
+    expect(Scene.values, hasLength(15));
+    expect(Scene.values.map((e) => e.seed).toSet(), hasLength(15));
+    expect(Scene.values.map((e) => e.label).toSet(), hasLength(15));
+    expect(Scene.values.take(5).map((e) => e.name).toList(), [
+      'silk',
+      'tide',
+      'grove',
+      'cosmos',
+      'amber',
+    ]);
     for (final scene in Scene.values) {
       final value = Appearance.preset(scene, motion: false);
       expect(value.custom, isFalse);
@@ -70,6 +79,43 @@ void main() {
     expect(Appearance.fromMap({'color': 0x00112233}).colorValue, 0xff112233);
   });
 
+  test('Bộ đỏ Viettel và sắc nắng giữ độ tương phản của nhãn và nút', () {
+    for (final scene in Scene.values.skip(5)) {
+      final value = Appearance.preset(scene);
+      final red = scene.index < 10;
+      if (red) {
+        expect((scene.seed >> 16) & 255, greaterThanOrEqualTo(230));
+        expect((scene.seed >> 8) & 255, lessThan(25));
+      }
+      for (final bg in value.colors) {
+        expect(
+          _contrast(Colors.white, bg),
+          greaterThanOrEqualTo(4.5),
+          reason: scene.name,
+        );
+      }
+      for (final mode in Brightness.values) {
+        final t = AppTheme.compose(value, mode);
+        final scheme = t.colorScheme;
+        final button = t.filledButtonTheme.style!;
+        for (final ratio in [
+          _contrast(
+            button.backgroundColor!.resolve({})!,
+            button.foregroundColor!.resolve({})!,
+          ),
+          _contrast(scheme.onSurface, t.scaffoldBackgroundColor),
+          _contrast(scheme.primary, scheme.onPrimary),
+          _contrast(scheme.primary, scheme.surface),
+        ]) {
+          expect(
+            ratio,
+            greaterThanOrEqualTo(4.5),
+            reason: '${scene.name} ${mode.name}',
+          );
+        }
+      }
+    }
+  });
   test('Màu tùy chọn giữ chữ và nút dễ đọc khi sáng và tối', () {
     for (final color in const [
       0xffffffff,
@@ -232,17 +278,13 @@ void main() {
     await tester.pumpWidget(
       ListenableBuilder(
         listenable: controller,
-        builder:
-            (context, _) => MaterialApp(
-              theme: AppTheme.compose(controller.appearance, Brightness.light),
-              darkTheme: AppTheme.compose(
-                controller.appearance,
-                Brightness.dark,
-              ),
-              themeMode: controller.themeMode,
-              themeAnimationDuration: Duration.zero,
-              home: const SizedBox(key: target),
-            ),
+        builder: (context, _) => MaterialApp(
+          theme: AppTheme.compose(controller.appearance, Brightness.light),
+          darkTheme: AppTheme.compose(controller.appearance, Brightness.dark),
+          themeMode: controller.themeMode,
+          themeAnimationDuration: Duration.zero,
+          home: const SizedBox(key: target),
+        ),
       ),
     );
 

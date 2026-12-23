@@ -74,41 +74,62 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
         title(
           context,
           'Chủ đề',
-          end:
-              themeController.mine == null
-                  ? null
-                  : TextButton.icon(
-                    key: const ValueKey('restore-mine'),
-                    onPressed:
-                        () => edit(
-                          themeController.mine!.copyWith(motion: draft.motion),
-                        ),
-                    icon: const StudioIcon(Icons.bookmark_rounded, size: 16),
-                    label: const Text('Của tôi'),
+          end: themeController.mine == null
+              ? null
+              : TextButton.icon(
+                  key: const ValueKey('restore-mine'),
+                  onPressed: () => edit(
+                    themeController.mine!.copyWith(motion: draft.motion),
                   ),
+                  icon: const StudioIcon(Icons.bookmark_rounded, size: 16),
+                  label: const Text('Của tôi'),
+                ),
         ),
         LayoutBuilder(
           builder: (ctx, box) {
             final columns =
                 box.maxWidth < 320 ||
-                        MediaQuery.textScalerOf(ctx).scale(12) > 13.5
-                    ? 3
-                    : 5;
-            return Wrap(
-              spacing: 6,
-              runSpacing: 8,
+                    MediaQuery.textScalerOf(ctx).scale(12) > 13.5
+                ? 3
+                : 5;
+            const labels = ['Bộ gốc', 'Đỏ tươi Viettel', 'Sắc nắng'];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final scene in Scene.values)
-                  SizedBox(
-                    width: (box.maxWidth - (columns - 1) * 6) / columns,
-                    child: _SceneButton(
-                      scene,
-                      selected: a.scene == scene,
-                      onPick:
-                          () =>
-                              edit(Appearance.preset(scene, motion: a.motion)),
+                for (var group = 0; group < labels.length; group++) ...[
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: group == 0 ? 4 : 14,
+                      bottom: 6,
+                    ),
+                    child: Text(
+                      labels[group],
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: context.mauChuChinh,
+                      ),
                     ),
                   ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 8,
+                    children: [
+                      for (final scene in Scene.values.skip(group * 5).take(5))
+                        SizedBox(
+                          width: ((box.maxWidth - (columns - 1) * 6) / columns)
+                              .floorToDouble(),
+                          child: _SceneButton(
+                            scene,
+                            selected: a.scene == scene,
+                            onPick: () => edit(
+                              Appearance.preset(scene, motion: a.motion),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             );
           },
@@ -119,15 +140,14 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           values: ThemeMode.values,
           selected: mode,
           labels: const ['Hệ thống', 'Sáng', 'Tối'],
-          content:
-              (v) => StudioIcon(
-                [
-                  Icons.brightness_auto_rounded,
-                  Icons.light_mode_outlined,
-                  Icons.dark_mode_outlined,
-                ][v.index],
-                size: 19,
-              ),
+          content: (v) => StudioIcon(
+            [
+              Icons.brightness_auto_rounded,
+              Icons.light_mode_outlined,
+              Icons.dark_mode_outlined,
+            ][v.index],
+            size: 19,
+          ),
           horizontal: true,
           onChanged: (next) => setState(() => mode = next),
         ),
@@ -142,17 +162,16 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           values: IconPack.values,
           selected: a.icons,
           labels: IconPack.values.map((e) => e.label).toList(),
-          content:
-              (pack) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final icon in [Icons.home_rounded, Icons.forum_rounded])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: StudioIcon(icon, pack: pack, size: 22),
-                    ),
-                ],
-              ),
+          content: (pack) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final icon in [Icons.home_rounded, Icons.forum_rounded])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: StudioIcon(icon, pack: pack, size: 22),
+                ),
+            ],
+          ),
           onChanged: (v) => edit(draft.copyWith(icons: v)),
         ),
         title(context, 'Nền biểu tượng'),
@@ -168,10 +187,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           context,
           'Màu chủ đạo',
           end: TextButton(
-            onPressed:
-                draft.colorValue == null
-                    ? null
-                    : () => edit(draft.copyWith(clearColor: true)),
+            onPressed: draft.colorValue == null
+                ? null
+                : () => edit(draft.copyWith(clearColor: true)),
             child: const Text('Theo chủ đề'),
           ),
         ),
@@ -189,24 +207,22 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 tooltip: '#${hex(Color(color))}',
                 constraints: const BoxConstraints(minHeight: 40, minWidth: 38),
                 padding: const EdgeInsets.all(3),
-                onPressed:
-                    () => edit(
-                      draft.copyWith(
-                        colorValue: color,
-                        clearColor: color == draft.scene.seed,
-                      ),
-                    ),
+                onPressed: () => edit(
+                  draft.copyWith(
+                    colorValue: color,
+                    clearColor: color == draft.scene.seed,
+                  ),
+                ),
                 icon: CircleAvatar(
                   radius: 16,
                   backgroundColor: Color(color),
-                  child:
-                      a.seed.toARGB32() == color
-                          ? const StudioIcon(
-                            Icons.check_rounded,
-                            size: 21,
-                            color: Colors.white,
-                          )
-                          : null,
+                  child: a.seed.toARGB32() == color
+                      ? const StudioIcon(
+                          Icons.check_rounded,
+                          size: 21,
+                          color: Colors.white,
+                        )
+                      : null,
                 ),
               ),
             IconButton.filledTonal(
@@ -292,11 +308,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
               IconButton(
                 tooltip: 'Khôi phục mặc định',
                 key: const ValueKey('theme-reset'),
-                onPressed:
-                    () => setState(() {
-                      draft = const Appearance();
-                      mode = ThemeMode.system;
-                    }),
+                onPressed: () => setState(() {
+                  draft = const Appearance();
+                  mode = ThemeMode.system;
+                }),
                 icon: const StudioIcon(Icons.restore_rounded),
               ),
             ],
@@ -306,22 +321,21 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: wide ? 1100 : 580),
-                child:
-                    wide
-                        ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: scroll(sceneBox, 'preview')),
-                            Expanded(child: scroll(controls, 'controls')),
-                          ],
-                        )
-                        : scroll(
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [sceneBox, controls],
-                          ),
-                          'page',
+                child: wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: scroll(sceneBox, 'preview')),
+                          Expanded(child: scroll(controls, 'controls')),
+                        ],
+                      )
+                    : scroll(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [sceneBox, controls],
                         ),
+                        'page',
+                      ),
               ),
             ),
           ),
@@ -348,19 +362,15 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                         child: FilledButton.icon(
                           key: const ValueKey('apply-theme'),
                           onPressed: apply,
-                          icon:
-                              saving
-                                  ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                  : const StudioIcon(
-                                    Icons.check_rounded,
-                                    size: 20,
+                          icon: saving
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
                                   ),
+                                )
+                              : const StudioIcon(Icons.check_rounded, size: 20),
                           label: Text(saving ? 'Đang lưu…' : 'Áp dụng'),
                         ),
                       ),
@@ -384,12 +394,11 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     bool first = false,
   }) => Padding(
     padding: EdgeInsets.only(
-      top:
-          first
-              ? 0
-              : end == null
-              ? 20
-              : 9,
+      top: first
+          ? 0
+          : end == null
+          ? 20
+          : 9,
       bottom: end == null ? 10 : 1,
     ),
     child: Row(
@@ -506,25 +515,25 @@ class _SampleIcon extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(a.radius * .53),
         color: tile == IconTile.soft ? a.accent.withValues(alpha: .14) : null,
-        gradient:
-            tile == IconTile.gradient
-                ? LinearGradient(
-                  colors: [a.primary, a.colors[1]],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-                : glass
-                ? LinearGradient(
-                  colors: [
-                    a.accent.withValues(alpha: .19),
-                    a.accent.withValues(alpha: .02),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-                : null,
-        border:
-            glass ? Border.all(color: a.accent.withValues(alpha: .32)) : null,
+        gradient: tile == IconTile.gradient
+            ? LinearGradient(
+                colors: [a.primary, a.colors[1]],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : glass
+            ? LinearGradient(
+                colors: [
+                  a.accent.withValues(alpha: .19),
+                  a.accent.withValues(alpha: .02),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        border: glass
+            ? Border.all(color: a.accent.withValues(alpha: .32))
+            : null,
       ),
       child: StudioIcon(
         icon,
@@ -571,21 +580,20 @@ class _SceneButton extends StatelessWidget {
                   painter: StudioArtwork(Appearance.preset(scene)),
                   child: SizedBox(
                     width: double.infinity,
-                    height: 74,
-                    child:
-                        selected
-                            ? const Center(
-                              child: CircleAvatar(
-                                radius: 10,
-                                backgroundColor: Colors.white,
-                                child: StudioIcon(
-                                  Icons.check_rounded,
-                                  color: Colors.black87,
-                                  size: 16,
-                                ),
+                    height: 64,
+                    child: selected
+                        ? const Center(
+                            child: CircleAvatar(
+                              radius: 10,
+                              backgroundColor: Colors.white,
+                              child: StudioIcon(
+                                Icons.check_rounded,
+                                color: Colors.black87,
+                                size: 16,
                               ),
-                            )
-                            : null,
+                            ),
+                          )
+                        : null,
                   ),
                 ),
               ),
@@ -638,10 +646,9 @@ class _Options<T extends Enum> extends StatelessWidget {
               button: true,
               selected: selected == v,
               child: Material(
-                color:
-                    selected == v
-                        ? a.accent.withValues(alpha: .095)
-                        : context.mauNenThe,
+                color: selected == v
+                    ? a.accent.withValues(alpha: .095)
+                    : context.mauNenThe,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(a.radius * .66),
                   side: BorderSide(
@@ -665,8 +672,9 @@ class _Options<T extends Enum> extends StatelessWidget {
                           color: selected == v ? a.accent : context.mauChuPhu,
                         ),
                         child: Flex(
-                          direction:
-                              horizontal ? Axis.horizontal : Axis.vertical,
+                          direction: horizontal
+                              ? Axis.horizontal
+                              : Axis.vertical,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             content(v),
@@ -676,10 +684,9 @@ class _Options<T extends Enum> extends StatelessWidget {
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: horizontal ? 13 : 12,
-                                color:
-                                    selected == v
-                                        ? a.accent
-                                        : context.mauChuChinh,
+                                color: selected == v
+                                    ? a.accent
+                                    : context.mauChuChinh,
                               ),
                             ),
                           ],

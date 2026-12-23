@@ -60,7 +60,87 @@ enum Scene {
     Color(0xff461939),
     Color(0xff93323a),
     Color(0xffc94f12),
-  ], 0xffffdb87);
+  ], 0xffffdb87),
+  pulse('Sóng đỏ', 'phang', IconPack.round, IconTile.gradient, 20, 0xffee0033, [
+    Color(0xffb20028),
+    Color(0xffd80020),
+    Color(0xffea0029),
+  ], 0xffffe2bc),
+  apricot('Mai đỏ', 'anh_dao', IconPack.line, IconTile.glass, 23, 0xffec1230, [
+    Color(0xffbe0525),
+    Color(0xffe00724),
+    Color(0xffd72c11),
+  ], 0xffffec80),
+  ember(
+    'Pháo hoa',
+    'nang_mai',
+    IconPack.sharp,
+    IconTile.gradient,
+    13,
+    0xffe80023,
+    [Color(0xffa80024), Color(0xffda052c), Color(0xffe51410)],
+    0xffffca62,
+  ),
+  lotus(
+    'Sen hồng',
+    'hong_phan',
+    IconPack.solid,
+    IconTile.soft,
+    26,
+    0xfff00040,
+    [Color(0xffbe003c), Color(0xffe0003c), Color(0xffe21328)],
+    0xffffc7d4,
+  ),
+  speed('Tia chớp', 'dao_tien', IconPack.sharp, IconTile.bare, 15, 0xffef071b, [
+    Color(0xffab002b),
+    Color(0xffde0a0b),
+    Color(0xffe0002f),
+  ], 0xffffefd2),
+  sunrise(
+    'Bình minh',
+    'vang_nang',
+    IconPack.round,
+    IconTile.soft,
+    24,
+    0xffff8b13,
+    [Color(0xffbe3906), Color(0xffd14000), Color(0xffb85a00)],
+    0xffffeb7c,
+  ),
+  coral('San hô', 'cam_dao', IconPack.line, IconTile.gradient, 20, 0xffff634c, [
+    Color(0xffc12653),
+    Color(0xffd43432),
+    Color(0xffd23a15),
+  ], 0xffffd5a5),
+  orchid(
+    'Hồng lan',
+    'keo_bong',
+    IconPack.round,
+    IconTile.glass,
+    24,
+    0xffff368a,
+    [Color(0xff982675), Color(0xffcd005d), Color(0xffe01052)],
+    0xffffd1f5,
+  ),
+  sunflower(
+    'Hướng dương',
+    'nang_mai',
+    IconPack.solid,
+    IconTile.soft,
+    18,
+    0xffffb800,
+    [Color(0xffab4800), Color(0xffb75900), Color(0xffb55407)],
+    0xfffff26a,
+  ),
+  citrus(
+    'Cam ngọt',
+    'chanh_day',
+    IconPack.line,
+    IconTile.gradient,
+    17,
+    0xffff6800,
+    [Color(0xffad3000), Color(0xffd43a05), Color(0xffc14906)],
+    0xffffdf76,
+  );
 
   const Scene(
     this.label,
@@ -145,10 +225,9 @@ class Appearance extends ThemeExtension<Appearance> {
 
   Color get primary => _tone(seed, false);
   Color get accent => dark ? _tone(seed, true) : primary;
-  Color get glow =>
-      colorValue == null
-          ? Color(scene.beam)
-          : Color.lerp(seed, Colors.white, .56)!;
+  Color get glow => colorValue == null
+      ? Color(scene.beam)
+      : Color.lerp(seed, Colors.white, .56)!;
   List<Color> get colors {
     if (colorValue == null) return scene.palette;
     final hsl = HSLColor.fromColor(primary);
@@ -211,8 +290,9 @@ class Appearance extends ThemeExtension<Appearance> {
       icons: _choice(IconPack.values, data['icons'], s.iconPack),
       tile: _choice(IconTile.values, data['tile'], s.tile),
       radius: r is num && r.isFinite ? r.clamp(8, 28).toDouble() : s.radius,
-      colorValue:
-          raw is int && raw >= 0 && raw <= 0xffffffff ? raw | 0xff000000 : null,
+      colorValue: raw is int && raw >= 0 && raw <= 0xffffffff
+          ? raw | 0xff000000
+          : null,
       motion: data['motion'] != false,
     );
   }

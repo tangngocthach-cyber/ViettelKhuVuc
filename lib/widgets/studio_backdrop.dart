@@ -90,8 +90,9 @@ class StudioArtwork extends CustomPainter {
     final t = play?.value ?? 1;
     final ease = Curves.easeOutCubic.transform(t);
     final side = math.min(w, h);
-    final unit =
-        compact ? math.min(w * .43, h * 1.5) : math.min(w * .72, h * .57);
+    final unit = compact
+        ? math.min(w * .43, h * 1.5)
+        : math.min(w * .72, h * .57);
     c.save();
     c.clipRect(b);
     c.drawRect(
@@ -128,13 +129,12 @@ class StudioArtwork extends CustomPainter {
       final brush = Paint()..color = Colors.white.withValues(alpha: opacity);
       c.drawCircle(p, d, brush);
       if (d > 1.45) {
-        final path =
-            Path()
-              ..moveTo(p.dx, p.dy - d * 4)
-              ..quadraticBezierTo(p.dx + d * .2, p.dy, p.dx + d * 3.3, p.dy)
-              ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + 4 * d)
-              ..quadraticBezierTo(p.dx, p.dy, p.dx - 3.3 * d, p.dy)
-              ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - 4 * d);
+        final path = Path()
+          ..moveTo(p.dx, p.dy - d * 4)
+          ..quadraticBezierTo(p.dx + d * .2, p.dy, p.dx + d * 3.3, p.dy)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + 4 * d)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx - 3.3 * d, p.dy)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - 4 * d);
         c.drawPath(path, brush);
       }
     }
@@ -161,37 +161,34 @@ class StudioArtwork extends CustomPainter {
       for (int i = 0; i < count; i++) {
         final a = i / (count - 1);
         final y = top * h + shift;
-        final path =
-            Path()
-              ..moveTo(-.15 * w, y + amp * (ocean ? .22 : -.94) + a * amp * .98)
-              ..cubicTo(
-                .20 * w,
-                y + amp * (ocean ? -.5 : 1.1) - a * amp * .67,
-                .60 * w,
-                y + amp * (ocean ? 1.18 : -.86) + a * amp * .18,
-                1.16 * w,
-                y + amp * (ocean ? -.34 : .63) - a * amp * .88,
-              );
-        final p =
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = i % 7 == 0 ? 1.1 : .6
-              ..shader = LinearGradient(
-                colors: [
-                  glow.withValues(alpha: .33),
-                  glow.withValues(alpha: .03),
-                  Colors.white.withValues(alpha: .11),
-                  glow.withValues(alpha: .47),
-                ],
-                stops: const [0, .36, .63, 1],
-              ).createShader(b);
+        final path = Path()
+          ..moveTo(-.15 * w, y + amp * (ocean ? .22 : -.94) + a * amp * .98)
+          ..cubicTo(
+            .20 * w,
+            y + amp * (ocean ? -.5 : 1.1) - a * amp * .67,
+            .60 * w,
+            y + amp * (ocean ? 1.18 : -.86) + a * amp * .18,
+            1.16 * w,
+            y + amp * (ocean ? -.34 : .63) - a * amp * .88,
+          );
+        final p = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i % 7 == 0 ? 1.1 : .6
+          ..shader = LinearGradient(
+            colors: [
+              glow.withValues(alpha: .33),
+              glow.withValues(alpha: .03),
+              Colors.white.withValues(alpha: .11),
+              glow.withValues(alpha: .47),
+            ],
+            stops: const [0, .36, .63, 1],
+          ).createShader(b);
         c.drawPath(path, p);
         if (i % 9 == 0) {
-          final tail =
-              Path.from(path)
-                ..lineTo(w * 1.2, h * 1.2)
-                ..lineTo(-.2 * w, 1.2 * h)
-                ..close();
+          final tail = Path.from(path)
+            ..lineTo(w * 1.2, h * 1.2)
+            ..lineTo(-.2 * w, 1.2 * h)
+            ..close();
           c.drawPath(
             tail,
             Paint()
@@ -208,12 +205,168 @@ class StudioArtwork extends CustomPainter {
     }
 
     switch (theme.scene) {
+      case Scene.pulse:
+      case Scene.ember:
+      case Scene.sunrise:
+      case Scene.sunflower:
+      case Scene.apricot:
+      case Scene.lotus:
+      case Scene.orchid:
+      case Scene.speed:
+      case Scene.coral:
+      case Scene.citrus:
+        final kind = theme.scene;
+        final focus = Offset(
+          w * (compact ? 0.89 : .78),
+          h * (compact ? 0.53 : .23) + shift,
+        );
+        final radius = unit * (compact ? 0.49 : .35);
+        c.save();
+        c.translate(focus.dx, focus.dy);
+        final pen = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round;
+        void ring(double r, double opacity, {double line = 1}) {
+          pen
+            ..strokeWidth = line
+            ..color = glow.withValues(alpha: opacity);
+          c.drawCircle(Offset.zero, r * radius, pen);
+        }
+        void petals(
+          int count,
+          double width,
+          double reach,
+          double turn,
+          double opacity,
+        ) {
+          final leaf = Path()
+            ..moveTo(0, 0)
+            ..cubicTo(-width, -reach * .6, -width, -reach, 0, -reach)
+            ..cubicTo(width, -reach, width, -reach * .6, 0, 0)
+            ..close();
+          final petalPaint = Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                glow.withValues(alpha: opacity),
+                glow.withValues(alpha: .03),
+              ],
+            ).createShader(leaf.getBounds());
+          c.save();
+          c.rotate(turn);
+          for (var j = 0; j < count; j++) {
+            c.drawPath(leaf, petalPaint);
+            c.drawPath(
+              leaf,
+              pen
+                ..color = glow.withValues(alpha: .38)
+                ..strokeWidth = .65,
+            );
+            c.rotate(math.pi * 2 / count);
+          }
+          c.restore();
+        }
+        if (kind == Scene.pulse) {
+          for (int i = 0; i < 9; i++) {
+            ring(.24 + i * .29, .47 - i * .045, line: i == 3 ? 2.5 : .88);
+          }
+          c.drawCircle(Offset.zero, .1 * radius, Paint()..color = glow);
+          star(Offset(-radius * .8, radius * .8), 1.65, .8);
+        } else if (kind == Scene.apricot ||
+            kind == Scene.lotus ||
+            kind == Scene.orchid ||
+            kind == Scene.sunflower) {
+          final n = kind == Scene.apricot
+              ? 5
+              : kind == Scene.lotus
+              ? 8
+              : kind == Scene.orchid
+              ? 6
+              : 18;
+          final width = kind == Scene.apricot
+              ? 0.63
+              : kind == Scene.sunflower
+              ? 0.14
+              : .32;
+          petals(n, width * radius, radius * 1.18, -.3, .64);
+          petals(n, width * radius * .8, radius * .82, -.3 + math.pi / n, .57);
+          ring(.16, .8, line: 2);
+          if (kind == Scene.orchid || kind == Scene.apricot) {
+            c.translate(-1.3 * radius, .98 * radius);
+            petals(n, width * radius * .43, radius * .52, .42, .47);
+          } else {
+            ring(1.43, .17);
+            ring(1.55, .22);
+          }
+        } else if (kind == Scene.ember || kind == Scene.sunrise) {
+          final rays = kind == Scene.ember ? 28 : 21;
+          final burst = kind == Scene.ember;
+          for (int j = 0; j < rays; j++) {
+            final edge = burst ? (j.isEven ? 1.4 : 1.08) : 2.4;
+            c.drawLine(
+              Offset(0, -radius * (burst ? 0.25 : .71)),
+              Offset(0, -radius * edge),
+              pen
+                ..strokeWidth = (burst ? 1.0 : radius * .11)
+                ..color = glow.withValues(alpha: burst ? 0.38 : .16),
+            );
+            if (burst && j.isEven) star(Offset(0, -1.47 * radius), 1.35, .8);
+            c.rotate(math.pi * 2 / rays);
+          }
+          if (!burst)
+            c.drawCircle(
+              Offset.zero,
+              radius * .52,
+              Paint()..color = glow.withValues(alpha: .56),
+            );
+        } else if (kind == Scene.citrus) {
+          ring(1.05, .75, line: 2);
+          ring(.9, .43);
+          for (int j = 0; j < 9; j++) {
+            c.drawArc(
+              Rect.fromCircle(
+                center: Offset(0, -radius * .03),
+                radius: radius * .82,
+              ),
+              -1.88,
+              .62,
+              true,
+              Paint()..color = glow.withValues(alpha: j.isEven ? 0.36 : .22),
+            );
+            c.rotate(2 * math.pi / 9);
+          }
+        } else if (kind == Scene.speed) {
+          c.rotate(-.53);
+          for (int j = -5; j <= 5; j++) {
+            c.drawLine(
+              Offset((-1.8 + j * .28) * radius, j * radius * .25),
+              Offset(radius * 2.5, j * radius * .25),
+              pen
+                ..strokeWidth = (j == 0 ? 3 : 1.1)
+                ..color = glow.withValues(alpha: .64 - j.abs() * .095),
+            );
+          }
+          star(Offset(-radius * .94, 0), 2.5, .96);
+        } else {
+          for (int j = 0; j < 5; j++) {
+            ring(.36 + j * .11, .38);
+            c.translate(-radius * .42, radius * .57);
+          }
+        }
+        c.restore();
+        if (kind == Scene.coral ||
+            kind == Scene.sunrise ||
+            kind == Scene.speed) {
+          ribbon(compact ? 6 : 17, kind != Scene.speed);
+        }
+        sky(compact ? 12 : 32);
+
       case Scene.silk:
         ribbon(compact ? 13 : 38, false);
-        final sweep =
-            Path()
-              ..moveTo(-.1 * w, h * .98)
-              ..cubicTo(w * .20, h * .60, w * .68, h * 1.15, w * 1.12, h * .68);
+        final sweep = Path()
+          ..moveTo(-.1 * w, h * .98)
+          ..cubicTo(w * .20, h * .60, w * .68, h * 1.15, w * 1.12, h * .68);
         if (!compact) {
           for (int i = 0; i < 9; i++) {
             c.drawPath(
@@ -286,12 +439,11 @@ class StudioArtwork extends CustomPainter {
           final path = Path()..moveTo(-1, y);
           for (int k = 0; k <= 90; k++) {
             final p = k / 90;
-            final z =
-                amber
-                    ? .18 * math.sin(9 * p + j) - .28 * p
-                    : .26 * math.sin(8 * p + j) +
-                        .12 * math.cos(17 * p - j) +
-                        .037 * math.cos(62 * p + j * 2);
+            final z = amber
+                ? .18 * math.sin(9 * p + j) - .28 * p
+                : .26 * math.sin(8 * p + j) +
+                      .12 * math.cos(17 * p - j) +
+                      .037 * math.cos(62 * p + j * 2);
             path.lineTo(p * w, y + depth * z);
           }
           path.lineTo(w, h);
@@ -358,14 +510,15 @@ class StudioArtwork extends CustomPainter {
           Offset.zero,
           sphere,
           Paint()
-            ..shader = RadialGradient(
-              center: const Alignment(-.66, -.8),
-              radius: .92,
-              colors: [glow, colors.last, colors.first],
-              stops: const [0, .47, 1],
-            ).createShader(
-              Rect.fromCircle(center: Offset.zero, radius: sphere),
-            ),
+            ..shader =
+                RadialGradient(
+                  center: const Alignment(-.66, -.8),
+                  radius: .92,
+                  colors: [glow, colors.last, colors.first],
+                  stops: const [0, .47, 1],
+                ).createShader(
+                  Rect.fromCircle(center: Offset.zero, radius: sphere),
+                ),
         );
         c.drawArc(
           Rect.fromCenter(
