@@ -1,21 +1,13 @@
 {
-  "phien_ban": "2026.12.24.14",
+  "phien_ban": "2026.12.24.15",
   "ngay": "2026-12-24",
-  "ghi_chu": "Dashboard điều hành trên web và app. So sánh hạng tỉnh và điểm phiếu, diễn biến theo ngày, nhận định trên thiết bị, các phương án về đích, cảnh báo theo người. Đồng bộ bản tin, lời đọc và xuất trình chiếu.",
-  "goi": "goi/vkv-2026.12.24.14.zip",
-  "sha256": "0d89955d88b02884ac9a68f53a2547983b05b1044bc5e5fa596c94c28f36d647",
-  "kich_thuoc": 81154,
+  "ghi_chu": "Bảng tin · Xác minh lại khi mạng chậm, giữ tạm video trong phiên để tránh phải dựng lại. Kiểm tra quyền trước khi xem và lưu.",
+  "goi": "goi/vkv-2026.12.24.15.zip",
+  "sha256": "23178fd8281187a419d5384e473775a347290e6904170fa69db81339a90e48e6",
+  "kich_thuoc": 12336,
   "tep": {
-    "admin/kpi-vinh-hung-full.php": "0f48e78c5396cc6ce34da69ec895ce74156a61d0ef4762a6071a3e6f54216916",
-    "admin/kpi-vinh-hung.php": "34e663fd1aa7a8286057b1aad4df739241c6446e901d83d29dd056ea2af7ef2a",
-    "assets/js/vkv-kpi-action.js": "5eee50b7d4b60a7bf98458b1815f3bd076de7c7d8317b1436341761211d722e4",
-    "assets/js/vkv-news-script.js": "956bc3569686234e8f0cbe97c3d6456586ea920a6d666afbcb4a2e8d08d23df1",
-    "assets/js/vkv-news.js": "b5d8c759b398dd2b29ee112c3eeb1a1436e7b6f82beb8975082cd72d0099361a",
-    "dashboard-kpi.php": "304877414f86f55693b200a4d8c67289154c73e91beaab4196589ffffb8fbfd9",
-    "includes/bang_tin.php": "771f255066b8a4fec022e841c3e16eafe1e4af4631ccae36794b9841823a17c6",
-    "includes/kpi_hanhdong.php": "7837a9f5ec3ebd4338bdb42a72f70ce3f1c1fb166f1f53cf93e91cb96ca8dae5",
-    "includes/kpi_kehoach.php": "c92d465c19ce5480be55ad9eeaa6777efeb3172a9288236d820dfa4904d44725",
-    "includes/kpi_tinh.php": "3947dfc02e1581fbac7f96b544f33c0aca2999735d03b8e9a6f874ced4c3cc60",
-    "includes/kpi_tinh_xem.php": "bcefcb0647e58edabb82ba788254619a0733bb183f7c29d6b42b6fb3d8d4f85b"
+    "assets/js/vkv-news-gate.js": "1a47edf701e4f796eee8d627660cf38381d799e7722db994f0f95db254979e4a",
+    "assets/js/vkv-news-video.js": "36202e45110561686abd1b6a067e2cb126ca17ad6564afed0b0682ebc6f8ea85",
+    "includes/bang_tin.php": "c938f2d749f8536edb79b15e8ba063e2b911d096aab0303311001c21b0c31e21"
   }
 }
