@@ -1,13 +1,13 @@
 {
-  "phien_ban": "2026.12.24.3",
+  "phien_ban": "2026.12.24.4",
   "ngay": "2026-12-24",
-  "ghi_chu": "Admin V8 · Kho hàng và Báo cáo kho. Lọc sản phẩm, rà soát SKU, theo dõi tồn theo danh mục, hiển thị cảnh báo và gợi ý nhập hàng. Tối ưu màn hình điện thoại và bản in.",
-  "goi": "goi/vkv-2026.12.24.3.zip",
-  "sha256": "3f17263e5e7378877366b216869e5fece1a4994371d687c1a74fa7fed0124b29",
-  "kich_thuoc": 38956,
+  "ghi_chu": "Admin V8 · Hoàn thiện Kho hàng và Báo cáo kho. Tăng độ tương phản của nút Phân tích AI và thu gọn thẻ sản phẩm chưa theo dõi trên điện thoại. Giữ bộ lọc, báo cáo danh mục và kiểm tra SKU.",
+  "goi": "goi/vkv-2026.12.24.4.zip",
+  "sha256": "df46e7aa95284bea9e8e1c39be8f3b8de0d094f3f2068f29c2bc8042337865ac",
+  "kich_thuoc": 39510,
   "tep": {
     "assets/js/admin-ui.js": "76e833ef62be355b40e5eeb3a9f301a0cdd419de1ba99f8feb73b9a50257cc57",
     "assets/js/v8-tables.js": "ed9ede767d018f515b4ac1df7e29402a164d2a4f36986b45b732a0d8e052d958",
-    "assets/css/v8-tables.css": "cebb6791ee0030f830c19a24a95909d3ba918ac401fb711538899eccc2a64f4a"
+    "assets/css/v8-tables.css": "b2d2d75f35b87e3d803b127d42a1e1d31dc77619b8cf488c51e1f19af49a7c24"
   }
 }
