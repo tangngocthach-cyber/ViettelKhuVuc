@@ -1,18 +1,16 @@
 {
-  "phien_ban": "2026.12.24.7",
+  "phien_ban": "2026.12.24.8",
   "ngay": "2026-12-24",
-  "ghi_chu": "Bảng tin điều hành · Xuất PowerPoint theo ngày và chế độ đang xem, kèm ghi chú. Tự chạy với hội thoại MC và phóng viên, chỉ dùng giọng tiếng Việt trên thiết bị, có phụ đề khi thiếu giọng.",
-  "goi": "goi/vkv-2026.12.24.7.zip",
-  "sha256": "79a1837ce47a13d97e263fed4aa31d7a08f8131933837f524f5ee75319b064f1",
-  "kich_thuoc": 166008,
+  "ghi_chu": "Bảng tin điều hành · Logo Viettel trên từng slide và 6 mẫu trình chiếu. Đỏ Viettel là mặc định. Mẫu đã chọn áp dụng cho app, web, bản in và PowerPoint kèm lời dẫn.",
+  "goi": "goi/vkv-2026.12.24.8.zip",
+  "sha256": "fd4bc763d8da7badbe762a49505bc72604a9e9b74abaa70792a38bb493cbc75b",
+  "kich_thuoc": 55186,
   "tep": {
-    "assets/js/vkv-pptxgen-4.0.1.js": "28005ef8881e3ff8d344c17d1393c48736e6facc65a950e293537b37b35a4096",
-    "assets/js/vkv-news-ppt.js": "c2b08d79647c93f7d1c7104032236eb5baaca85247fb6e03b473e3efd6cab9d8",
-    "assets/js/vkv-news-export.js": "b77299c4e0235f055b2230137facaa465943efb9302842b1b38630e10c921279",
-    "assets/js/vkv-news-script.js": "f187e7a0d93a7962aff655a559fbf3c78953f4ab75a6404e4a6462d52ecdd159",
-    "assets/js/vkv-news-player.js": "a338c4f608d63928fe130763aacb6806af4a540f4bc0d095f4e5042b5fb29723",
-    "assets/css/vkv-news.css": "439bffbecaf05aa2a5b5965c6ccdbec3f515f5ff12bb73e9319f6ed4949dc98e",
-    "assets/js/vkv-news.js": "f99f587b60df4cea25b921b4329b92ce646985ae76fe086cae2bf76037ea78de",
-    "includes/bang_tin.php": "45e2d2a21409653c3a565d02d1d9a62b1400de64bb063cee616e785798258ecb"
+    "assets/js/vkv-news-themes.js": "f277f62280d3f28c70dc6757a8c1296c9619e2686715c6170a57f3feff224507",
+    "assets/js/vkv-news-ppt.js": "e1cee1124d531dfec343ca0da220f55bcbc840b791a16f24bc89a632eaae2459",
+    "assets/js/vkv-news-export.js": "78568f0c078afda0d2ae318fac8a9eb8d0c0272c9dca7b483e49f546254b612b",
+    "assets/css/vkv-news.css": "5085424c53263485702fd512cfcfa6983778cbe4a79a1f33027729b14fce0f71",
+    "assets/js/vkv-news.js": "78b2553bb00c743cea8a59885c46b376e3046c8b4585cd388f1751f00203932f",
+    "includes/bang_tin.php": "af8d84089bb0fc65172dc0fa3eca98ea1fd44d2c6a451c1d27bc055e61c67b25"
   }
 }
