@@ -1,13 +1,26 @@
 {
-  "phien_ban": "2026.12.24.15",
+  "phien_ban": "2026.12.24.16",
   "ngay": "2026-12-24",
-  "ghi_chu": "Bảng tin · Xác minh lại khi mạng chậm, giữ tạm video trong phiên để tránh phải dựng lại. Kiểm tra quyền trước khi xem và lưu.",
-  "goi": "goi/vkv-2026.12.24.15.zip",
-  "sha256": "23178fd8281187a419d5384e473775a347290e6904170fa69db81339a90e48e6",
-  "kich_thuoc": 12336,
+  "ghi_chu": "Điều hành KPI · Sửa tiêu đề và font bảng, khôi phục 6 mẫu tin, nâng cấp infographic, chi tiết phiếu tỉnh trong slide, PowerPoint và video. Hội thoại dùng giọng AI đã cấu hình với lời ẩn danh.",
+  "goi": "goi/vkv-2026.12.24.16.zip",
+  "sha256": "0c937469abae9b010d5998532c652bf6078365e05a31f746919f52aa401d64df",
+  "kich_thuoc": 110543,
   "tep": {
-    "assets/js/vkv-news-gate.js": "1a47edf701e4f796eee8d627660cf38381d799e7722db994f0f95db254979e4a",
-    "assets/js/vkv-news-video.js": "36202e45110561686abd1b6a067e2cb126ca17ad6564afed0b0682ebc6f8ea85",
-    "includes/bang_tin.php": "c938f2d749f8536edb79b15e8ba063e2b911d096aab0303311001c21b0c31e21"
+    "assets/css/vkv-news-papers.css": "1f4b053f93d1ae38a7ac80a260d524f183236407ee9e2957a04dc4c5addbb359",
+    "assets/js/vkv-kpi-action.js": "b1806a84df60c6df42b6400ac2d50c333b53084028e928e3e9857ef4382f8724",
+    "assets/js/vkv-news-frame.js": "9ddbbba10e0ea0a7ce70941396e23850639226f2499c74f3261caca78af764cf",
+    "assets/js/vkv-news-papers.js": "2641af822d982f1b4207aaf34647581cc049fba748acb2fc3ff7aafe16dac7bb",
+    "assets/js/vkv-news-player.js": "ae59e8054ee5f09aa8ae30bae789ab3f09fe9048d7379867241daf28a43f37e9",
+    "assets/js/vkv-news-ppt.js": "3d52fb6030ed34029abe194b69adfdf03dbab490f27cc0920df687e2e6271999",
+    "assets/js/vkv-news-radio.js": "afd62af2d95f13688765b7f3f7b5bb79909a73a15c53116608546c3f53b417fe",
+    "assets/js/vkv-news-video.js": "08ed1a3b1f9f599f9458c66cee3c49292b983b2c203c1483b76be335bbdf51e4",
+    "assets/js/vkv-news.js": "f194b0161a753be6f7330c81740d175b575ce01be6451919fd1c405cf0893ac8",
+    "includes/bang_tin.php": "7ce44830a944a875b03c4ae77cbf5f923208623c9394db79333007be41f909cd",
+    "includes/bang_tin_giong.php": "6e064465ecabb6d7e9eaebd5a87d1b50ffe2571b845eb3f5499a32004918d8d5",
+    "includes/kpi_hanhdong.php": "9f4a17712809ddc0607f67be68eecb527e1cc5728663e50ef438d8f7df0b1745",
+    "includes/kpi_phieu.php": "8ad659821bef8b845e5b8d3d9f24b051e8c78bbbe8298f538f24c3b08b343023",
+    "includes/kpi_tinh.php": "ea6fe985ebaf56542888c5b0855e1025063b1fb6f51e6f8dd21a6e386e757820",
+    "includes/kpi_tinh_doc.php": "0c249bc65ef49c76e1636fca95a706237c542cf79287cff6e202799006193666",
+    "includes/kpi_tinh_xem.php": "921c1866b76dca8efcae5e31de7ba86e650d848b9b0fab2082689d4c7e8f89d5"
   }
 }
