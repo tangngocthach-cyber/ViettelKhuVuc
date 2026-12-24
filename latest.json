@@ -1,14 +1,14 @@
 {
-  "phien_ban": "2026.12.24.5",
+  "phien_ban": "2026.12.24.6",
   "ngay": "2026-12-24",
-  "ghi_chu": "Điều hành KPI · Bảng tin theo ngày dùng chung cho web và app. Trình chiếu giao ban và đầy đủ, kết quả khu vực, CNKD, điểm nghẽn, thu cước, giao việc và checklist theo quyền. Thu gọn giao diện trong ứng dụng.",
-  "goi": "goi/vkv-2026.12.24.5.zip",
-  "sha256": "cf13aff07fa62bcb459da7527a87417cbbd4425549a6a208ee4e83d55967745d",
-  "kich_thuoc": 52791,
+  "ghi_chu": "Bảng tin điều hành KPI và thu cước trên web, app. Chuẩn hóa ngày chốt, bổ sung tên CNKD trong mục lục và tối ưu bố cục trình chiếu trên điện thoại, máy tính và bản in.",
+  "goi": "goi/vkv-2026.12.24.6.zip",
+  "sha256": "bdd9b9dc496d8c951bcaaddb1bdff8c23cee93200420760cdb9f2a4f54c127f3",
+  "kich_thuoc": 53201,
   "tep": {
-    "assets/css/vkv-news.css": "d2fe38635ab2cc6ad4ca9c70e92fbc6545270084516b49a5ce2820bc76c9b09d",
-    "assets/js/vkv-news.js": "840ee502a310ade83bb6cf02eaac0bb9b81ed1ba6d594cb890b7f9ee206d240e",
-    "includes/bang_tin.php": "cc18e24be41393672b6f9533c2ca7988277111fbe498ead33ea2c2243577433c",
+    "assets/css/vkv-news.css": "2f1d123abe9e7e83aebf313d1cd99d50a95736fa6b9b4d86ca174ea527a9ce0c",
+    "assets/js/vkv-news.js": "1c87a9dec0b0f80bdc89eb43246e2feeee05efac400945e938431cbc4bb168e1",
+    "includes/bang_tin.php": "6f16e8fb263dd4274c4a5a82bb7b1fa97e9d88e1ee5fcf8f1ecd5b133380b5d2",
     "includes/header.php": "1aa5cb2005fb7cda241943a1daaaad65eb3dfefe48da48db9f839608182dba91",
     "admin/includes/menu_admin.php": "c5b89f5f344822f5c7563b884880b2b74b89c128e21952f92808c6bec33cb9f1"
   }
