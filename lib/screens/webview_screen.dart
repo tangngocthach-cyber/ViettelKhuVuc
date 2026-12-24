@@ -70,6 +70,7 @@ class _WebViewScreenMobile extends StatefulWidget {
 class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   late final WebViewController _controller;
   bool get _workspace => WorkspaceWeb.title(Uri.tryParse(widget.url)) != null;
+  bool get _cabinet => WorkspaceWeb.cabinet(Uri.tryParse(widget.url));
   Uri? _workspacePage;
   HttpClient? _workspaceClient;
   Timer? _pageDeadline;
@@ -90,7 +91,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
 
   void _waitForPage() {
     _pageDeadline?.cancel();
-    _pageDeadline = Timer(const Duration(seconds: 35), () {
+    _pageDeadline = Timer(Duration(seconds: _cabinet ? 90 : 35), () {
       if (!_dangTai || !mounted) return;
       _generation++;
       _pageFailure('Trang chưa phản hồi. Kiểm tra kết nối rồi thử lại.');
@@ -439,7 +440,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
           ..addJavaScriptChannel(
             'FlutterChonViTriCamTu',
             onMessageReceived: (msg) {
-              if (_trangCuaSite) _xacNhanViTriChamTu(msg.message);
+              if (_trangCuaSite && (!_cabinet ||
+                  _workspacePage?.path == '/chon-vi-tri-cham-tu.php')) {
+                _xacNhanViTriChamTu(msg.message);
+              }
             },
           )
           // Bộ công cụ xử lý File: nhận file kết quả (gửi từng phần) và tín hiệu "đang xử lý"
@@ -475,6 +479,8 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   /// chia sẻ vị trí trong Chat đang dùng, đã kiểm chứng chạy tốt trên máy
   /// thật) rồi gửi kết quả VÀO LẠI trang web qua JavaScript.
   Future<void> _layViTriChoWeb() async {
+    final requestedPage = _workspacePage;
+    if (_cabinet && !WorkspaceWeb.cabinet(requestedPage)) return;
     try {
       var quyen = await Geolocator.checkPermission();
       if (quyen == LocationPermission.denied) {
@@ -498,6 +504,12 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
           accuracy: LocationAccuracy.high,
         ),
       );
+      if (!mounted || !_trangCuaSite) return;
+      if (_cabinet) {
+        final active = Uri.tryParse(await _controller.currentUrl() ?? '');
+        if (!mounted || !WorkspaceWeb.cabinet(active) ||
+            requestedPage?.path != active?.path) return;
+      }
       _controller.runJavaScript(
         'window.nhanViTriTuApp && window.nhanViTriTuApp(${viTri.latitude}, ${viTri.longitude});',
       );
@@ -518,13 +530,14 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   void _xacNhanViTriChamTu(String jsonChuoi) {
     try {
       final data = jsonDecode(jsonChuoi);
+      if (data is! Map) return;
       if (data['thanh_cong'] == true) {
         if (mounted) Navigator.pop(context, true);
         return;
       }
       final lat = double.tryParse('${data['lat']}');
       final lng = double.tryParse('${data['lng']}');
-      if (lat != null && lng != null && mounted) {
+      if (!_cabinet && lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180 && mounted) {
         Navigator.pop(context, {'lat': lat, 'lng': lng});
       }
     } catch (e) {
@@ -1032,6 +1045,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
         final ticket = await AuthService.getWebTicket();
         if (!mounted || generation != _generation) return;
         final guest = ticket == null || ticket.trim().isEmpty;
+        if (guest && _cabinet) {
+          _pageFailure('Không lấy được vé đăng nhập chấm tủ. Kiểm tra mạng hoặc đăng nhập lại.');
+          return;
+        }
         if (guest) {
           final token = await AuthService.getToken();
           if (!mounted || generation != _generation) return;
