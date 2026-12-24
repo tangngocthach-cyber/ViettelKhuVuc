@@ -1,14 +1,25 @@
 {
-  "phien_ban": "2026.12.24.17",
-  "ngay": "2026-12-24",
-  "ghi_chu": "Infographic KPI · Phóng to, thu nhỏ, đọc từng dòng trên màn hình hẹp. Đặt giọng và nghe thử trực tiếp trong Bảng tin.",
-  "goi": "goi/vkv-2026.12.24.17.zip",
-  "sha256": "597815327fecea80e408c3a906f92a344df1536b5f0bb13a3a86944e660f29d6",
-  "kich_thuoc": 31342,
+  "phien_ban": "2026.12.25.1",
+  "ngay": "2026-12-25",
+  "ghi_chu": "Điều hành KPI · Tách cước tiền và thuê bao, đối chiếu điểm tỉnh và mức thu mỗi ngày. Cập nhật Bảng tin theo từng nguồn, lời dẫn riêng và tải báo cáo trên app. Bổ sung công cụ xác minh và đồng bộ Android 1.4.9 tự chọn.",
+  "goi": "goi/vkv-2026.12.25.1.zip",
+  "sha256": "b2c2086f86e718f164f89c96cbce4229d7477566124762ccff4f4fc9144bd5a4",
+  "kich_thuoc": 117663,
   "tep": {
-    "assets/css/vkv-news-papers.css": "c05262591aee73ab4eb3bf4c562396e74bc980655eded3ad2463974e840bff93",
-    "assets/js/vkv-kpi-action.js": "5d219a4130d376e0a738d5bab5d6404b2f709a6c0b7ea7c88cce184ae57aeda1",
-    "includes/bang_tin.php": "4b17552c52e3f7c1b36400eb212ae2ec202b33f3f5530f2f5380aa128280c982",
-    "includes/kpi_hanhdong.php": "204b6ff946a9b68c2006c49213dacf49a57132785418979de0ab7462269f880b"
+    "admin/dong-bo-apk-149.php": "dcb78e336a6016e344812af2fc7a1263f18011b72f03f8c81c03965526a09cb4",
+    "assets/js/vkv-news-export.js": "32191d69cbc185d3b67a8971f769f8764203cfa289ff1c063166c85fb082ca52",
+    "assets/js/vkv-news-player.js": "af49a6c22322a659cd155c67d5e0c1bc25e56cb6ab4261d148335276df647f4c",
+    "assets/js/vkv-news-ppt.js": "2e6a81ff70863ce100496a79d427b359e3faac3078e7e0981e8d0873d6f5876d",
+    "assets/js/vkv-news-radio.js": "e8689b2f790125f55dd358307a287815c4e61d5d426f9964dbc8a2ab0a67841e",
+    "assets/js/vkv-news-video.js": "2d50f57d4158bffbeae6f7cde25fb17af934ceb540095728bb83bb6527eeb4d2",
+    "assets/js/vkv-news.js": "1bc146e0acda21913dee8402615b058f794a3bff12eaee852564f73096899182",
+    "assets/js/vkv-ops-export.js": "391d7262290c72e0230c594b097b23b4c0c5f69953183148d88e4b788d071671",
+    "includes/bang_tin.php": "78f5c9dc65be66db8f96ced419f006ca8ea206c051321b99b25ba6e8c4da72cd",
+    "includes/bang_tin_giong.php": "6fda2e00b5138b369b34b4048591a4ec71e0ecc42e3b4f364495aaf388bdee93",
+    "includes/header.php": "6da8b8791952528e761b550b113d1eb6da228852fabc1f41b31bb850aea7e49e",
+    "includes/kpi_hanhdong.php": "5c38d922919e3f2735ed23d5a1dc13198dc18899be87a8239a12800420823aab",
+    "includes/kpi_kehoach.php": "6971f5c52f9e5daac75304fa04c9cdc50b69e7af8d68ad288a0a67177fa50361",
+    "includes/kpi_tinh.php": "a9a19f7fd2a510fd073b3c3dc87303cbbcd0b267c678628caaedb0e9c34b41ae",
+    "includes/kpi_tinh_xem.php": "335e879f897a7961cacae850de866ed0e86740e29826f6e76174c96ca4bbe622"
   }
 }
