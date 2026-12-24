@@ -1,13 +1,15 @@
 {
-  "phien_ban": "2026.12.24.4",
+  "phien_ban": "2026.12.24.5",
   "ngay": "2026-12-24",
-  "ghi_chu": "Admin V8 · Hoàn thiện Kho hàng và Báo cáo kho. Tăng độ tương phản của nút Phân tích AI và thu gọn thẻ sản phẩm chưa theo dõi trên điện thoại. Giữ bộ lọc, báo cáo danh mục và kiểm tra SKU.",
-  "goi": "goi/vkv-2026.12.24.4.zip",
-  "sha256": "df46e7aa95284bea9e8e1c39be8f3b8de0d094f3f2068f29c2bc8042337865ac",
-  "kich_thuoc": 39510,
+  "ghi_chu": "Điều hành KPI · Bảng tin theo ngày dùng chung cho web và app. Trình chiếu giao ban và đầy đủ, kết quả khu vực, CNKD, điểm nghẽn, thu cước, giao việc và checklist theo quyền. Thu gọn giao diện trong ứng dụng.",
+  "goi": "goi/vkv-2026.12.24.5.zip",
+  "sha256": "cf13aff07fa62bcb459da7527a87417cbbd4425549a6a208ee4e83d55967745d",
+  "kich_thuoc": 52791,
   "tep": {
-    "assets/js/admin-ui.js": "76e833ef62be355b40e5eeb3a9f301a0cdd419de1ba99f8feb73b9a50257cc57",
-    "assets/js/v8-tables.js": "ed9ede767d018f515b4ac1df7e29402a164d2a4f36986b45b732a0d8e052d958",
-    "assets/css/v8-tables.css": "b2d2d75f35b87e3d803b127d42a1e1d31dc77619b8cf488c51e1f19af49a7c24"
+    "assets/css/vkv-news.css": "d2fe38635ab2cc6ad4ca9c70e92fbc6545270084516b49a5ce2820bc76c9b09d",
+    "assets/js/vkv-news.js": "840ee502a310ade83bb6cf02eaac0bb9b81ed1ba6d594cb890b7f9ee206d240e",
+    "includes/bang_tin.php": "cc18e24be41393672b6f9533c2ca7988277111fbe498ead33ea2c2243577433c",
+    "includes/header.php": "1aa5cb2005fb7cda241943a1daaaad65eb3dfefe48da48db9f839608182dba91",
+    "admin/includes/menu_admin.php": "c5b89f5f344822f5c7563b884880b2b74b89c128e21952f92808c6bec33cb9f1"
   }
 }
