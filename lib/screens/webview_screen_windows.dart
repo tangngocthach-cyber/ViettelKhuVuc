@@ -192,6 +192,10 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
       if (generation != _generation) return;
       // Do not inherit a different user's session when a new ticket is unavailable.
       if (_workspace && (ticket == null || ticket.trim().isEmpty)) {
+        if (WorkspaceWeb.cabinet(destination)) {
+          _fail('Không lấy được vé đăng nhập chấm tủ. Kiểm tra mạng hoặc đăng nhập lại.');
+          return;
+        }
         final token = await AuthService.getToken();
         if (generation != _generation) return;
         if (token != null && token.isNotEmpty) {

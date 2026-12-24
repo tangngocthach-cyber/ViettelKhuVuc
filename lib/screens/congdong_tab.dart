@@ -2,7 +2,7 @@ import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'ghi_chu_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 
 import 'dart:io' show Platform;
 
@@ -243,14 +243,12 @@ class _CongDongTabState extends State<CongDongTab> {
             MaterialPageRoute(builder: (_) => const ToaDoKhachHangScreen()),
           ),
     );
-    final chamTuDeXuat = GridModuleItem(
-      icon: Icons.add_location_alt_outlined,
-      label: 'Chấm tủ đề xuất',
-      onTap:
-          () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ChamTuDanhSachScreen()),
-          ),
+    final cabinetTools = chamTuItems(
+      canUse: _coQuyenChamTu,
+      openList: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ChamTuDanhSachScreen()),
+      ),
     );
 
     // v1.3.4: quản lý Vòng quay trúng thưởng & Game thi đua Tammi ngay trong app
@@ -380,7 +378,7 @@ class _CongDongTabState extends State<CongDongTab> {
         if (_coQuyenHopCap) banDoHopCap,
         banDoKhachHang,
         thuThapToaDo,
-        if (_coQuyenChamTu) chamTuDeXuat,
+        ...cabinetTools,
       ],
       'Ứng dụng công cụ': ungDungCongCu,
       'Thi đua & Quà tặng': thiDua,
@@ -536,4 +534,34 @@ class _CongDongTabState extends State<CongDongTab> {
       ),
     );
   }
+}
+
+
+/// Không đưa mục bị ẩn vào cả kết quả tìm kiếm. Máy chủ kiểm tra lại
+/// phiên, quyền người dùng và quyền trên từng đề xuất trước khi lưu.
+@visibleForTesting
+List<GridModuleItem> chamTuItems({
+  required bool canUse,
+  required VoidCallback openList,
+}) {
+  if (!canUse) return const [];
+  return [
+    const GridModuleItem(
+      icon: Icons.map_rounded,
+      label: 'Bản đồ chấm tủ',
+      url: AppConfig.urlBanDoChamTu,
+      mau: [Color(0xFF008B87), Color(0xFF006A75)],
+    ),
+    const GridModuleItem(
+      icon: Icons.add_location_alt_rounded,
+      label: 'Chấm tủ mới',
+      url: AppConfig.urlChonViTriChamTu,
+      mau: [Color(0xFFEE0033), Color(0xFFB6002C)],
+    ),
+    GridModuleItem(
+      icon: Icons.fact_check_outlined,
+      label: 'Danh sách chấm tủ',
+      onTap: openList,
+    ),
+  ];
 }

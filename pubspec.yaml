@@ -1,7 +1,7 @@
 name: vinhhung_app
 description: Ứng dụng di động Viettel Khu Vực Vĩnh Hưng
 publish_to: 'none'
-version: 1.4.8+33
+version: 1.4.9+34
 
 environment:
   sdk: '>=3.7.0 <4.0.0'

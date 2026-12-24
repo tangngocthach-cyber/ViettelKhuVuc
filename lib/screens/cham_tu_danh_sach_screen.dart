@@ -167,16 +167,19 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
     }
   }
 
-  Future<void> _moBanDoChungXem() async {
-    final token = await AuthService.getToken();
-    final url = '${AppConfig.urlBanDoChamTu}?token=${token ?? ''}';
+  // Cả hai trang dùng vé đăng nhập một lần của WebView. Tải lại cả khi
+  // bấm Quay lại sau khi đã lưu nhiều tủ hoặc kéo chỉnh vị trí.
+  Future<void> _openCabinet({required bool create}) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => WebViewScreen(url: url, title: 'Bản đồ Chấm tủ'),
+        builder: (_) => WebViewScreen(
+          url: create ? AppConfig.urlChonViTriChamTu : AppConfig.urlBanDoChamTu,
+          title: create ? 'Chấm tủ mới' : 'Bản đồ chấm tủ',
+        ),
       ),
     );
-    _taiDuLieu(); // có thể vừa sửa vị trí ngay trên bản đồ - tải lại cho chắc
+    if (mounted) await _taiDuLieu();
   }
 
   Future<void> _moSua(ChamTu ct) async {
@@ -491,8 +494,8 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
         actions: [
           IconButton(
             icon: const StudioIcon(Icons.map),
-            tooltip: 'Xem bản đồ',
-            onPressed: _moBanDoChungXem,
+            tooltip: 'Bản đồ chấm tủ',
+            onPressed: _dangXuLy ? null : () => _openCabinet(create: false),
           ),
           PopupMenuButton<String>(
             enabled: !_dangXuLy,
@@ -598,7 +601,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                     : RefreshIndicator(
                       onRefresh: _taiDuLieu,
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
                         itemCount: _danhSach.length,
                         itemBuilder: (context, i) => _theChamTu(_danhSach[i]),
                       ),
@@ -606,22 +609,12 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         backgroundColor: Appearance.of(context).primary,
-        onPressed: () async {
-          final token = await AuthService.getToken();
-          if (!mounted) return;
-          final url = '${AppConfig.urlChonViTriChamTu}?token=${token ?? ''}';
-          final ketQua = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder:
-                  (_) => WebViewScreen(url: url, title: 'Chấm tủ trên bản đồ'),
-            ),
-          );
-          if (ketQua == true) _taiDuLieu();
-        },
-        child: const StudioIcon(Icons.add_location_alt, color: Colors.white),
+        foregroundColor: Colors.white,
+        onPressed: _dangXuLy ? null : () => _openCabinet(create: true),
+        icon: const StudioIcon(Icons.add_location_alt, color: Colors.white),
+        label: const Text('Chấm tủ mới'),
       ),
     );
   }

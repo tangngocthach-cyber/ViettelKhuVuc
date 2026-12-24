@@ -3,11 +3,17 @@ import 'dart:io';
 
 import '../config.dart';
 import 'an_toan.dart';
+import 'cham_tu_web.dart';
 
 /// Embedded workspace routes are explicit. Preserve other WebView modules,
 /// repeated filter parameters, signed document links and lesson anchors.
 class WorkspaceWeb {
+  static const cabinetPages = {
+    '/ban-do-cham-tu.php': 'Bản đồ chấm tủ',
+    '/chon-vi-tri-cham-tu.php': 'Chấm tủ mới',
+  };
   static const titles = {
+    ...cabinetPages,
     '/bang-tin.php': 'Bảng tin điều hành',
     '/bang-tin-cau-hinh.php': 'Quản trị Bảng tin',
     '/e-tai-lieu.php': 'Thư viện tài liệu',
@@ -36,14 +42,19 @@ class WorkspaceWeb {
       !u.path.startsWith('//') && !RegExp(r'%2f|%5c', caseSensitive: false).hasMatch(u.path);
 
   static String? title(Uri? url) => own(url) ? titles[url!.path] : null;
+  static bool cabinet(Uri? url) => own(url) && cabinetPages.containsKey(url!.path);
   static bool quiz(Uri? url) => own(url) && url!.path == '/e-hoc-lam-bai.php';
   static bool download(Uri url) => own(url) && _file.hasMatch(url.path);
 
   static String embedded(String raw, bool dark) {
     final url = Uri.tryParse(raw);
     if (url == null || title(url) == null) return raw;
+    final params = {...url.queryParametersAll};
+    if (cabinet(url)) {
+      params.removeWhere((k, _) => const {'token', 'ticket', 'access_token'}.contains(k.toLowerCase()));
+    }
     return url.replace(queryParameters: {
-      ...url.queryParametersAll,
+      ...params,
       'app': '1',
       'giao_dien': dark ? 'toi' : 'sang',
     }).toString();
@@ -66,6 +77,7 @@ class WorkspaceWeb {
       const pages = ${jsonEncode(titles.keys.toList())};
       if (!pages.includes(location.pathname) || window.__vkvLinks) return;
       window.__vkvLinks = true;
+      const cabinets = ${jsonEncode(cabinetPages.keys.toList())};
       const file = new RegExp(${jsonEncode(filePattern)}, 'i');
       document.addEventListener('click', event => {
         const a = event.target.closest?.('a[href]');
@@ -80,12 +92,20 @@ class WorkspaceWeb {
           a.removeAttribute('download');
           a.target = '_self';
         } else if (pages.includes(u.pathname) && !a.getAttribute('href').startsWith('#')) {
+          if (cabinets.includes(u.pathname)) {
+            for (const k of [...u.searchParams.keys()]) {
+              if (['token','ticket','access_token'].includes(k.toLowerCase())) u.searchParams.delete(k);
+            }
+          }
           u.searchParams.set('app','1');
           u.searchParams.set('giao_dien','${dark ? 'toi' : 'sang'}');
           a.href = u.href;
           a.target = '_self';
         }
       }, true);
+      if (cabinets.includes(location.pathname)) {
+        ${ChamTuWeb.enhance}
+      }
     })();
   ''';
 
