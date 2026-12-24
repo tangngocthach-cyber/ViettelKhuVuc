@@ -1,11 +1,13 @@
 {
-  "phien_ban": "2026.12.24.1",
+  "phien_ban": "2026.12.24.3",
   "ngay": "2026-12-24",
-  "ghi_chu": "Admin V8 · Sửa lỗi tiêu đề bảng Mã giảm giá che dòng đầu trên máy tính và máy tính bảng. Giữ nguyên dữ liệu và chức năng sắp xếp.",
-  "goi": "goi/vkv-2026.12.24.1.zip",
-  "sha256": "a0a2b2d4fb0231f757f7866e15b82e7ea949b9e7aa40e2162087bfb7e057c403",
-  "kich_thuoc": 3418,
+  "ghi_chu": "Admin V8 · Kho hàng và Báo cáo kho. Lọc sản phẩm, rà soát SKU, theo dõi tồn theo danh mục, hiển thị cảnh báo và gợi ý nhập hàng. Tối ưu màn hình điện thoại và bản in.",
+  "goi": "goi/vkv-2026.12.24.3.zip",
+  "sha256": "3f17263e5e7378877366b216869e5fece1a4994371d687c1a74fa7fed0124b29",
+  "kich_thuoc": 38956,
   "tep": {
-    "assets/css/v8-tables.css": "63f4e32a3c436ed20a38d678984f825af9cde72538c573768d646521998ba66b"
+    "assets/js/admin-ui.js": "76e833ef62be355b40e5eeb3a9f301a0cdd419de1ba99f8feb73b9a50257cc57",
+    "assets/js/v8-tables.js": "ed9ede767d018f515b4ac1df7e29402a164d2a4f36986b45b732a0d8e052d958",
+    "assets/css/v8-tables.css": "cebb6791ee0030f830c19a24a95909d3ba918ac401fb711538899eccc2a64f4a"
   }
 }
