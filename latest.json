@@ -1,24 +1,11 @@
 {
-  "phien_ban": "2026.12.23.6",
-  "ngay": "2026-12-23",
-  "ghi_chu": "Admin V8 · Năm bảng màu, biểu tượng Lucide, bố cục Tổng quan tùy chỉnh, tìm kiếm theo quyền và trung tâm thông báo. Căn lại thẻ chỉ số và biểu tượng trên màn hình hẹp. Tối ưu thanh điều hướng, bảng dữ liệu, bộ lọc CRM và quản lý tài khoản trên điện thoại, máy tính.",
-  "goi": "goi/vkv-2026.12.23.6.zip",
-  "sha256": "53a45ba2c9ad45efc6cc0b3b91e01c3d386f0db0c212ab56476b9cc8bdeb6a57",
-  "kich_thuoc": 106391,
+  "phien_ban": "2026.12.24.1",
+  "ngay": "2026-12-24",
+  "ghi_chu": "Admin V8 · Sửa lỗi tiêu đề bảng Mã giảm giá che dòng đầu trên máy tính và máy tính bảng. Giữ nguyên dữ liệu và chức năng sắp xếp.",
+  "goi": "goi/vkv-2026.12.24.1.zip",
+  "sha256": "a0a2b2d4fb0231f757f7866e15b82e7ea949b9e7aa40e2162087bfb7e057c403",
+  "kich_thuoc": 3418,
   "tep": {
-    "assets/css/v8-icons.css": "95ba3fa4e6f8a7257a5e534c89e9d5c44709b68774173e93ca1f2b6afee388d9",
-    "assets/css/admin-v8.css": "33db7e45635a816ff24c03853dc90ef27ad92a048a3f15a65a7a2f6b53d30ceb",
-    "assets/css/v8-tables.css": "47d6c371db686b4f4d64b7dc38df3c034e735412f880eaae3df1a1a684883f12",
-    "assets/js/admin-v8.js": "2eeddbc31bf5b60d155dda999ee29bb8257e201aa66e8bb20f86130ea519eb29",
-    "assets/js/v8-tables.js": "db552f593c08db362ca02a8c1b4d264f580aec5767d4b6e91bb1ff3775977709",
-    "admin/includes/v8-hub-data.php": "c049fb567345a3e2fb1d879df6c1488ab1147e6a47d720d40ae7684316381a41",
-    "admin/v8-hub.php": "db7ce35bda767ab6bb7ee12e29331542ccdb15cda41959f30851dcd2b0030101",
-    "assets/css/tong-quan.css": "374ebe43cff8257eb14a26d78ab14032b4d33f6afa20eed659d37e5619c4842a",
-    "assets/js/tong-quan.js": "42359e2a37b9c00c90a2ebcf3238b7c817d82ba5c773e32fbb5fc27d3f2df0ef",
-    "assets/js/admin-ui.js": "500574b961e8aea100b7ac11d630c24d97d45aa9e6c0fc277d263f8e8534b199",
-    "assets/js/admin-ui-v5.js": "4ffd9ba91c2557178c53c7eeb95af90930ca7e3bacbff3fc99c3e2681ccdfe28",
-    "admin/customers.php": "28924bd33164adb566192167b58c5737e9f1262dc77960040922515987058b6b",
-    "admin/index.php": "732fb69283f9607084e042798ffb03fa88363756e607cab44e8d2aafe94eddec",
-    "admin/includes/admin_header.php": "a37744c6170a3a7a751587f47eada87ed5bec0032823a585a6579729848aeee9"
+    "assets/css/v8-tables.css": "63f4e32a3c436ed20a38d678984f825af9cde72538c573768d646521998ba66b"
   }
 }
