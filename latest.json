@@ -1,13 +1,20 @@
 {
-  "phien_ban": "2026.12.24.12",
+  "phien_ban": "2026.12.24.13",
   "ngay": "2026-12-24",
-  "ghi_chu": "Bảng tin trên ứng dụng · Kiểm tra quyền bằng tài khoản đang đăng nhập, đồng bộ với trang web. Dùng thanh tiêu đề của ứng dụng.",
-  "goi": "goi/vkv-2026.12.24.12.zip",
-  "sha256": "dc347ce0a9e000948eaf06ca243cb566d823ceff562711230236eb4805917909",
-  "kich_thuoc": 8128,
+  "ghi_chu": "Phiếu điều hành KPI khu vực, NVKDĐB, CNKD theo mẫu tỉnh. Biểu đồ, dự báo, việc cần làm, nhận định tại máy, cảnh báo và xuất infographic. Đồng bộ Bảng tin và trình chiếu.",
+  "goi": "goi/vkv-2026.12.24.13.zip",
+  "sha256": "2c7b4808a88e39090f65d40fe0fe9ff4481c6a9ece0ecd31357e67c46c1c55ac",
+  "kich_thuoc": 60718,
   "tep": {
-    "includes/bang_tin_quyen.php": "2f35df798a8555abbcc5824bcd8ecab02eb5ef5104e200d099ee43f3fb2f50ab",
-    "api/auth/bang-tin.php": "784d722d22f1b297f2408f561581f4f1187322e344347a5837bde3e56a9cf3d6",
-    "includes/bang_tin.php": "279a753cfdb1e5a0ac78ecb9573d00f56eda1de16a2b562fb63351171b5e6ab8"
+    "includes/kpi_phieu.php": "5a902eccdc6d1bf41fd941444fe86f0616bbcd398de9a966b1e57c2319e00ea5",
+    "includes/kpi_kehoach.php": "22e5c8ff5046c92260705e696d6be59ab121c8566b7cd5597dd9156abccc5254",
+    "includes/kpi_hanhdong.php": "c7feb0c5122f86799f0bcc924ee170793963aca2d0ab84558ac5a5e9f8c48ef6",
+    "assets/js/vkv-kpi-action.js": "09f56130e3e3ae080e2521aad685ba1c485357d62dad0009f1714672d6e82583",
+    "includes/kpi_tinh_doc.php": "f456b7b3663757a2c424d6f6e0e16d67381b4bc684e7fcd2b4d9609764b71abc",
+    "includes/kpi_tinh.php": "6df24e39f930f9de34b11bbab543991ed1c0d353a32dadab41c28d74cb96e39a",
+    "includes/kpi_tinh_xem.php": "4805703bed3b92b9516599feff0f661839317f97b5f20ffca3a77be134faedaa",
+    "assets/js/vkv-news.js": "0f417d3076b68aa6d6475039ad31905bc180a313a0f66c559a718d4587ef7379",
+    "assets/js/vkv-news-script.js": "7287f18e323061e7aa4465611e3ca00255aa3b976154ca6988ccbbacdfe17d5a",
+    "includes/bang_tin.php": "d0d24ad1d9e42499f59695374bd8811e35851eb37ea195dfe9ed50d51c4f5856"
   }
 }
