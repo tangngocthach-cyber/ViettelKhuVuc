@@ -1,15 +1,18 @@
 {
-  "phien_ban": "2026.12.24.6",
+  "phien_ban": "2026.12.24.7",
   "ngay": "2026-12-24",
-  "ghi_chu": "Bảng tin điều hành KPI và thu cước trên web, app. Chuẩn hóa ngày chốt, bổ sung tên CNKD trong mục lục và tối ưu bố cục trình chiếu trên điện thoại, máy tính và bản in.",
-  "goi": "goi/vkv-2026.12.24.6.zip",
-  "sha256": "bdd9b9dc496d8c951bcaaddb1bdff8c23cee93200420760cdb9f2a4f54c127f3",
-  "kich_thuoc": 53201,
+  "ghi_chu": "Bảng tin điều hành · Xuất PowerPoint theo ngày và chế độ đang xem, kèm ghi chú. Tự chạy với hội thoại MC và phóng viên, chỉ dùng giọng tiếng Việt trên thiết bị, có phụ đề khi thiếu giọng.",
+  "goi": "goi/vkv-2026.12.24.7.zip",
+  "sha256": "79a1837ce47a13d97e263fed4aa31d7a08f8131933837f524f5ee75319b064f1",
+  "kich_thuoc": 166008,
   "tep": {
-    "assets/css/vkv-news.css": "2f1d123abe9e7e83aebf313d1cd99d50a95736fa6b9b4d86ca174ea527a9ce0c",
-    "assets/js/vkv-news.js": "1c87a9dec0b0f80bdc89eb43246e2feeee05efac400945e938431cbc4bb168e1",
-    "includes/bang_tin.php": "6f16e8fb263dd4274c4a5a82bb7b1fa97e9d88e1ee5fcf8f1ecd5b133380b5d2",
-    "includes/header.php": "1aa5cb2005fb7cda241943a1daaaad65eb3dfefe48da48db9f839608182dba91",
-    "admin/includes/menu_admin.php": "c5b89f5f344822f5c7563b884880b2b74b89c128e21952f92808c6bec33cb9f1"
+    "assets/js/vkv-pptxgen-4.0.1.js": "28005ef8881e3ff8d344c17d1393c48736e6facc65a950e293537b37b35a4096",
+    "assets/js/vkv-news-ppt.js": "c2b08d79647c93f7d1c7104032236eb5baaca85247fb6e03b473e3efd6cab9d8",
+    "assets/js/vkv-news-export.js": "b77299c4e0235f055b2230137facaa465943efb9302842b1b38630e10c921279",
+    "assets/js/vkv-news-script.js": "f187e7a0d93a7962aff655a559fbf3c78953f4ab75a6404e4a6462d52ecdd159",
+    "assets/js/vkv-news-player.js": "a338c4f608d63928fe130763aacb6806af4a540f4bc0d095f4e5042b5fb29723",
+    "assets/css/vkv-news.css": "439bffbecaf05aa2a5b5965c6ccdbec3f515f5ff12bb73e9319f6ed4949dc98e",
+    "assets/js/vkv-news.js": "f99f587b60df4cea25b921b4329b92ce646985ae76fe086cae2bf76037ea78de",
+    "includes/bang_tin.php": "45e2d2a21409653c3a565d02d1d9a62b1400de64bb063cee616e785798258ecb"
   }
 }
