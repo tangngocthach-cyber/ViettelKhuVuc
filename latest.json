@@ -1,13 +1,16 @@
 {
-  "phien_ban": "2026.12.25.2",
+  "phien_ban": "2026.12.25.3",
   "ngay": "2026-12-25",
-  "ghi_chu": "Bảng tin KPI · Thống nhất ưu tiên hành động trên slide, lời đọc và PowerPoint. Phân biệt chỉ tiêu chậm nhất với chỉ tiêu có thể tăng điểm nhiều nhất. Ghi rõ phần thiếu theo điểm phần trăm.",
-  "goi": "goi/vkv-2026.12.25.2.zip",
-  "sha256": "c7a1496d03ae57a09c6dad83859a5d87d3af7bf2c3b47babcac5323257fe326e",
-  "kich_thuoc": 33345,
+  "ghi_chu": "Đối chiếu trước khi giao việc · So sánh lũy kế, kế hoạch và phần thiếu của khu vực với các phiếu CNKD trên Dashboard, Bảng tin và PowerPoint. Lời đọc chỉ dùng số tổng hợp.",
+  "goi": "goi/vkv-2026.12.25.3.zip",
+  "sha256": "3391b7e9f5bf0e845415893e5e3157852dc2eedd99477ed372ee4df22358aaff",
+  "kich_thuoc": 51955,
   "tep": {
-    "assets/js/vkv-news.js": "b26bd968ddcbf55d2cb8689cd012f1168181821f4e671fae3c6c8a8caacebb16",
-    "includes/bang_tin.php": "6f1a6cf24c06ee0e2655c7f677d66f0b970bc2634d9b92fe81aa5237f807c241",
-    "includes/bang_tin_giong.php": "15c9991205a97c539b9834977e4b947783321615b959bb5073cc285ef2f32489"
+    "assets/js/vkv-news.js": "a3ffc4e5125612109b995427491ecfd76ba59f0b7139a1428c703c69b1f4c0cd",
+    "includes/bang_tin.php": "7e63cdd21d0e0a96527d39a2cf891da744f249a5581c24dcb999dc4bb26478d9",
+    "includes/bang_tin_giong.php": "c68fc32c039e935d55fe7c75ea200b108668bbbcb6191d7fc71921d74e325798",
+    "includes/kpi_hanhdong.php": "19ffb295669b1cefce90ff85472cf599c49128f33a0d298d844e469a1ac7f65a",
+    "includes/kpi_kehoach.php": "fcd0b17102ed881255108762e263cd1cfe251c269e5725ff00d59b15c842cfb7",
+    "includes/kpi_tinh.php": "0ded0d5b6e8f772e80f981eeb1b632b54bf40352ccef98c52b01a4b7e18cd87b"
   }
 }
