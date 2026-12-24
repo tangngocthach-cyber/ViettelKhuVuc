@@ -1,20 +1,21 @@
 {
-  "phien_ban": "2026.12.24.13",
+  "phien_ban": "2026.12.24.14",
   "ngay": "2026-12-24",
-  "ghi_chu": "Phiếu điều hành KPI khu vực, NVKDĐB, CNKD theo mẫu tỉnh. Biểu đồ, dự báo, việc cần làm, nhận định tại máy, cảnh báo và xuất infographic. Đồng bộ Bảng tin và trình chiếu.",
-  "goi": "goi/vkv-2026.12.24.13.zip",
-  "sha256": "2c7b4808a88e39090f65d40fe0fe9ff4481c6a9ece0ecd31357e67c46c1c55ac",
-  "kich_thuoc": 60718,
+  "ghi_chu": "Dashboard điều hành trên web và app. So sánh hạng tỉnh và điểm phiếu, diễn biến theo ngày, nhận định trên thiết bị, các phương án về đích, cảnh báo theo người. Đồng bộ bản tin, lời đọc và xuất trình chiếu.",
+  "goi": "goi/vkv-2026.12.24.14.zip",
+  "sha256": "0d89955d88b02884ac9a68f53a2547983b05b1044bc5e5fa596c94c28f36d647",
+  "kich_thuoc": 81154,
   "tep": {
-    "includes/kpi_phieu.php": "5a902eccdc6d1bf41fd941444fe86f0616bbcd398de9a966b1e57c2319e00ea5",
-    "includes/kpi_kehoach.php": "22e5c8ff5046c92260705e696d6be59ab121c8566b7cd5597dd9156abccc5254",
-    "includes/kpi_hanhdong.php": "c7feb0c5122f86799f0bcc924ee170793963aca2d0ab84558ac5a5e9f8c48ef6",
-    "assets/js/vkv-kpi-action.js": "09f56130e3e3ae080e2521aad685ba1c485357d62dad0009f1714672d6e82583",
-    "includes/kpi_tinh_doc.php": "f456b7b3663757a2c424d6f6e0e16d67381b4bc684e7fcd2b4d9609764b71abc",
-    "includes/kpi_tinh.php": "6df24e39f930f9de34b11bbab543991ed1c0d353a32dadab41c28d74cb96e39a",
-    "includes/kpi_tinh_xem.php": "4805703bed3b92b9516599feff0f661839317f97b5f20ffca3a77be134faedaa",
-    "assets/js/vkv-news.js": "0f417d3076b68aa6d6475039ad31905bc180a313a0f66c559a718d4587ef7379",
-    "assets/js/vkv-news-script.js": "7287f18e323061e7aa4465611e3ca00255aa3b976154ca6988ccbbacdfe17d5a",
-    "includes/bang_tin.php": "d0d24ad1d9e42499f59695374bd8811e35851eb37ea195dfe9ed50d51c4f5856"
+    "admin/kpi-vinh-hung-full.php": "0f48e78c5396cc6ce34da69ec895ce74156a61d0ef4762a6071a3e6f54216916",
+    "admin/kpi-vinh-hung.php": "34e663fd1aa7a8286057b1aad4df739241c6446e901d83d29dd056ea2af7ef2a",
+    "assets/js/vkv-kpi-action.js": "5eee50b7d4b60a7bf98458b1815f3bd076de7c7d8317b1436341761211d722e4",
+    "assets/js/vkv-news-script.js": "956bc3569686234e8f0cbe97c3d6456586ea920a6d666afbcb4a2e8d08d23df1",
+    "assets/js/vkv-news.js": "b5d8c759b398dd2b29ee112c3eeb1a1436e7b6f82beb8975082cd72d0099361a",
+    "dashboard-kpi.php": "304877414f86f55693b200a4d8c67289154c73e91beaab4196589ffffb8fbfd9",
+    "includes/bang_tin.php": "771f255066b8a4fec022e841c3e16eafe1e4af4631ccae36794b9841823a17c6",
+    "includes/kpi_hanhdong.php": "7837a9f5ec3ebd4338bdb42a72f70ce3f1c1fb166f1f53cf93e91cb96ca8dae5",
+    "includes/kpi_kehoach.php": "c92d465c19ce5480be55ad9eeaa6777efeb3172a9288236d820dfa4904d44725",
+    "includes/kpi_tinh.php": "3947dfc02e1581fbac7f96b544f33c0aca2999735d03b8e9a6f874ced4c3cc60",
+    "includes/kpi_tinh_xem.php": "bcefcb0647e58edabb82ba788254619a0733bb183f7c29d6b42b6fb3d8d4f85b"
   }
 }
