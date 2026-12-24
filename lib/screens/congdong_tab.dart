@@ -31,7 +31,7 @@ import 'khao_sat_danh_sach_screen.dart';
 /// app-session-login.php) - ai chưa được cấp quyền module nào thì trang đó sẽ
 /// tự báo như trên web, không cần app tự giới hạn thêm.
 ///
-/// RIÊNG danh mục "Hạ tầng mạng" (Bản đồ Hộp cáp GPON, Chấm tủ đề xuất) là
+/// Bảng tin dùng quyền riêng từ máy chủ. Các mục hạ tầng sau cũng là
 /// NGOẠI LỆ - đây là dữ liệu vị trí hạ tầng, cần ẨN HẲN icon (không chỉ chặn
 /// sau khi bấm vào) cho tới khi được Admin cấp quyền riêng
 /// (hop_cap_gpon_access / cham_tu_access) - nên cần StatefulWidget để tự
@@ -42,10 +42,10 @@ import 'khao_sat_danh_sach_screen.dart';
 /// đã tự chặn đúng người chưa được cấp quyền rồi, giống cách các mục khác
 /// trong app (Dashboard KPI, Bill cước...) đều để web/API tự lo, KHÔNG kiểm
 /// tra quyền phía app - luôn hiện icon, bấm vào mới biết có được vào hay
-/// không (đúng khuôn mẫu đa số các mục khác trong toàn app, chỉ 2 mục Hộp
-/// cáp GPON/Chấm tủ là NGOẠI LỆ ẩn hẳn theo yêu cầu riêng).
+/// không.
 class CongDongTab extends StatefulWidget {
-  const CongDongTab({super.key});
+  const CongDongTab({super.key, this.hienBangTin = false});
+  final bool hienBangTin;
 
   @override
   State<CongDongTab> createState() => _CongDongTabState();
@@ -134,6 +134,13 @@ class _CongDongTabState extends State<CongDongTab> {
   @override
   Widget build(BuildContext context) {
     final congViec = [
+      if (widget.hienBangTin)
+        const GridModuleItem(
+          icon: Icons.newspaper_rounded,
+          label: 'Bảng tin điều hành',
+          url: AppConfig.urlBangTin,
+          mau: [Color(0xFFEE0033), Color(0xFFB6002C)],
+        ),
       const GridModuleItem(
         icon: Icons.dashboard_outlined,
         label: 'Dashboard KPI',

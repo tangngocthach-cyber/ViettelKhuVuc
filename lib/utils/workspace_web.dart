@@ -8,6 +8,8 @@ import 'an_toan.dart';
 /// repeated filter parameters, signed document links and lesson anchors.
 class WorkspaceWeb {
   static const titles = {
+    '/bang-tin.php': 'Bảng tin điều hành',
+    '/bang-tin-cau-hinh.php': 'Quản trị Bảng tin',
     '/e-tai-lieu.php': 'Thư viện tài liệu',
     '/tai-lieu-xem.php': 'Xem tài liệu',
     '/kho-du-lieu-excel.php': 'Kho dữ liệu bán hàng',

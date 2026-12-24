@@ -83,6 +83,8 @@ class AppConfig {
   /// Công cụ nội bộ dành cho nhân viên (đã xác nhận đúng tên file thật trên
   /// site, không đoán) - quyền truy cập từng trang do chính PHP phía sau kiểm
   /// tra như trên web (dùng chung phiên đăng nhập qua app-session-login.php).
+  static const String apiBangTin = '$baseUrl/api/auth/bang-tin.php';
+  static const String urlBangTin = '$baseUrl/bang-tin.php';
   static const String urlDashboardKPI = '$baseUrl/dashboard-kpi.php';
   static const String urlNhapKetQua = '$baseUrl/nhap-ket-qua.php';
   static const String urlGiaoViecTongHop = '$baseUrl/giao-viec-tong-hop.php';

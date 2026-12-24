@@ -15,7 +15,8 @@ import '../widgets/icon_grid_view.dart';
 /// QUAN TRỌNG: category id dưới đây lấy ĐÚNG từ bảng `categories` thật trên
 /// website (database.sql) - KHÔNG đoán slug, để mở đúng trang lọc sản phẩm.
 class TrangChuTab extends StatelessWidget {
-  const TrangChuTab({super.key});
+  const TrangChuTab({super.key, this.hienBangTin = false});
+  final bool hienBangTin;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +127,7 @@ class TrangChuTab extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 children: [
                   const _DauTrangChu(),
+                  if (hienBangTin) const LoiVaoBangTin(),
                   const TieuDeNhom('Dịch vụ viễn thông'),
                   IconGridView(items: dichVuVienThong, cuonRieng: false),
                   const TieuDeNhom('Thiết bị & Giải pháp'),
@@ -139,6 +141,49 @@ class TrangChuTab extends StatelessWidget {
                   ), // chừa chỗ cho nút nổi "Hỏi đáp", không che ô cuối
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class LoiVaoBangTin extends StatelessWidget {
+  const LoiVaoBangTin({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Material(
+        color: const Color(0xFFCB002C),
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const WebViewScreen(
+                url: AppConfig.urlBangTin,
+                title: 'Bảng tin điều hành',
+              ),
+            ),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            child: Row(
+              children: [
+                Icon(Icons.newspaper_rounded, color: Colors.white, size: 26),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Bảng tin điều hành',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                ),
+                SizedBox(width: 6),
+                Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
             ),
           ),
         ),
