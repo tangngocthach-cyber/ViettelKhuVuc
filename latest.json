@@ -1,12 +1,13 @@
 {
-  "phien_ban": "2026.12.24.11",
+  "phien_ban": "2026.12.24.12",
   "ngay": "2026-12-24",
-  "ghi_chu": "Bảng tin · Ổn định mốc thời gian khi ghép video nhiều slide có lời đọc. Giữ nguyên dữ liệu và phân quyền.",
-  "goi": "goi/vkv-2026.12.24.11.zip",
-  "sha256": "3177207dd536e92a90d60950d163ffa64035caf1ed0b516d06e3b99a49dc94ce",
-  "kich_thuoc": 7557,
+  "ghi_chu": "Bảng tin trên ứng dụng · Kiểm tra quyền bằng tài khoản đang đăng nhập, đồng bộ với trang web. Dùng thanh tiêu đề của ứng dụng.",
+  "goi": "goi/vkv-2026.12.24.12.zip",
+  "sha256": "dc347ce0a9e000948eaf06ca243cb566d823ceff562711230236eb4805917909",
+  "kich_thuoc": 8128,
   "tep": {
-    "assets/js/vkv-news-codecs.js": "be8a2c9e4b469c59a4b1697d3752fbc2c42389c89982e0e756874bbf3166f97d",
-    "includes/bang_tin.php": "7ebe50f1b5ba45c8e3cd1f0ffda9e1b772c88bf19cbaf4950c7736e3c58ea96a"
+    "includes/bang_tin_quyen.php": "2f35df798a8555abbcc5824bcd8ecab02eb5ef5104e200d099ee43f3fb2f50ab",
+    "api/auth/bang-tin.php": "784d722d22f1b297f2408f561581f4f1187322e344347a5837bde3e56a9cf3d6",
+    "includes/bang_tin.php": "279a753cfdb1e5a0ac78ecb9573d00f56eda1de16a2b562fb63351171b5e6ab8"
   }
 }
