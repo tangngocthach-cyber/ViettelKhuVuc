@@ -14,6 +14,7 @@ import 'biometric_lock_screen.dart';
 import 'webview_screen.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
+import '../services/bang_tin_service.dart';
 import '../services/chat_service.dart';
 import '../services/fcm_service.dart';
 import '../services/connectivity_service.dart';
@@ -42,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _opened.add(index);
     });
     if (index == 2) _capNhatSoTinChuaDoc();
+    if (index < 2) _kiemTraBangTin();
   }
 
   int _tongTinChuaDoc = 0;
@@ -56,12 +58,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   // Dùng IndexedStack để giữ trạng thái từng tab khi chuyển qua lại (VD Chat
   // không bị load lại danh sách hội thoại mỗi lần chuyển tab)
-  final _tabs = const [
-    TrangChuTab(),
-    CongDongTab(),
-    ChatListScreen(),
-    TaiKhoanTab(),
+  List<Widget> get _tabs => [
+    TrangChuTab(hienBangTin: _hienBangTin),
+    CongDongTab(hienBangTin: _hienBangTin),
+    const ChatListScreen(),
+    const TaiKhoanTab(),
   ];
+
+  bool _hienBangTin = false;
+  int _luotKiemTra = 0;
+  Timer? _timerBangTin;
+
+  void _theoDoiBangTin() {
+    _timerBangTin?.cancel();
+    _kiemTraBangTin();
+    _timerBangTin = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_tabHienTai < 2 && !_dangKhoa && ModalRoute.of(context)?.isCurrent == true) {
+        _kiemTraBangTin();
+      }
+    });
+  }
+
+  Future<void> _kiemTraBangTin() async {
+    final luot = ++_luotKiemTra;
+    final allowed = await BangTinService.duocXem();
+    if (mounted && luot == _luotKiemTra && _hienBangTin != allowed) {
+      setState(() => _hienBangTin = allowed);
+    }
+  }
 
   @override
   void initState() {
@@ -72,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ); // đã qua màn khóa - được mở Chat từ thông báo
     _capNhatSoTinChuaDoc();
     _batDemChuaDoc();
+    _theoDoiBangTin();
   }
 
   /// Kiểm tra số tin chưa đọc định kỳ - để hiện chấm đỏ trên icon "Chat nội
@@ -93,11 +118,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _vaoNenLuc ??= DateTime.now();
       _timerChuaDoc?.cancel();
       _timerChuaDoc = null;
+      _timerBangTin?.cancel();
+      ++_luotKiemTra;
+      if (_hienBangTin) setState(() => _hienBangTin = false);
     } else if (state == AppLifecycleState.resumed) {
       final luc = _vaoNenLuc;
       _vaoNenLuc = null;
       _capNhatSoTinChuaDoc();
       _batDemChuaDoc();
+      _theoDoiBangTin();
       if (luc != null && DateTime.now().difference(luc) >= _thoiGianTuKhoa) {
         _khoaLaiNeuCan();
       }
@@ -125,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     FcmService.datSanSangMoThongBao(false);
     _timerChuaDoc?.cancel();
+    _timerBangTin?.cancel();
     super.dispose();
   }
 
@@ -141,6 +171,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final tabs = _tabs;
     final wide =
         MediaQuery.sizeOf(context).width >= 840 &&
         MediaQuery.sizeOf(context).height >= 400;
@@ -264,13 +295,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             child: IndexedStack(
                               index: _tabHienTai,
                               children: [
-                                for (int i = 0; i < _tabs.length; i++)
+                                for (int i = 0; i < tabs.length; i++)
                                   TickerMode(
                                     enabled: i == _tabHienTai,
                                     child: ExcludeFocus(
                                       excluding: i != _tabHienTai,
                                       child: _opened.contains(i)
-                                          ? _tabs[i]
+                                          ? tabs[i]
                                           : const SizedBox.shrink(),
                                     ),
                                   ),
