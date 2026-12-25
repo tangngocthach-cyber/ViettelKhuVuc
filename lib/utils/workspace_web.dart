@@ -77,8 +77,9 @@ class WorkspaceWeb {
         }
         const mode = ${jsonEncode(mode)};
         const selector = mode === 'landscape' ? 'body.focus #venue #deck' : '.cr-reader.cr-wide';
-        const active = document.documentElement.dataset.vkvStage === mode ||
-                       !!document.querySelector(selector);
+        const locked = document.body?.classList.contains('news-locked');
+        const active = !locked && (document.documentElement.dataset.vkvStage === mode ||
+                                  !!document.querySelector(selector));
         return ${command == 'exit' ? '!active' : 'active'};
       })()
     ''';

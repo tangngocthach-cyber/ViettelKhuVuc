@@ -1070,9 +1070,17 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
     if (!mounted || _dangTai || _loiMang || _dangTaiFile || _webDangXuLy)
       return;
     try {
-      await _controller
-          .runJavaScriptReturningResult('1+1')
+      // Dùng ngay lần kiểm tra sẵn có để trả lại giao diện nếu trang mất
+      // quyền hoặc đã đóng chế độ chiếu mà không gửi được thông báo thoát.
+      final version = _stageVersion;
+      final stage = WorkspaceWeb.stageCheck(_stagePage, 'exit');
+      final result = await _controller
+          .runJavaScriptReturningResult(stage ?? '1+1')
           .timeout(const Duration(seconds: 5));
+      if (mounted && stage != null && version == _stageVersion &&
+          (result == true || result == 'true')) {
+        _leaveStage();
+      }
       _watchdogLoiLienTiep = 0;
     } catch (e) {
       _watchdogLoiLienTiep++;
