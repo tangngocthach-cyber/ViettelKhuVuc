@@ -2,7 +2,7 @@ name: Viettel Khu Vực • Kiểm thử Android
 on:
   workflow_dispatch:
   push:
-    branches: [upgrade-vkv-20261222, upgrade-vkv-tools-20261223]
+    branches: [qa-trinh-chieu-20261225]
     paths:
       - 'lib/**'
       - 'test/**'

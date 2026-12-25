@@ -1,4 +1,5 @@
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, DeviceOrientation, SystemChrome, SystemUiMode;
 import '../services/voice_question.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
@@ -48,6 +49,22 @@ class WebViewScreen extends StatelessWidget {
   final String title;
   const WebViewScreen({super.key, required this.url, required this.title});
 
+  // Trang tài liệu giữ hướng người dùng đang chọn. Trả lại mặc định của
+  // thiết bị khi thoát, kể cả khi người dùng mở app từ màn hình ngang.
+  static Future<void> setStageChrome(String? mode) async {
+    if (mode != null && mode != 'landscape' && mode != 'full') return;
+    await Future.wait<void>([
+      SystemChrome.setPreferredOrientations(
+        mode == 'landscape'
+            ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+            : const <DeviceOrientation>[],
+      ),
+      SystemChrome.setEnabledSystemUIMode(
+        mode == null ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = WorkspaceWeb.embedded(url, Theme.of(context).brightness == Brightness.dark);
@@ -69,6 +86,59 @@ class _WebViewScreenMobile extends StatefulWidget {
 
 class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   late final WebViewController _controller;
+  Uri? _stagePage;
+  int _stageVersion = 0;
+
+  void _setStage(Uri? page, {bool disposing = false}) {
+    if (!mounted || page == _stagePage) return;
+    if (disposing) {
+      _stagePage = null;
+    } else {
+      setState(() => _stagePage = page);
+    }
+    // Thiết bị có thể từ chối xoay hoặc ẩn thanh hệ thống. Vẫn giữ
+    // chế độ chiếu trong WebView và cho phép thoát bằng nút Quay lại.
+    unawaited(WebViewScreen.setStageChrome(WorkspaceWeb.stageMode(page))
+        .catchError((Object _) {}));
+  }
+
+  void _leaveStage({bool disposing = false, bool tellPage = false}) {
+    _stageVersion++;
+    final page = _stagePage;
+    if (page == null) return;
+    _setStage(null, disposing: disposing);
+    if (tellPage && _trangCuaSite) {
+      final script = WorkspaceWeb.leaveStage(page);
+      if (script != null) {
+        unawaited(_controller.runJavaScript(script).catchError((Object _) {}));
+      }
+    }
+  }
+
+  Future<void> _stageMessage(String command) async {
+    const commands = {'landscape', 'full', 'exit'};
+    if (!mounted || !Platform.isAndroid || !_trangCuaSite ||
+        !commands.contains(command)) return;
+    final version = ++_stageVersion;
+    if (command == 'exit' && _stagePage == null) return;
+    try {
+      final page = Uri.tryParse(await _controller.currentUrl() ?? '')?.removeFragment();
+      final check = WorkspaceWeb.stageCheck(page, command);
+      if (check == null || !mounted || version != _stageVersion) return;
+      final ok = await _controller.runJavaScriptReturningResult(check);
+      if (!mounted || version != _stageVersion || !_trangCuaSite ||
+          (ok != true && ok != 'true')) return;
+      if (command == 'exit') {
+        _leaveStage();
+      } else if (!_dangTai && !_loiMang && !_dangTaiFile &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _setStage(page);
+      }
+    } catch (_) {
+      if (mounted && version == _stageVersion) _leaveStage();
+    }
+  }
+
   bool get _workspace => WorkspaceWeb.title(Uri.tryParse(widget.url)) != null;
   bool get _cabinet => WorkspaceWeb.cabinet(Uri.tryParse(widget.url));
   Uri? _workspacePage;
@@ -80,6 +150,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
 
   void _pageFailure(String reason) {
     if (!mounted) return;
+    _leaveStage();
     _pageDeadline?.cancel();
     _dungWatchdog();
     setState(() {
@@ -195,7 +266,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   final List<String> _lichSuTrang = [];
 
   void _capNhatTrangCuaSite(String? url) {
-    _trangCuaSite = AnToan.laUrlHttpsCuaSite(Uri.tryParse(url ?? ''));
+    final page = Uri.tryParse(url ?? '');
+    _trangCuaSite = AnToan.laUrlHttpsCuaSite(page);
+    if (_stagePage != null && _stagePage != page?.removeFragment()) _leaveStage();
   }
 
   @override
@@ -209,6 +282,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
           ..setNavigationDelegate(
             NavigationDelegate(
               onPageStarted: (url) {
+                _leaveStage();
                 _hoiDapReady = false;
                 _capNhatTrangCuaSite(url);
                 _dungWatchdog(); // tạm ngưng "bắt mạch" trong lúc đang chuyển trang, tránh báo nhầm
@@ -457,6 +531,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
             'FlutterDangXuLy',
             onMessageReceived:
                 (msg) => _webDangXuLy = _trangCuaSite && msg.message == '1',
+          )
+          ..addJavaScriptChannel(
+            'FlutterTrinhChieu',
+            onMessageReceived: (msg) => unawaited(_stageMessage(msg.message)),
           );
 
     // Bật navigator.geolocation cho WebView - dùng làm PHƯƠNG ÁN DỰ PHÒNG nếu
@@ -1022,6 +1100,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
 
   @override
   void dispose() {
+    _leaveStage(disposing: true);
     _generation++;
     _pageDeadline?.cancel();
     _workspaceClient?.close(force: true);
@@ -1030,6 +1109,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   }
 
   Future<void> _taiTrangCoDangNhap() async {
+    _leaveStage();
     if (_workspace) {
       final generation = ++_generation;
       _dungWatchdog();
@@ -1140,6 +1220,10 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
   /// TRƯỚC ĐÂY: bấm Quay lại 1 lần là thoát hẳn khỏi module, mất trang đang
   /// xem dở (VD đang đọc chi tiết 1 tin tức -> văng ra Trang chủ app).
   Future<void> _xuLyQuayLai() async {
+    if (_stagePage != null) {
+      _leaveStage(tellPage: true);
+      return;
+    }
     if (_workspace) {
       await _leaveWorkspace(_goBack);
     } else {
@@ -1171,7 +1255,7 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
         _xuLyQuayLai();
       },
       child: Scaffold(
-        appBar: _workspace
+        appBar: _stagePage != null ? null : _workspace
             ? UtilityBar(
                 leading: BackButton(onPressed: _xuLyQuayLai),
                 title: WorkspaceWeb.title(_workspacePage) ?? widget.title,
