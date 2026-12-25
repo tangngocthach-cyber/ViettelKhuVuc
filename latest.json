@@ -1,16 +1,19 @@
 {
-  "phien_ban": "2026.12.25.9",
+  "phien_ban": "2026.12.25.10",
   "ngay": "2026-12-25",
-  "ghi_chu": "Thẻ KPI theo từng chỉ tiêu, mở rộng báo cáo, chuyển nhanh CNKD, xuất cảnh báo nhiều trang A4 hoặc bộ ảnh gửi nhóm. Đồng bộ Android 1.4.10 tự chọn.",
-  "goi": "goi/vkv-2026.12.25.9.zip",
-  "sha256": "7d2caa0052c469423a1903c1ef22d11e907a12bc2dd7455691967c5ad2eb4469",
-  "kich_thuoc": 53599,
+  "ghi_chu": "KPI theo danh sách và cột. Bảng tin trên điện thoại hiển thị rõ điểm, chọn Giao ban chuyên sâu và mức lời dẫn ngay dưới ngày báo cáo, giữ chế độ khi đổi kỳ.",
+  "goi": "goi/vkv-2026.12.25.10.zip",
+  "sha256": "6b9926df97aa44e8c1df4397fff6cde9da1b615571b682e93e98e9ac59381c90",
+  "kich_thuoc": 82136,
   "tep": {
-    "admin/dong-bo-apk-1410.php": "d7fa0441b1c4ca5e16dd7b1f28eb5a23daaf0b943f8b27b35023a3c28049bef5",
-    "assets/css/vkv-kpi-focus.css": "be55458332e0119b82e15251f2a51e3650ef8125bde3cd6cf1db91a33bc44762",
-    "assets/js/vkv-kpi-action.js": "e091b67f2c86ec2dcce4c82494d24bbb37341da7506456d163a80b8ab9a35d5b",
-    "assets/js/vkv-kpi-focus.js": "1e7c6230f283003ceba66a279ff0fb14e1feae91489c8899bf144ff0bafb90ac",
-    "includes/kpi_hanhdong.php": "4d428488e18c34f73c436476bbb1df26e7c6ed14d53870f4970a3e64d490c757",
-    "includes/kpi_tinh_xem.php": "eb1e1afdde7348519460f66efcfbc5d75711f1acefc08bad626f57b924397539"
+    "assets/css/vkv-kpi-focus.css": "ca7488f87bcb6f0b4b0ea6aea9a6b6befa7635283c974de5e17fd062e0410a68",
+    "assets/css/vkv-news-mobile.css": "7a6aa71c9d802d24297ce361dfeb6be377d4af22dddcaaf969689292f8c426c5",
+    "assets/css/vkv-news.css": "d47ad4be33961b5207f9ad06d15fb3ef247c7448bfa79cf004337122ef0be088",
+    "assets/js/vkv-news-export.js": "d6abf006abdd386fc666c63691bfcb47edcb6f530f0e64020595c64fa94128d5",
+    "assets/js/vkv-news-ppt.js": "b95eba66cf174c383b427ae261ac24b0adae1449ab9152d0e116cd6bdc95d0e7",
+    "assets/js/vkv-news-video.js": "d2a4ab9f408509f416084e545663c3a13d6d86c1f0ad397baea8f0edf99e07b6",
+    "assets/js/vkv-news.js": "ed93208fa6acc3cbf60b6c1a50467bd6b49e71484a5cbeb4d3b0788d819a3125",
+    "includes/bang_tin.php": "4123ad1133ab3aed29fd99f22f3f17c1764ec8ef372873b03bc0905ca82561e2",
+    "includes/kpi_tinh_xem.php": "b9c071d1472367430c4784bb24763bfe17c5468772d9dc07bb920bc19800d8c9"
   }
 }
