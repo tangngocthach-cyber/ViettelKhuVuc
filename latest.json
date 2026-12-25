@@ -1,16 +1,21 @@
 {
-  "phien_ban": "2026.12.25.3",
+  "phien_ban": "2026.12.25.4",
   "ngay": "2026-12-25",
-  "ghi_chu": "Đối chiếu trước khi giao việc · So sánh lũy kế, kế hoạch và phần thiếu của khu vực với các phiếu CNKD trên Dashboard, Bảng tin và PowerPoint. Lời đọc chỉ dùng số tổng hợp.",
-  "goi": "goi/vkv-2026.12.25.3.zip",
-  "sha256": "3391b7e9f5bf0e845415893e5e3157852dc2eedd99477ed372ee4df22358aaff",
-  "kich_thuoc": 51955,
+  "ghi_chu": "Bảng tin điều hành · Việc ưu tiên theo người và ngày, chỉ đạo bổ sung, biểu đồ chuyển động, ô ghi chú tách riêng và lựa chọn từng giọng hội thoại.",
+  "goi": "goi/vkv-2026.12.25.4.zip",
+  "sha256": "0a9e70148d2f84ad5af0c2afd632d9940cf9b35b52b29da1e9df6289f7aacc09",
+  "kich_thuoc": 87151,
   "tep": {
-    "assets/js/vkv-news.js": "a3ffc4e5125612109b995427491ecfd76ba59f0b7139a1428c703c69b1f4c0cd",
-    "includes/bang_tin.php": "7e63cdd21d0e0a96527d39a2cf891da744f249a5581c24dcb999dc4bb26478d9",
-    "includes/bang_tin_giong.php": "c68fc32c039e935d55fe7c75ea200b108668bbbcb6191d7fc71921d74e325798",
-    "includes/kpi_hanhdong.php": "19ffb295669b1cefce90ff85472cf599c49128f33a0d298d844e469a1ac7f65a",
-    "includes/kpi_kehoach.php": "fcd0b17102ed881255108762e263cd1cfe251c269e5725ff00d59b15c842cfb7",
-    "includes/kpi_tinh.php": "0ded0d5b6e8f772e80f981eeb1b632b54bf40352ccef98c52b01a4b7e18cd87b"
+    "assets/css/vkv-news.css": "e1929ca0dae93aa1c3eab03874ac301055ef71b0a8d8401ebad02a0b743edf06",
+    "assets/js/vkv-news-editor.js": "9e05256f2d3ad597105d089bf227413a5d407c3270fbcfee7e022aad807771d5",
+    "assets/js/vkv-news-radio.js": "28eb31b370519aebf81d8fc9a02dab4b2462b5ac61ee3c7ee8c24799c044fafc",
+    "assets/js/vkv-news-script.js": "6289d190a2a54f9b3b4a850b053b12aa8acccab5f45f5c88190a9d2b47c29baa",
+    "assets/js/vkv-news.js": "b9370e883edf76cc9472aa86b5b897d14728ac08291262763332fbdb0c784afa",
+    "includes/bang_tin.php": "76bf2d27c5007572ee4ffa4095acc534a983aff28d676a5f043045b07ea62b86",
+    "includes/bang_tin_editor.php": "1edc5ff1448d9ee07b88aeda6c6c326fa997ac4304d855224d593814d80eb395",
+    "includes/bang_tin_giong.php": "52981057b85cd1335a93aaab328ac6928e4871dad8eace236f2ef9c35bbc2068",
+    "includes/bang_tin_noidung.php": "48d7e76d559fe65f79b4b77de28f011176f73ec6926e49d0c7bdecde085be185",
+    "includes/kpi_kehoach.php": "b5624a8264a36bee7d9ebe7f75692261bb66b1081aa6b75a68335060635672ee",
+    "includes/kpi_tinh.php": "a7669c9d3e28479ea481a5ad8a62a5c70e6740fd24343181cd3d1f661acdbff5"
   }
 }
