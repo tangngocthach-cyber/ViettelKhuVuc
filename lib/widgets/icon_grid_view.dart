@@ -9,6 +9,8 @@ import '../theme.dart';
 class GridModuleItem {
   final IconData icon;
   final String label;
+  final String? moduleId;
+  String get shortcutKey => moduleId ?? url ?? 'local:$label';
   final String? url;
   final VoidCallback?
   onTap; // Nếu có, dùng hành động này THAY VÌ mở URL qua WebView (VD: mở camera quét QR)
@@ -18,6 +20,7 @@ class GridModuleItem {
   const GridModuleItem({
     required this.icon,
     required this.label,
+    this.moduleId,
     this.url,
     this.onTap,
     this.mau,
@@ -151,7 +154,10 @@ class IconGridView extends StatelessWidget {
   // BẮT BUỘC dùng false khi đặt nhiều IconGridView trong 1 trang cuộn, nếu không sẽ
   // bị lỗi "Vertical viewport was given unbounded height" khiến màn hình trắng trơn
   // (lỗi thật đã gặp trước đây ở tab Trang chủ).
-  const IconGridView({super.key, required this.items, this.cuonRieng = true});
+  final ValueChanged<GridModuleItem>? onOpen;
+  final ValueChanged<GridModuleItem>? onPin;
+  const IconGridView({super.key, required this.items, this.cuonRieng = true,
+    this.onOpen, this.onPin});
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +182,8 @@ class IconGridView extends StatelessWidget {
           ),
           itemCount: items.length,
           itemBuilder: (context, i) =>
-              _TheModule(key: ValueKey(items[i].label), item: items[i]),
+              _TheModule(key: ValueKey(items[i].shortcutKey), item: items[i],
+                onOpen: onOpen, onPin: onPin),
         );
       },
     );
@@ -184,7 +191,9 @@ class IconGridView extends StatelessWidget {
 }
 
 class _TheModule extends StatefulWidget {
-  const _TheModule({super.key, required this.item});
+  const _TheModule({super.key, required this.item, this.onOpen, this.onPin});
+  final ValueChanged<GridModuleItem>? onOpen;
+  final ValueChanged<GridModuleItem>? onPin;
   final GridModuleItem item;
   @override
   State<_TheModule> createState() => _TheModuleState();
@@ -199,6 +208,7 @@ class _TheModuleState extends State<_TheModule> {
       return;
     _last = now;
     final item = widget.item;
+    widget.onOpen?.call(item);
     if (item.onTap != null) {
       item.onTap!();
       return;
@@ -220,6 +230,7 @@ class _TheModuleState extends State<_TheModule> {
         : a.collection.ink(item.icon, a.dark);
     return Tooltip(
       message: item.label,
+      triggerMode: widget.onPin == null ? null : TooltipTriggerMode.manual,
       excludeFromSemantics: true,
       child: Material(
         color: context.mauNenThe,
@@ -230,6 +241,7 @@ class _TheModuleState extends State<_TheModule> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: _open,
+          onLongPress: widget.onPin == null ? null : () => widget.onPin!(item),
           hoverColor: base.withValues(alpha: .09),
           splashColor: base.withValues(alpha: .2),
           child: Stack(

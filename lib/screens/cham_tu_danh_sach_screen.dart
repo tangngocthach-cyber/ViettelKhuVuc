@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../services/access_status.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:io';
@@ -26,6 +28,18 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   List<ChamTu> _danhSach = [];
   bool _laAdmin = false;
   bool _dangTai = true;
+  Timer? _henTim;
+  int _luot = 0;
+  AccessStatus _status = AccessStatus.ok;
+
+  void _doiTuKhoa(String value) {
+    // Vô hiệu hóa cả truy vấn đang bay trong lúc chờ gõ xong.
+    ++_luot;
+    _henTim?.cancel();
+    setState(() => _dangTai = true);
+    _henTim = Timer(const Duration(milliseconds: 300), _taiDuLieu);
+  }
+
   bool _dangXuLy =
       false; // chặn bấm nhiều lần khi đang backup/restore/xuất-nhập Excel
   int _idCuaToi = 0;
@@ -41,11 +55,11 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   void initState() {
     super.initState();
     _khoiTao();
-    _oTimKiemCtrl.addListener(() => _taiDuLieu());
   }
 
   @override
   void dispose() {
+    _henTim?.cancel();
     _oTimKiemCtrl.dispose();
     super.dispose();
   }
@@ -54,21 +68,12 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
     final nguoiDung = await AuthService.getCurrentUser();
     _idCuaToi = int.tryParse(nguoiDung['id'] ?? '0') ?? 0;
     await _taiDuLieu();
-    // Admin: tải thêm 1 lần KHÔNG lọc gì cả (ngầm) để có đủ danh sách người
-    // tạo ngay từ đầu cho bộ lọc - tránh trường hợp người tạo B chưa từng
-    // "xuất hiện" trong dữ liệu đã tải (do đang lọc riêng người tạo A) nên
-    // không có tên trong danh sách để chọn.
-    if (_laAdmin) {
-      final tatCa = await ChamTuService.layDanhSach();
-      for (final ct in tatCa.danhSach) {
-        if (ct.tenNguoiTao.isNotEmpty)
-          _danhSachNguoiTao[ct.customerId] = ct.tenNguoiTao;
-      }
-      if (mounted) setState(() {});
-    }
   }
 
   Future<void> _taiDuLieu() async {
+    if (!mounted) return;
+    _henTim?.cancel();
+    final requestId = ++_luot;
     setState(() => _dangTai = true);
     final ketQua = await ChamTuService.layDanhSach(
       tuKhoa: _oTimKiemCtrl.text.trim(),
@@ -78,7 +83,15 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
       denNgay: _khoangNgayLoc?.end,
       customerId: _nguoiTaoLoc,
     );
-    if (!mounted) return;
+    if (!mounted || requestId != _luot) return;
+    if (!ketQua.laAdmin) {
+      _danhSachNguoiTao.clear();
+      if (ketQua.status == AccessStatus.ok ||
+          ketQua.status == AccessStatus.denied ||
+          ketQua.status == AccessStatus.session) {
+        _nguoiTaoLoc = null;
+      }
+    }
     // Tích lũy dần danh sách "người tạo" (không xóa cái cũ) - đủ để xây dựng
     // bộ lọc theo người tạo mà không cần thêm 1 API riêng chỉ để liệt kê
     // danh sách nhân viên.
@@ -87,6 +100,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
         _danhSachNguoiTao[ct.customerId] = ct.tenNguoiTao;
     }
     setState(() {
+      _status = ketQua.status;
       _danhSach = ketQua.danhSach;
       _laAdmin = ketQua.laAdmin;
       _dangTai = false;
@@ -495,10 +509,10 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
           IconButton(
             icon: const StudioIcon(Icons.map),
             tooltip: 'Bản đồ chấm tủ',
-            onPressed: _dangXuLy ? null : () => _openCabinet(create: false),
+            onPressed: _dangXuLy || _status == AccessStatus.denied || _status == AccessStatus.session ? null : () => _openCabinet(create: false),
           ),
           PopupMenuButton<String>(
-            enabled: !_dangXuLy,
+            enabled: !_dangXuLy && !_dangTai && _status == AccessStatus.ok,
             onSelected: (gt) {
               if (gt == 'xuat_excel') _xuatExcel();
               if (gt == 'nhap_excel') _nhapExcel();
@@ -561,6 +575,9 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
               controller: _oTimKiemCtrl,
+              onChanged: _doiTuKhoa,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _taiDuLieu(),
               decoration: InputDecoration(
                 hintText: 'Tìm theo địa chỉ, ghi chú, người tạo...',
                 prefixIcon: const StudioIcon(Icons.search, size: 20),
@@ -580,24 +597,36 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
             child:
                 _dangTai
                     ? const Center(child: CircularProgressIndicator())
-                    : _danhSach.isEmpty
+                    : _status != AccessStatus.ok || _danhSach.isEmpty
                     ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          StudioIcon(
-                            Icons.inbox_outlined,
-                            size: 64,
-                            color: Colors.grey.shade400,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(24, 24, 24, 88),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(_status == AccessStatus.ok
+                                  ? Icons.inbox_outlined : Icons.info_outline, size: 42),
+                              const SizedBox(height: 12),
+                              Text(
+                                _status != AccessStatus.ok ? _status.message :
+                                  _oTimKiemCtrl.text.trim().isNotEmpty ||
+                                  _loaiTuLoc != null || _nguoiTaoLoc != null ||
+                                  _trangThaiLoc != null || _khoangNgayLoc != null
+                                  ? 'Không có đề xuất phù hợp bộ lọc.'
+                                  : 'Chưa có đề xuất nào.',
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.refresh),
+                                label: Text(_status == AccessStatus.ok
+                                    ? 'Làm mới' : 'Kiểm tra lại'),
+                                onPressed: _taiDuLieu,
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Chưa có đề xuất nào.',
-                            style: TextStyle(color: Colors.grey.shade600),
-                          ),
-                        ],
-                      ),
-                    )
+                        ),
+                      )
                     : RefreshIndicator(
                       onRefresh: _taiDuLieu,
                       child: ListView.builder(
@@ -612,7 +641,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: Appearance.of(context).primary,
         foregroundColor: Colors.white,
-        onPressed: _dangXuLy ? null : () => _openCabinet(create: true),
+        onPressed: _dangXuLy || _status == AccessStatus.denied || _status == AccessStatus.session ? null : () => _openCabinet(create: true),
         icon: const StudioIcon(Icons.add_location_alt, color: Colors.white),
         label: const Text('Chấm tủ mới'),
       ),

@@ -14,6 +14,7 @@ class WorkspaceWeb {
   };
   static const titles = {
     ...cabinetPages,
+    '/viec-cua-toi.php': 'Việc của tôi',
     '/bang-tin.php': 'Bảng tin điều hành',
     '/bang-tin-cau-hinh.php': 'Quản trị Bảng tin',
     '/e-tai-lieu.php': 'Thư viện tài liệu',

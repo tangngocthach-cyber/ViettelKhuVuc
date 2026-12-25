@@ -13,6 +13,11 @@ import '../main.dart';
 import '../screens/chat/chat_detail_screen.dart';
 import 'auth_service.dart';
 import 'chat_service.dart';
+import '../screens/webview_screen.dart';
+import 'access_status.dart';
+import 'bang_tin_service.dart';
+import 'notice_route.dart';
+import 'workspace_access.dart';
 
 /// Xử lý thông báo khi app đang ở NỀN (background) hoặc ĐÃ TẮT - BẮT BUỘC là
 /// hàm cấp cao nhất (top-level), không được đặt trong class, theo đúng yêu
@@ -47,7 +52,7 @@ class FcmService {
     final cho = _thongBaoDangCho;
     if (sanSang && cho != null) {
       _thongBaoDangCho = null;
-      _moDungCuocTroChuyen(cho);
+      _moTuThongBao(cho);
     }
   }
 
@@ -78,7 +83,7 @@ class FcmService {
         final tieuDe = message.notification?.title ?? 'Thông báo mới';
         final noiDung = message.notification?.body ?? '';
         _localNotif.show(
-          DateTime.now().millisecondsSinceEpoch ~/ 1000 % 100000,
+          DateTime.now().microsecondsSinceEpoch % 2147483647,
           tieuDe,
           noiDung,
           const NotificationDetails(
@@ -90,6 +95,11 @@ class FcmService {
               priority: Priority.high,
             ),
           ),
+          payload: jsonEncode({
+            'vkvPush': 1,
+            for (final key in const ['type', 'ngay', 'customer_id', 'conversation_id'])
+              if (message.data.containsKey(key)) key: message.data[key],
+          }),
         );
       });
     } catch (e) {
@@ -121,6 +131,8 @@ class FcmService {
   /// tiếp tục nhận thông báo Chat dù đã đăng xuất (rủi ro lộ thông tin nếu
   /// máy được giao cho người khác dùng).
   static Future<void> huyDangKy() async {
+    _thongBaoDangCho = null;
+    _sanSangMoThongBao = false;
     if (!await ready || await AuthService.getToken() == null) return;
     try {
       final messaging = FirebaseMessaging.instance;
@@ -147,25 +159,79 @@ class FcmService {
   /// mở ĐÚNG cuộc trò chuyện liên quan, không cần tự tìm lại thủ công.
   static void thietLapXuLyBamThongBao() {
     // App đang chạy NỀN, người dùng bấm thông báo để mở lại lên trên
-    FirebaseMessaging.onMessageOpenedApp.listen(_moDungCuocTroChuyen);
+    FirebaseMessaging.onMessageOpenedApp.listen(_moTuThongBao);
     // App ĐÃ TẮT HẲN, mở lên CHÍNH TỪ việc bấm thông báo (kiểm tra ngay khi khởi động)
     FirebaseMessaging.instance.getInitialMessage().then((message) {
-      if (message != null) _moDungCuocTroChuyen(message);
+      if (message != null) _moTuThongBao(message);
     });
   }
 
-  static Future<void> _moDungCuocTroChuyen(RemoteMessage message) async {
+  static void openLocal(String? raw) {
+    if (raw == null) return;
+    try {
+      final data = jsonDecode(raw);
+      if (data is Map<String, dynamic> && data['vkvPush'] == 1) {
+        _moTuThongBao(RemoteMessage(data: data));
+      }
+    } catch (_) {
+      // Bỏ qua thông báo cũ hoặc payload không hợp lệ.
+    }
+  }
+
+  static void _baoLoi(String message) {
+    final context = navigatorKey.currentContext;
+    if (_sanSangMoThongBao && context != null && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  static int _notice = 0;
+
+  static Future<void> _moTuThongBao(RemoteMessage message) async {
     if (!_sanSangMoThongBao) {
       _thongBaoDangCho = message; // chờ qua màn khóa / vào Trang chủ rồi mới mở
       return;
     }
-    final conversationIdStr = message.data['conversation_id'];
-    if (conversationIdStr == null) return;
-    final conversationId = int.tryParse('$conversationIdStr');
-    if (conversationId == null) return;
-
+    final notice = ++_notice;
     try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) return;
+      if (message.data.containsKey('customer_id')) {
+        final user = await AuthService.getCurrentUser();
+        if (user['id'] != '${message.data['customer_id']}' ||
+            (int.tryParse(user['id'] ?? '') ?? 0) <= 0) {
+          _baoLoi('Thông báo này không thuộc tài khoản đang đăng nhập.');
+          return;
+        }
+      }
+      final target = NoticeRoute.parse(message.data);
+      if (target != null) {
+        AccessStatus status;
+        if (target.feature == 'news') {
+          status = await BangTinService.check();
+        } else {
+          final access = await WorkspaceAccess.load();
+          status = access.status;
+          if (status == AccessStatus.ok && !access.allows(target.feature)) {
+            status = AccessStatus.denied;
+          }
+        }
+        if (await AuthService.getToken() != token || !_sanSangMoThongBao ||
+            notice != _notice) return;
+        if (status != AccessStatus.ok) {
+          _baoLoi(status.message);
+          return;
+        }
+        navigatorKey.currentState?.push(MaterialPageRoute(
+          builder: (_) => WebViewScreen(url: target.url, title: target.title),
+        ));
+        return;
+      }
+      final conversationId = int.tryParse('${message.data['conversation_id']}');
+      if (conversationId == null || conversationId <= 0) return;
       final dsHoiThoai = await ChatService.getConversations();
+      if (await AuthService.getToken() != token || !_sanSangMoThongBao ||
+          notice != _notice) return;
       final hoiThoai = dsHoiThoai.where((c) => c.id == conversationId).toList();
       if (hoiThoai.isEmpty) {
         // v3: hộp thư OA (khách nhắn / OA trả lời) không nằm trong danh sách -> mở thẳng theo id,
@@ -174,7 +240,10 @@ class FcmService {
         final laHopThuCuaToi =
             oa.isNotEmpty && oa.first.oaHotroId == conversationId;
         final laNhanVien = ChatService.thongTinDs['la_nv_oa'] == true;
-        if (!laHopThuCuaToi && !laNhanVien) return;
+        if (!laHopThuCuaToi && !laNhanVien) {
+          _baoLoi('Không tìm thấy hội thoại hoặc bạn không còn quyền xem.');
+          return;
+        }
         navigatorKey.currentState?.push(
           MaterialPageRoute(
             builder: (_) => ChatDetailScreen(
@@ -197,8 +266,7 @@ class FcmService {
         ),
       );
     } catch (e) {
-      // Lỗi mạng khi đang cố mở cuộc trò chuyện từ thông báo - bỏ qua, người
-      // dùng vẫn có thể tự vào tay qua tab Chat nội bộ như bình thường.
+      _baoLoi('Không thể mở thông báo. Hãy kiểm tra kết nối và thử lại.');
     }
   }
 }

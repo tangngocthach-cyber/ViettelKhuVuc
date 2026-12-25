@@ -2,6 +2,11 @@ import '../icon_collection.dart';
 import '../widgets/ask_mascot.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
+import '../services/access_status.dart';
+import '../services/version_service.dart';
+import '../services/workspace_access.dart';
+import 'update_dialog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,13 +64,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Dùng IndexedStack để giữ trạng thái từng tab khi chuyển qua lại (VD Chat
   // không bị load lại danh sách hội thoại mỗi lần chuyển tab)
   List<Widget> get _tabs => [
-    TrangChuTab(hienBangTin: _hienBangTin),
-    CongDongTab(hienBangTin: _hienBangTin),
+    TrangChuTab(
+      catalog: _catalog,
+      onRetryCatalog: _kiemTraBangTin,
+      hienBangTin: _hienBangTin,
+      onRetryNews: _newsError ? _kiemTraBangTin : null,
+      openNews: _moBangTin,
+    ),
+    CongDongTab(
+      hienBangTin: _hienBangTin,
+      onRetryNews: _newsError ? _kiemTraBangTin : null,
+      openNews: _moBangTin,
+      refresh: _refreshMenu,
+      active: _vaoNenLuc == null && _tabHienTai == 1,
+    ),
     const ChatListScreen(),
     const TaiKhoanTab(),
   ];
 
+  WorkspaceAccess? _catalog;
   bool _hienBangTin = false;
+  bool _newsError = false;
+  bool _openingNews = false;
+  int _refreshMenu = 0;
+  DateTime _lastVersionCheck = DateTime.now();
   int _luotKiemTra = 0;
   Timer? _timerBangTin;
 
@@ -80,11 +102,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _kiemTraBangTin() async {
+    if (_openingNews) return;
     final luot = ++_luotKiemTra;
-    final allowed = await BangTinService.duocXem();
-    if (mounted && luot == _luotKiemTra && _hienBangTin != allowed) {
-      setState(() => _hienBangTin = allowed);
+    if (_tabHienTai == 1) setState(() => _refreshMenu++);
+    if (_tabHienTai == 0) {
+      WorkspaceAccess.load().then((catalog) {
+        if (mounted && luot == _luotKiemTra) {
+          setState(() => _catalog = catalog);
+        }
+      });
     }
+    final status = await BangTinService.check();
+    if (mounted && luot == _luotKiemTra) _updateNews(status);
+  }
+
+  void _updateNews(AccessStatus status) {
+    setState(() {
+      _hienBangTin = status == AccessStatus.ok;
+      _newsError = status == AccessStatus.network || status == AccessStatus.invalid;
+    });
+  }
+
+  Future<void> _moBangTin() async {
+    if (_openingNews || _dangKhoa || !_hienBangTin) return;
+    _openingNews = true;
+    final luot = ++_luotKiemTra;
+    final status = await BangTinService.check();
+    _openingNews = false;
+    if (!mounted || _dangKhoa || luot != _luotKiemTra ||
+        ModalRoute.of(context)?.isCurrent != true) return;
+    _updateNews(status);
+    if (status != AccessStatus.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(status.message)),
+      );
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const WebViewScreen(
+        url: AppConfig.urlBangTin, title: 'Bảng tin điều hành',
+      ),
+    ));
+    if (mounted && _vaoNenLuc == null) _kiemTraBangTin();
   }
 
   @override
@@ -120,17 +179,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _timerChuaDoc = null;
       _timerBangTin?.cancel();
       ++_luotKiemTra;
-      if (_hienBangTin) setState(() => _hienBangTin = false);
+      FcmService.datSanSangMoThongBao(false);
+      setState(() => _hienBangTin = false);
     } else if (state == AppLifecycleState.resumed) {
       final luc = _vaoNenLuc;
       _vaoNenLuc = null;
       _capNhatSoTinChuaDoc();
       _batDemChuaDoc();
       _theoDoiBangTin();
-      if (luc != null && DateTime.now().difference(luc) >= _thoiGianTuKhoa) {
-        _khoaLaiNeuCan();
-      }
+      if (luc != null && !_dangKhoa) _sauKhiTroLai(luc);
     }
+  }
+
+  Future<void> _sauKhiTroLai(DateTime luc) async {
+    if (DateTime.now().difference(luc) >= _thoiGianTuKhoa) {
+      await _khoaLaiNeuCan();
+    }
+    if (!mounted || _dangKhoa || _vaoNenLuc != null) return;
+    FcmService.datSanSangMoThongBao(true);
+    final now = DateTime.now();
+    if (!Platform.isAndroid || ModalRoute.of(context)?.isCurrent != true ||
+        now.difference(_lastVersionCheck) <
+            const Duration(hours: AppConfig.backgroundSyncHours)) return;
+    _lastVersionCheck = now;
+    final info = await VersionService.checkForUpdate();
+    if (info == null || !mounted || _dangKhoa || _vaoNenLuc != null ||
+        ModalRoute.of(context)?.isCurrent != true) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: !info.forceUpdate,
+      builder: (_) => UpdateDialog(info: info),
+    );
   }
 
   Future<void> _khoaLaiNeuCan() async {
@@ -146,7 +225,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
     _dangKhoa = false;
-    if (mounted) FcmService.datSanSangMoThongBao(true);
   }
 
   @override
@@ -275,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    'Đang ngoại tuyến - hiển thị dữ liệu đã lưu trước đó',
+                                    'Đang ngoại tuyến. Một số chức năng cần kết nối mạng.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: Colors.white,

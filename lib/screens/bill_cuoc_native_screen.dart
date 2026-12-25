@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+import 'package:path_provider/path_provider.dart';
+import '../services/bill_print_queue.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:async';
@@ -69,11 +72,21 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   void initState() {
     super.initState();
     _taiDanhSachKy();
-    _tuDongKetNoiLaiMayInDaLuu();
+    if (!Platform.isWindows) {
+      unawaited(_tuDongKetNoiLaiMayInDaLuu());
+      unawaited(_syncPrints());
+      _syncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (mounted && _pending.any((e) => e.confirmed) &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          unawaited(_syncPrints());
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
     _oTimKiem.dispose();
     _hienGioTimKiem?.cancel();
     super.dispose();
@@ -99,6 +112,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   Future<void> _taiDanhSachKy() async {
     setState(() => _dangTai = true);
     final ky = await BillCuocService.layDanhSachKy();
+    if (!mounted) return;
     setState(() {
       _dsKy = ky;
       _kyIdDangChon = ky.isNotEmpty ? ky.first.id : null;
@@ -109,6 +123,8 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
 
   Future<void> _timKhachHang({int trang = 1}) async {
     if (_kyIdDangChon == null) return;
+    final query = ++_query;
+    final period = _kyIdDangChon;
     setState(() => _dangTai = true);
     final ketQua = await BillCuocService.timKhachHang(
       kyId: _kyIdDangChon!,
@@ -118,7 +134,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       locLyDo: _locLyDoDangChon,
       trang: trang,
     );
+    if (!mounted || _query != query || period != _kyIdDangChon) return;
     setState(() {
+      _loadedPeriod = ketQua.loi == null ? period : null;
       _dsKhachHang = ketQua.khachHang;
       _dsTvv = ketQua.tvv;
       _trangHienTai = ketQua.trang;
@@ -138,8 +156,13 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     }
   }
 
-  Future<void> _moTrangInNgoai(String hanhDong, {String? xuat}) async {
-    if (_idDaChon.isEmpty) {
+  Future<void> _moTrangInNgoai(String hanhDong, {String? xuat, int? one}) async {
+    if (_dangInHangLoat || _dangMoTrinhDuyet) return;
+    if (_kyIdDangChon == null || _loadedPeriod != _kyIdDangChon || _dangTai) {
+      _notify('Chờ tải đúng kỳ cước trước khi in.');
+      return;
+    }
+    if (one == null && _idDaChon.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vui lòng chọn ít nhất 1 khách hàng.')),
       );
@@ -149,9 +172,10 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     final link = await BillCuocService.taoLinkInNgoai(
       hanhDong: hanhDong,
       kyId: _kyIdDangChon!,
-      khIds: _idDaChon.toList(),
+      khIds: one == null ? _idDaChon.toList() : [one],
       xuat: xuat,
     );
+    if (!mounted) return;
     setState(() => _dangMoTrinhDuyet = false);
     if (link == null) {
       if (mounted)
@@ -396,8 +420,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// Thân phiếu chính + phần đuôi xé lưu (theo đúng yêu cầu) - CNKD tự giữ
   /// phần đuôi để ghi chú/gạch nợ khách đã thu, tách bằng đường kẻ đứt.
   ({List<_DongInNhiet> than, List<_DongInNhiet> duoi}) _soanNoiDungHoaDon(
-    BillCuocKhachHang kh,
-  ) {
+    BillCuocKhachHang kh, {
+    String? code,
+  }) {
     final tongNo = kh.tongCuoc + kh.noTruoc;
     final than = [
       _DongInNhiet('VIETTEL VĨNH HƯNG', dam: true, to: true),
@@ -427,6 +452,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
       _DongInNhiet(kh.tenKhachHang),
       _DongInNhiet('SĐT: ${kh.soTb}  Tiền: ${_dinhDangTien(tongNo)}đ'),
       _DongInNhiet('Ngày in: ${_dinhDangNgayGio(DateTime.now())}'),
+      if (code != null) _DongInNhiet('Mã phiếu $code'),
       _DongInNhiet('Ngày thu: ................  Đã thu: [ ]'),
     ];
     return (than: than, duoi: duoi);
@@ -905,7 +931,11 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
               FilledButton(
                 onPressed: () {
                   Navigator.pop(context);
-                  _inHoaDonNhiet(kh);
+                  if (Platform.isWindows) {
+                    _moTrangInNgoai('in_bill', xuat: 'pdf', one: kh.id);
+                  } else {
+                    _inHoaDonNhiet(kh);
+                  }
                 },
                 child: const Text('In ngay'),
               ),
@@ -957,7 +987,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// Gửi dữ liệu chia thành từng gói nhỏ qua đặc tính BLE - TRẢ VỀ SỐ BYTE
   /// ĐÃ GỬI THÀNH CÔNG (không chỉ true/false) - con số này QUAN TRỌNG để
   /// phát hiện và khắc phục đúng nguyên nhân gốc của lỗi in nhiệt (xem giải
-  /// thích chi tiết ở `_inHoaDonNhietTra`).
+  /// thích chi tiết ở `_printBills`).
   ///
   /// Kích thước gói mặc định (100 byte) và độ trễ (15ms) khớp CHÍNH XÁC với
   /// bản Web đã chứng minh in ổn định (`KICH_THUOC_GOI = 100` trong
@@ -1027,127 +1057,269 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
     await _guiByteChiaGoiDemSo(List<int>.filled(soByteConThieu, 0x00));
   }
 
-  Future<void> _inHoaDonNhiet(BillCuocKhachHang kh) async {
-    if (_mayInDangKetNoi == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng kết nối máy in trước.')),
-      );
-      return;
+  BillPrintQueue? _queue;
+  Timer? _syncTimer;
+  List<BillPrintEvent> _pending = [];
+  bool _syncing = false;
+  bool _reviewing = false;
+  String _syncNotice = '';
+  int _query = 0;
+  int? _loadedPeriod;
+
+  void _notify(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<BillPrintQueue> _currentQueue() async {
+    final id = await BillCuocService.printOwner();
+    if (id < 1 || (_queue != null && id != _queue!.owner)) {
+      throw StateError('Tài khoản đã thay đổi.');
     }
-    final ok = await _inHoaDonNhietTra(kh);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? '✅ Đã gửi lệnh in.'
-                : '❌ Gửi lệnh in thất bại. Đã tự dọn lại bộ đệm máy in - thử bấm in lại lần nữa; nếu vẫn lỗi, kiểm tra còn giấy/còn pin không.',
+    final current = _queue;
+    if (current != null) return current;
+    final queue = BillPrintQueue(await getApplicationSupportDirectory(), id);
+    _queue = queue;
+    return queue;
+  }
+
+  Future<void> _syncPrints() async {
+    if (!mounted || _syncing || _reviewing || _dangInHangLoat) return;
+    setState(() => _syncing = true);
+    try {
+      final queue = await _currentQueue();
+      final result = await queue.sync(BillCuocService.confirmPrint);
+      final pending = await queue.list();
+      if (!mounted) return;
+      _pending = pending;
+      _syncNotice = switch (result.status) {
+        BillAck.saved => '',
+        BillAck.retry => 'Chờ kết nối để ghi sổ',
+        BillAck.review => 'Kiểm tra kỳ và bill',
+        BillAck.signIn => 'Kiểm tra quyền hoặc đăng nhập lại',
+      };
+      if (result.saved > 0) {
+        _notify('Web đã ghi nhận ${result.saved} lần in.');
+        if (!_dangTai && _loadedPeriod == _kyIdDangChon) {
+          unawaited(_timKhachHang(trang: _trangHienTai));
+        }
+      }
+    } catch (_) {
+      _syncNotice = 'Chưa đọc được nhật ký. Kiểm tra tài khoản và bộ nhớ.';
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _reviewPrints() async {
+    if (_reviewing || _dangInHangLoat || _syncing) return;
+    _reviewing = true;
+    try {
+      final queue = await _currentQueue();
+      final items = await queue.list();
+      if (!mounted) return;
+      if (items.isEmpty) {
+        _notify('Không có phiếu chờ xác nhận hoặc gửi nhật ký.');
+        return;
+      }
+      final review = items.where((e) => !e.confirmed).toList();
+      final ok = <String>{};
+      final failed = <String>{};
+      final submit = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+          builder: (ctx, change) => AlertDialog(
+            title: const Text('Nhật ký in nhiệt'),
+            content: SizedBox(
+              width: 440,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  const Text('Đối chiếu mã trên phiếu lưu. Chỉ gửi nhật ký, không in lại.'),
+                  for (final item in items) ...[
+                    const Divider(),
+                    Text('Phiếu ${item.key.substring(0, 8)} · Bill #${item.bill}',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(_dinhDangNgayGio(DateTime.fromMillisecondsSinceEpoch(
+                        item.seconds * 1000))),
+                    if (item.confirmed)
+                      const Text('Đã có bản giấy · Chờ web ghi nhận')
+                    else
+                      Wrap(spacing: 6, children: [
+                        ChoiceChip(
+                          label: const Text('Đủ giấy'),
+                          selected: ok.contains(item.key),
+                          onSelected: (v) => change(() {
+                            failed.remove(item.key);
+                            if (v) { ok.add(item.key); } else { ok.remove(item.key); }
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Không in được'),
+                          selected: failed.contains(item.key),
+                          onSelected: (v) => change(() {
+                            ok.remove(item.key);
+                            if (v) { failed.add(item.key); } else { failed.remove(item.key); }
+                          }),
+                        ),
+                      ]),
+                  ],
+                  if (failed.isNotEmpty)
+                    Text('Sẽ loại ${failed.length} lượt không in được khỏi hàng chờ.'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog, false),
+                  child: const Text('Để sau')),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(review.isEmpty ? 'Thử gửi nhật ký' :
+                    'Xác nhận ${ok.length} đủ · ${failed.length} lỗi'),
+              ),
+            ],
           ),
         ),
       );
-    }
-  }
-
-  /// Giống `_inHoaDonNhiet` nhưng TRẢ VỀ kết quả thành công/thất bại thay vì
-  /// tự hiện thông báo - dùng chung cho cả in 1 khách lẫn in hàng loạt (in
-  /// hàng loạt tự tổng hợp kết quả của từng khách để hiện 1 thông báo tổng
-  /// kết ở cuối, không hiện từng cái riêng lẻ gây rối).
-  Future<bool> _inHoaDonNhietTra(BillCuocKhachHang kh) async {
-    if (_mayInDangKetNoi == null) return false;
-    try {
-      final lenh = await _taoAnhBitmapHoaDon(_soanNoiDungHoaDon(kh));
-      if (!await _damBaoConKetNoi()) return false;
-
-      var daGui = await _guiByteChiaGoiDemSo(lenh);
-      if (daGui == lenh.length) {
-        await BillCuocService.ghiLogInNhiet(
-          kh.id,
-        ); // đồng bộ "đã in" với bản web
-        return true;
-      }
-
-      // Gửi dở dang - BÙ ĐỦ số byte còn thiếu ngay lập tức để tránh làm
-      // lệch bộ đếm bên trong máy in cho lần in SAU (xem giải thích chi
-      // tiết ở `_buDuByteConThieu`) - đây là bước QUAN TRỌNG NHẤT, làm
-      // trước cả khi quyết định có thử gửi lại hay không.
-      await _buDuByteConThieu(lenh.length - daGui);
-
-      // Sau khi đã dọn sạch, thử kết nối lại rồi gửi lại TOÀN BỘ hóa đơn 1
-      // lần nữa (lần gửi lại này bắt đầu từ đầu, không tiếp tục từ giữa).
-      final ketNoiLai = await _ngatRoiKetNoiLai(_mayInDangKetNoi);
-      if (ketNoiLai) {
-        await Future.delayed(const Duration(milliseconds: 300));
-        daGui = await _guiByteChiaGoiDemSo(lenh);
-        if (daGui == lenh.length) {
-          await BillCuocService.ghiLogInNhiet(kh.id);
-          return true;
+      if (submit == true && mounted) {
+        await _currentQueue();
+        for (final item in review) {
+          if (ok.contains(item.key) || failed.contains(item.key)) {
+            await queue.resolve(item, paperOK: ok.contains(item.key));
+          }
         }
-        // Vẫn dở dang lần 2 - bù nốt để không để lại rác cho lần sau.
-        await _buDuByteConThieu(lenh.length - daGui);
       }
-      return false;
     } catch (_) {
-      return false;
+      _notify('Chưa cập nhật đủ nhật ký. Vui lòng kiểm tra lại.');
+    } finally {
+      _reviewing = false;
+      await _syncPrints();
     }
   }
 
-  /// IN NHIỆT HÀNG LOẠT các khách đã tick chọn (dùng chung ô chọn với chức
-  /// năng in Bill/Thông báo nợ qua trình duyệt ngoài) - in TUẦN TỰ TỪNG
-  /// NGƯỜI MỘT (không in song song - máy in chỉ xử lý được 1 lệnh tại 1
-  /// thời điểm), có nghỉ giữa mỗi khách để máy in kịp cắt giấy/ổn định
-  /// trước khi nhận hóa đơn tiếp theo. Hiện tiến độ trực tiếp trên nút bấm.
+  static const _reasonLabels = {
+    'paper': 'Bản trước bị lỗi',
+    'request': 'Khách yêu cầu',
+    'extra': 'In thêm bản lưu',
+  };
+
+  Future<String?> _reason() => showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('Có bill đã in. Chọn lý do in lại'),
+      children: [
+        for (final entry in _reasonLabels.entries)
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, entry.key),
+              child: Text(entry.value)),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy')),
+      ],
+    ),
+  );
+
+  Future<void> _inHoaDonNhiet(BillCuocKhachHang kh) =>
+      _printBills([kh]);
+
   Future<void> _inNhietHangLoat() async {
-    if (_mayInDangKetNoi == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng kết nối máy in trước.')),
-      );
+    final items = _dsKhachHang.where((kh) => _idDaChon.contains(kh.id)).toList();
+    if (items.length != _idDaChon.length) {
+      _notify('Hãy chọn các bill trên cùng một trang trước khi in nhiệt.');
       return;
     }
-    final dsKhachDaChon =
-        _dsKhachHang.where((kh) => _idDaChon.contains(kh.id)).toList();
-    if (dsKhachDaChon.isEmpty) return;
+    await _printBills(items);
+  }
 
+  Future<void> _printBills(List<BillCuocKhachHang> items) async {
+    if (_dangInHangLoat || _reviewing || items.isEmpty) return;
+    if (_syncing) {
+      _notify('Đang đồng bộ nhật ký. Vui lòng đợi.');
+      return;
+    }
+    final period = _loadedPeriod;
+    if (period == null || _dangTai || period != _kyIdDangChon) {
+      _notify('Chờ tải đúng kỳ cước trước khi in.');
+      return;
+    }
+    if (_mayInDangKetNoi == null) {
+      _notify('Vui lòng kết nối máy in trước.');
+      return;
+    }
     setState(() {
       _dangInHangLoat = true;
       _khachDangInHangLoat = 0;
-      _tongKhachInHangLoat = dsKhachDaChon.length;
+      _tongKhachInHangLoat = items.length;
     });
-    var soThanhCong = 0;
-    final dsLoi = <String>[];
-    for (final kh in dsKhachDaChon) {
+    final prepared = <BillPrintEvent>[];
+    try {
+      final queue = await _currentQueue();
+      final waiting = await queue.list();
       if (!mounted) return;
-      setState(() => _khachDangInHangLoat++);
-      final ok = await _inHoaDonNhietTra(kh);
-      if (ok) {
-        soThanhCong++;
-      } else {
-        dsLoi.add(kh.tenKhachHang);
+      if (items.any((kh) => waiting.any((e) => e.bill == kh.id))) {
+        _notify('Bill đang chờ đối chiếu. Mở Nhật ký in trước khi in lại.');
+        return;
       }
-      // Nghỉ giữa mỗi khách - để máy in kịp cắt giấy/ổn định trước khi nhận
-      // hóa đơn tiếp theo, tránh dồn liên tục gây lỗi như khi in 1 khách
-      // với dữ liệu lớn không nghỉ.
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _dangInHangLoat = false;
-      _idDaChon.clear();
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          dsLoi.isEmpty
-              ? '✅ Đã in xong $soThanhCong/${dsKhachDaChon.length} khách.'
-              : '⚠️ In được $soThanhCong/${dsKhachDaChon.length} khách. Lỗi: ${dsLoi.join(", ")}',
+      final repeated = items.any((kh) => kh.soLanDaInNhiet > 0);
+      final reason = repeated ? await _reason() : 'first';
+      if (reason == null) return;
+      for (final kh in items) {
+        if (!mounted) return;
+        setState(() => _khachDangInHangLoat++);
+        if (!await _damBaoConKetNoi()) {
+          _notify('Mất kết nối máy in. Đã dừng gửi.');
+          break;
+        }
+        await _currentQueue();
+        if (!mounted) return;
+        final entry = await queue.prepare(period, kh.id,
+            kh.soLanDaInNhiet > 0 ? reason : 'first');
+        prepared.add(entry);
+        final bytes = await _taoAnhBitmapHoaDon(
+          _soanNoiDungHoaDon(kh, code: entry.key.substring(0, 8)));
+        if (!mounted) return;
+        final sent = await _guiByteChiaGoiDemSo(bytes);
+        if (sent < bytes.length) {
+          await _buDuByteConThieu(bytes.length - sent);
+          _notify('Lệnh gửi dở dang. Kiểm tra giấy và đối chiếu nhật ký.');
+          return;
+        }
+        if (!mounted) return;
+        _idDaChon.remove(kh.id);
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      if (!mounted || prepared.isEmpty || ModalRoute.of(context)?.isCurrent != true) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Kiểm tra bản giấy'),
+          content: Text('Đã gửi ${prepared.length}/${items.length} lệnh tới máy in. '
+              'Xác nhận chỉ khi nhận đủ bản giấy rõ nét. Nếu thiếu, hãy đối chiếu từng phiếu trong Nhật ký in.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Đối chiếu sau')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                child: Text('Đã đủ ${prepared.length} bản')),
+          ],
         ),
-        duration: const Duration(seconds: 5),
-      ),
-    );
+      );
+      if (confirmed == true && mounted) {
+        await _currentQueue();
+        for (final item in prepared) {
+          await queue.resolve(item, paperOK: true);
+        }
+      }
+    } catch (_) {
+      _notify('Đã dừng gửi. Kiểm tra bản giấy và nhật ký trước khi thử lại.');
+    } finally {
+      if (mounted) {
+        setState(() => _dangInHangLoat = false);
+        await _syncPrints();
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final review = _pending.where((item) => !item.confirmed).length;
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: const StudioBackdrop(
@@ -1156,17 +1328,47 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
         ),
 
         title: const Text('Bill cước & Thông báo nợ'),
+        actions: [
+          if (!Platform.isWindows)
+            IconButton(
+              tooltip: 'Nhật ký in nhiệt',
+              onPressed: _syncing || _dangInHangLoat ? null : _reviewPrints,
+              icon: Badge(
+                isLabelVisible: _pending.isNotEmpty,
+                label: Text('${_pending.length}'),
+                child: const Icon(Icons.receipt_long_outlined),
+              ),
+            ),
+        ],
         backgroundColor: Appearance.of(context).primary,
         foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
-          _khungBoLoc(),
-          _khungMayIn(),
+          AbsorbPointer(absorbing: _dangInHangLoat, child: _khungBoLoc()),
+          if (Platform.isWindows)
+            TextButton.icon(
+              onPressed: _dangMoTrinhDuyet ? null :
+                  () => _moTrangInNgoai('in_bill', xuat: 'pdf'),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('In trên Windows bằng PDF'),
+            )
+          else
+            AbsorbPointer(absorbing: _dangInHangLoat, child: _khungMayIn()),
+          if (_pending.isNotEmpty || _syncNotice.isNotEmpty)
+            TextButton.icon(
+              icon: const Icon(Icons.sync_outlined),
+              onPressed: _syncing || _dangInHangLoat ? null : _reviewPrints,
+              label: Text(_syncing ? 'Đang gửi nhật ký…' : _syncNotice.isNotEmpty
+                  ? '$_syncNotice · Xem lại'
+                  : 'Kiểm tra giấy $review · Chờ ghi sổ ${_pending.length - review}'),
+            ),
           if (_dangTai) const LinearProgressIndicator(),
-          Expanded(child: _danhSachKhachHang()),
-          if (_tongSoTrang > 1) _thanhPhanTrang(),
-          _thanhHanhDong(),
+          Expanded(child: AbsorbPointer(
+            absorbing: _dangInHangLoat, child: _danhSachKhachHang())),
+
+          if (_tongSoTrang > 1 && !_dangInHangLoat) _thanhPhanTrang(),
+          AbsorbPointer(absorbing: _dangInHangLoat, child: _thanhHanhDong()),
         ],
       ),
     );
@@ -1536,13 +1738,19 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
             ),
           ),
           if (_mayInDangKetNoi != null)
-            TextButton(onPressed: _inThu, child: const Text('In thử')),
-          if (_mayInDangKetNoi != null)
-            TextButton(onPressed: _inThuAnh, child: const Text('Test in ảnh')),
-          if (_mayInDangKetNoi != null)
-            TextButton(
-              onPressed: _resetMayIn,
-              child: const Text('Reset máy in'),
+            PopupMenuButton<String>(
+              tooltip: 'Kiểm tra máy in',
+              icon: const Icon(Icons.settings_outlined, color: Colors.blueGrey),
+              onSelected: (v) {
+                if (v == 'text') _inThu();
+                if (v == 'image') _inThuAnh();
+                if (v == 'reset') _resetMayIn();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'text', child: Text('In thử chữ')),
+                PopupMenuItem(value: 'image', child: Text('In thử ảnh')),
+                PopupMenuItem(value: 'reset', child: Text('Dọn bộ đệm')),
+              ],
             ),
           TextButton(
             onPressed: _dangKetNoiMayIn ? null : _chonMayIn,
@@ -1730,7 +1938,11 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
                     _xemTruocHoaDon(kh);
                     break;
                   case 'in':
-                    _inHoaDonNhiet(kh);
+                    if (Platform.isWindows) {
+                      _moTrangInNgoai('in_bill', xuat: 'pdf', one: kh.id);
+                    } else {
+                      _inHoaDonNhiet(kh);
+                    }
                     break;
                 }
               },
@@ -1754,7 +1966,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
                         dense: true,
                       ),
                     ),
-                    const PopupMenuItem(
+                    if (!Platform.isWindows) const PopupMenuItem(
                       value: 'xem',
                       child: ListTile(
                         leading: StudioIcon(Icons.visibility),
@@ -1763,11 +1975,11 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
                         dense: true,
                       ),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'in',
                       child: ListTile(
                         leading: StudioIcon(Icons.print),
-                        title: Text('In nhiệt khách này'),
+                        title: Text(Platform.isWindows ? 'In PDF khách này' : 'In nhiệt khách này'),
                         contentPadding: EdgeInsets.zero,
                         dense: true,
                       ),

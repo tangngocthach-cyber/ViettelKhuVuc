@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'access_status.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -45,7 +47,10 @@ class ChamTuService {
 
   /// Lấy danh sách đề xuất - có thể lọc theo nhiều tiêu chí cùng lúc. Trả về
   /// kèm luôn "có phải Admin không" (server tự xác định, không tin app tự khai).
-  static Future<({List<ChamTu> danhSach, bool laAdmin})> layDanhSach({
+  static Future<({List<ChamTu> danhSach, bool laAdmin, AccessStatus status})>
+      layDanhSach({
+    http.Client? client,
+    Future<String?> Function()? readToken,
     String? tuKhoa,
     String? loaiTu,
     String? trangThai,
@@ -53,9 +58,15 @@ class ChamTuService {
     DateTime? denNgay,
     int? customerId,
   }) async {
+    final session = readToken ?? AuthService.getToken;
+    final httpClient = client ?? http.Client();
+    failure(AccessStatus status) =>
+        (danhSach: <ChamTu>[], laAdmin: false, status: status);
     try {
-      final token = await AuthService.getToken();
-      if (token == null) return (danhSach: <ChamTu>[], laAdmin: false);
+      final token = await session();
+      if (token == null || token.trim().isEmpty) {
+        return failure(AccessStatus.session);
+      }
 
       final thamSo = <String, String>{};
       if (tuKhoa != null && tuKhoa.isNotEmpty) thamSo['tu_khoa'] = tuKhoa;
@@ -66,14 +77,30 @@ class ChamTuService {
       if (customerId != null) thamSo['customer_id'] = '$customerId';
 
       final uri = Uri.parse(AppConfig.apiChamTuDanhSach).replace(queryParameters: thamSo);
-      final res = await http.get(uri, headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 15));
-      if (res.statusCode != 200) return (danhSach: <ChamTu>[], laAdmin: false);
-      final data = jsonDecode(res.body);
-      if (data['success'] != true) return (danhSach: <ChamTu>[], laAdmin: false);
+      final request = http.Request('GET', uri)
+        ..followRedirects = false
+        ..headers['Authorization'] = 'Bearer $token';
+      final res = await httpClient.send(request).then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 15));
+      if (await session() != token) return failure(AccessStatus.session);
+      final status = AccessStatus.httpStatus(res.statusCode);
+      if (status != AccessStatus.ok) return failure(status);
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (data is! Map || data['success'] != true || data['data'] is! List) {
+        return failure(AccessStatus.invalid);
+      }
       final ds = (data['data'] as List).map((e) => ChamTu.fromJson(e)).toList();
-      return (danhSach: ds, laAdmin: data['la_admin'] == true);
-    } catch (e) {
-      return (danhSach: <ChamTu>[], laAdmin: false);
+      return (danhSach: ds, laAdmin: data['la_admin'] == true, status: AccessStatus.ok);
+    } on TimeoutException {
+      return failure(AccessStatus.network);
+    } on http.ClientException {
+      return failure(AccessStatus.network);
+    } on SocketException {
+      return failure(AccessStatus.network);
+    } catch (_) {
+      return failure(AccessStatus.invalid);
+    } finally {
+      if (client == null) httpClient.close();
     }
   }
 

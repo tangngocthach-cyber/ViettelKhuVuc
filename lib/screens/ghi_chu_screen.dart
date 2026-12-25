@@ -597,7 +597,7 @@ class _GhiChuScreenState extends State<GhiChuScreen> {
                   child: SizedBox.expand(),
                 ),
 
-                title: const Text('Sổ ghi chú'),
+                title: const Text('Ghi chú trên máy'),
                 actions: [
                   IconButton(
                     icon: const StudioIcon(Icons.checklist),

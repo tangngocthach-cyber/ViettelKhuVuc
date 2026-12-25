@@ -406,7 +406,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
     );
   }
 
-  /// Chữ cái đầu của tên (VD "Tăng Ngọc Thạch" -> "TT") cho ảnh đại diện
+  /// Chữ cái đầu của tên
   String _chuCaiDau() {
     final cacTu =
         (_user['name'] ?? '')
@@ -424,13 +424,15 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Đang kiểm tra phiên bản mới...')),
     );
-    final info = await VersionService.checkForUpdate();
+    bool current = false;
+    final info = await VersionService.checkForUpdate(onCurrent: () => current = true);
     if (!mounted) return;
     if (info == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Chưa tìm thấy bản mới. Nếu mất kết nối, hãy kiểm tra lại sau.',
+            current ? 'Bạn đang dùng phiên bản mới nhất.'
+                : 'Chưa kiểm tra được phiên bản. Kiểm tra mạng và thử lại.',
           ),
         ),
       );
@@ -737,18 +739,15 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                     ),
                     ListTile(
                       leading: icon(Icons.call_outlined, accent),
-                      title: const Text('Gọi hỗ trợ'),
-                      subtitle: const Text('Tăng Ngọc Thạch · 0968888005'),
+                      title: const Text('Liên hệ hỗ trợ'),
+                      subtitle: const Text('Xem số điện thoại và kênh hỗ trợ hiện hành'),
                       onTap: () async {
                         try {
-                          if (await launchUrl(
-                            Uri(scheme: 'tel', path: '0968888005'),
-                          ))
+                          if (await launchUrl(Uri.parse(AppConfig.urlLienHe))) {
                             return;
-                        } catch (_) {
-                          // Máy tính có thể chưa cài ứng dụng gọi điện.
-                        }
-                        _bao('Vui lòng gọi 0968888005 trên điện thoại.');
+                          }
+                        } catch (_) {}
+                        if (mounted) _bao('Chưa mở được trang hỗ trợ. Vui lòng thử lại.');
                       },
                     ),
                   ]),

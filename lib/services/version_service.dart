@@ -28,7 +28,7 @@ class VersionInfo {
 /// qua Google Play, đúng theo lựa chọn triển khai đã thống nhất).
 class VersionService {
   /// So sánh version_code hiện tại của app với bản mới nhất trên server.
-  static Future<VersionInfo?> checkForUpdate() async {
+  static Future<VersionInfo?> checkForUpdate({void Function()? onCurrent}) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentCode = int.tryParse(packageInfo.buildNumber) ?? 0;
@@ -38,7 +38,11 @@ class VersionService {
           .timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body);
-      if (data is! Map || data['success'] != true || data['has_update'] != true) return null;
+      if (data is! Map || data['success'] != true) return null;
+      if (data['has_update'] != true) {
+        if (data['has_update'] == false) onCurrent?.call();
+        return null;
+      }
 
       final versionCode = int.tryParse('${data['version_code']}') ?? 0;
       // Server báo có bản mới nhưng mã phiên bản KHÔNG lớn hơn bản đang cài

@@ -8,7 +8,7 @@ import '../config.dart';
 ///
 /// Nguồn danh sách DUY NHẤT nằm trên website (api/cong-cu/ds-app.php, đọc từ vh_app_ds()):
 /// website thêm/sửa/bỏ công cụ thì app tự cập nhật theo – nâng cấp 1 lần, Web và App cùng lên.
-/// App luôn có sẵn danh sách mặc định (dùng được khi chưa có mạng lần đầu) và lưu bản mới nhất vào máy.
+/// Chỉ dùng lần đồng bộ thành công gần nhất, kể cả khi quản trị tắt toàn bộ.
 class CongCuApp {
   final String ma;
   final String ten;
@@ -57,14 +57,6 @@ class CongCuApp {
 
 class CongCuAppService {
   static const _khoa = 'cong_cu_app_ds_v1';
-  static const _khoaDaThay = 'cong_cu_app_da_thay_v1'; // v1.3.3: mã công cụ website đã từng gửi về
-
-  /// v1.3.3: công cụ mới có sẵn trong app (vd "Số thành chữ PRO") vẫn hiện dù website chưa cập nhật danh sách.
-  /// Công cụ website đã từng gửi mà nay bỏ đi (Admin tắt) thì tôn trọng, không tự thêm lại.
-  static List<CongCuApp> _bu(List<CongCuApp> ds, Set<String> daThay) {
-    final co = ds.map((e) => e.ma).toSet();
-    return [...ds, ...macDinh.where((m) => !co.contains(m.ma) && !daThay.contains(m.ma))];
-  }
   static const List<CongCuApp> macDinh = [
     CongCuApp(ma: 'slide', ten: 'AI Slide Studio', moTa: 'Bài trình chiếu, thuyết minh', url: '${AppConfig.baseUrl}/cong-cu-slide.php?app=1'),
     CongCuApp(ma: 'pdf', ten: 'AI PDF Studio', moTa: 'Sửa văn bản, ký, OCR', url: '${AppConfig.baseUrl}/cong-cu-pdf.php?app=1'),
@@ -77,33 +69,49 @@ class CongCuAppService {
     CongCuApp(ma: 'so-chu', ten: 'Số thành chữ PRO', moTa: 'Đọc số, tiền tệ, Excel, Word, PDF', url: '${AppConfig.baseUrl}/cong-cu-so-thanh-chu.php?app=1'),
   ];
 
-  /// Danh sách đã lưu trên máy (hoặc mặc định) – trả ngay, không chờ mạng
-  static Future<List<CongCuApp>> docDaLuu() async {
+  static List<CongCuApp>? parse(Object? raw) {
+    if (raw is! List) return null;
+    final result = <CongCuApp>[];
+    for (final entry in raw) {
+      if (entry is! Map<String, dynamic> || entry['ma'] is! String ||
+          entry['ten'] is! String || entry['url'] is! String) return null;
+      final item = CongCuApp.fromJson(entry);
+      if (!_hopLe(item) || item.ma.trim().isEmpty) return null;
+      result.add(item);
+    }
+    return result;
+  }
+
+  static Future<List<CongCuApp>?> docDaLuu() async {
     try {
       final p = await SharedPreferences.getInstance();
       final s = p.getString(_khoa);
-      if (s == null) return macDinh;
-      final ds = (jsonDecode(s) as List).map((e) => CongCuApp.fromJson(Map<String, dynamic>.from(e))).where(_hopLe).toList();
-      return ds.isEmpty ? macDinh : _bu(ds, (p.getStringList(_khoaDaThay) ?? const <String>[]).toSet());
+      return s == null ? null : parse(jsonDecode(s));
     } catch (_) {
-      return macDinh;
+      return null;
     }
   }
 
-  /// Lấy danh sách mới nhất từ website; null nếu lỗi mạng (giữ danh sách cũ)
+  static int _epoch = 0;
+
+  /// null báo lỗi, [] là cấu hình máy chủ đã tắt toàn bộ.
   static Future<List<CongCuApp>?> dongBo() async {
+    final epoch = ++_epoch;
     try {
       final res = await http.get(Uri.parse('${AppConfig.baseUrl}/api/cong-cu/ds-app.php')).timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200) return null;
-      final data = jsonDecode(res.body);
-      if (data['success'] != true || data['app'] is! List) return null;
-      final ds = (data['app'] as List).map((e) => CongCuApp.fromJson(Map<String, dynamic>.from(e))).where(_hopLe).toList();
-      if (ds.isEmpty) return null;
-      final p = await SharedPreferences.getInstance();
-      await p.setString(_khoa, jsonEncode(ds.map((e) => e.toJson()).toList()));
-      final daThay = {...(p.getStringList(_khoaDaThay) ?? const <String>[]), ...ds.map((e) => e.ma)};
-      await p.setStringList(_khoaDaThay, daThay.toList());
-      return _bu(ds, daThay);
+      if (res.statusCode != 200 || epoch != _epoch) return null;
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (data is! Map || data['success'] != true) return null;
+      final ds = parse(data['app']);
+      if (ds == null) return null;
+      try {
+        final p = await SharedPreferences.getInstance();
+        if (epoch != _epoch) return null;
+        await p.setString(_khoa, jsonEncode(ds.map((e) => e.toJson()).toList()));
+      } catch (_) {
+        // Không để lỗi lưu bộ nhớ đệm làm mất danh sách mới.
+      }
+      return ds;
     } catch (_) {
       return null;
     }
@@ -113,6 +121,6 @@ class CongCuAppService {
   static bool _hopLe(CongCuApp a) {
     final u = Uri.tryParse(a.url);
     final goc = Uri.parse(AppConfig.baseUrl);
-    return u != null && u.scheme == 'https' && u.host == goc.host && a.ten.isNotEmpty;
+    return u != null && u.scheme == 'https' && u.host == goc.host && u.port == goc.port && u.userInfo.isEmpty && a.ten.trim().isNotEmpty;
   }
 }

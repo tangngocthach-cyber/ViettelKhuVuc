@@ -14,6 +14,8 @@ import 'package:timezone/data/latest.dart' as tzdata;
 class ReminderNotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _daKhoiTao = false;
+  static bool _launchChecked = false;
+  static void Function(String?)? onOpen;
 
   static const _actionXong = 'xong';
   static const _actionNhacLai = 'nhac_lai';
@@ -36,6 +38,21 @@ class ReminderNotificationService {
         onDidReceiveBackgroundNotificationResponse: _xuLyPhanHoiNen,
       );
 
+      if (!_launchChecked) {
+        _launchChecked = true;
+        try {
+          final launch = await _plugin.getNotificationAppLaunchDetails();
+          if (launch?.didNotificationLaunchApp == true) {
+            final response = launch?.notificationResponse;
+            if (response != null && (response.actionId ?? '').isEmpty) {
+              onOpen?.call(response.payload);
+            }
+          }
+        } catch (_) {
+          // Một số nền tảng không hỗ trợ đọc nguồn khởi động.
+        }
+      }
+
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin?.requestNotificationsPermission();
       await androidPlugin?.requestExactAlarmsPermission();
@@ -49,7 +66,10 @@ class ReminderNotificationService {
   }
 
   /// Xử lý khi bấm nút hành động trên thông báo LÚC APP ĐANG MỞ (foreground)
-  static void _xuLyPhanHoi(NotificationResponse response) => _xuLyHanhDong(response);
+  static void _xuLyPhanHoi(NotificationResponse response) {
+    if ((response.actionId ?? '').isEmpty) onOpen?.call(response.payload);
+    _xuLyHanhDong(response);
+  }
 
   /// Xử lý khi bấm nút hành động LÚC APP ĐÃ TẮT HẲN - BẮT BUỘC phải là hàm
   /// static/top-level có @pragma này, plugin chạy nó trên 1 isolate riêng

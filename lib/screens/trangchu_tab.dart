@@ -7,67 +7,50 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 import '../config.dart';
 import '../services/auth_service.dart';
+import '../services/workspace_access.dart';
+import '../services/access_status.dart';
 import '../appearance.dart';
 import '../widgets/studio_backdrop.dart';
 import 'webview_screen.dart';
 import '../widgets/icon_grid_view.dart';
 
-/// QUAN TRỌNG: category id dưới đây lấy ĐÚNG từ bảng `categories` thật trên
-/// website (database.sql) - KHÔNG đoán slug, để mở đúng trang lọc sản phẩm.
+/// Mã và tên danh mục lấy từ website. Luôn tạo URL trong app.
 class TrangChuTab extends StatelessWidget {
-  const TrangChuTab({super.key, this.hienBangTin = false});
+  const TrangChuTab({super.key, this.hienBangTin = false, this.openNews,
+    this.onRetryNews, this.catalog, this.onRetryCatalog});
+  final WorkspaceAccess? catalog;
+  final VoidCallback? onRetryCatalog;
   final bool hienBangTin;
+  final VoidCallback? openNews;
+  final VoidCallback? onRetryNews;
+
+  static IconData _productIcon(String label) {
+    final name = label.toLowerCase();
+    if (name.contains('combo')) return Icons.router_outlined;
+    if (name.contains('camera')) return Icons.videocam_outlined;
+    if (name.contains('internet') || name.contains('cáp quang')) return Icons.wifi_outlined;
+    if (name.contains('trả trước')) return Icons.sim_card_outlined;
+    if (name.contains('di động')) return Icons.smartphone_outlined;
+    if (name.contains('5g')) return Icons.network_cell_outlined;
+    if (name.contains('doanh nghiệp')) return Icons.business_center_outlined;
+    return Icons.devices_outlined;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final dichVuVienThong = [
-      const GridModuleItem(
-        icon: Icons.wifi_outlined,
-        label: 'Internet Cáp Quang FTTH',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=1',
-      ),
-      const GridModuleItem(
-        icon: Icons.router_outlined,
-        label: 'Combo Internet-TH-Camera',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=2',
-      ),
-      const GridModuleItem(
-        icon: Icons.sim_card_outlined,
-        label: 'Di động trả trước',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=3',
-      ),
-      const GridModuleItem(
-        icon: Icons.smartphone_outlined,
-        label: 'Di động trả sau',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=4',
-      ),
-      const GridModuleItem(
-        icon: Icons.network_cell_outlined,
-        label: 'Dịch vụ 5G',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=5',
-      ),
-      const GridModuleItem(
-        icon: Icons.confirmation_number_outlined,
-        label: 'Số thuê bao đẹp',
-        url: AppConfig.urlSoDep,
-      ),
-    ];
-    final thietBiGiaiPhap = [
-      const GridModuleItem(
-        icon: Icons.videocam_outlined,
-        label: 'Camera an ninh',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=6',
-      ),
-      const GridModuleItem(
-        icon: Icons.devices_outlined,
-        label: 'Thiết bị đầu cuối',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=7',
-      ),
-      const GridModuleItem(
-        icon: Icons.business_center_outlined,
-        label: 'Giải pháp Doanh nghiệp',
-        url: '${AppConfig.baseUrl}/san-pham.php?cat=8',
-      ),
+    final products = <GridModuleItem>[
+      for (final entry in (catalog?.categories ?? const <int, String>{}).entries)
+        GridModuleItem(
+          icon: _productIcon(entry.value),
+          label: entry.value,
+          url: '${AppConfig.baseUrl}/san-pham.php?cat=${entry.key}',
+        ),
+      if (catalog?.allows('numbers') == true)
+        const GridModuleItem(
+          icon: Icons.confirmation_number_outlined,
+          label: 'Số thuê bao đẹp',
+          url: AppConfig.urlSoDep,
+        ),
     ];
     final thongTinChung = [
       const GridModuleItem(
@@ -127,11 +110,43 @@ class TrangChuTab extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 children: [
                   const _DauTrangChu(),
-                  if (hienBangTin) const LoiVaoBangTin(),
-                  const TieuDeNhom('Dịch vụ viễn thông'),
-                  IconGridView(items: dichVuVienThong, cuonRieng: false),
-                  const TieuDeNhom('Thiết bị & Giải pháp'),
-                  IconGridView(items: thietBiGiaiPhap, cuonRieng: false),
+                  if (hienBangTin)
+                    LoiVaoBangTin(openNews: openNews)
+                  else if (onRetryNews != null)
+                    ListTile(
+                      leading: const Icon(Icons.newspaper_rounded),
+                      title: const Text('Bảng tin điều hành'),
+                      subtitle: const Text('Chưa xác minh quyền. Chạm để kiểm tra lại.'),
+                      trailing: const Icon(Icons.refresh_rounded),
+                      onTap: onRetryNews,
+                    ),
+                  if (products.isNotEmpty) ...[
+                    const TieuDeNhom('Sản phẩm & Dịch vụ'),
+                    IconGridView(items: products, cuonRieng: false),
+                  ],
+                  if (catalog == null && onRetryCatalog != null)
+                    const LinearProgressIndicator()
+                  else if (catalog != null && catalog!.categories == null)
+                    ListTile(
+                      title: const Text('Chưa tải được danh mục sản phẩm'),
+                      subtitle: Text(catalog!.status == AccessStatus.ok
+                        ? 'Chạm để thử lại.' : catalog!.status.message),
+                      trailing: const Icon(Icons.refresh_rounded),
+                      onTap: onRetryCatalog,
+                    ),
+                  const TieuDeNhom('Mua sắm'),
+                  const IconGridView(cuonRieng: false, items: [
+                    GridModuleItem(
+                      icon: Icons.shopping_cart_outlined,
+                      label: 'Giỏ hàng',
+                      url: '${AppConfig.baseUrl}/gio-hang.php',
+                    ),
+                    GridModuleItem(
+                      icon: Icons.shopping_bag_outlined,
+                      label: 'Đơn hàng & yêu thích',
+                      url: '${AppConfig.baseUrl}/tai-khoan.php',
+                    ),
+                  ]),
                   const TieuDeNhom('Cộng đồng & Ưu đãi'),
                   IconGridView(items: congDong, cuonRieng: false),
                   const TieuDeNhom('Thông tin chung'),
@@ -150,7 +165,8 @@ class TrangChuTab extends StatelessWidget {
 }
 
 class LoiVaoBangTin extends StatelessWidget {
-  const LoiVaoBangTin({super.key});
+  const LoiVaoBangTin({super.key, this.openNews});
+  final VoidCallback? openNews;
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +177,7 @@ class LoiVaoBangTin extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(
+          onTap: openNews ?? () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const WebViewScreen(
                 url: AppConfig.urlBangTin,

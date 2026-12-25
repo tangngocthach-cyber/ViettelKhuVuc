@@ -1,3 +1,4 @@
+import 'bill_print_queue.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config.dart';
@@ -73,18 +74,32 @@ class BillCuocService {
     }
   }
 
-  /// Ghi lại 1 lần in nhiệt thành công - để hiện "Đã in nhiệt x N" đồng bộ
-  /// với bản web, tránh CNKD in trùng nhầm.
-  static Future<void> ghiLogInNhiet(int khId) async {
-    final token = await AuthService.getToken();
-    if (token == null) return;
+  static Future<int> printOwner() async =>
+      int.tryParse((await AuthService.getCurrentUser())['id'] ?? '') ?? 0;
+
+  /// Lỗi sau khi máy chủ đã nhận vẫn được thử lại với nguyên mã lần in.
+  static Future<BillAck> confirmPrint(BillPrintEvent event) async {
+    if (!event.confirmed) return BillAck.review;
     try {
-      await http.post(
-        Uri.parse(AppConfig.apiBillCuocGhiLogInNhiet),
-        headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/x-www-form-urlencoded'},
-        body: 'kh_id=$khId',
+      final token = await AuthService.getToken();
+      if (token == null || event.owner != await printOwner()) {
+        return BillAck.signIn;
+      }
+      final response = await http.post(
+        Uri.parse('${AppConfig.baseUrl}/api/bill-cuoc/xac-nhan-in-nhiet.php'),
+        headers: {'Authorization': 'Bearer $token'},
+        body: event.fields,
       ).timeout(const Duration(seconds: 10));
-    } catch (_) {}
+      if ([401, 403].contains(response.statusCode)) return BillAck.signIn;
+      if ([409, 422].contains(response.statusCode)) return BillAck.review;
+      if (response.statusCode != 200) return BillAck.retry;
+      final result = jsonDecode(response.body);
+      final receipt = result['receipt_id'];
+      return result['success'] == true && result['event_id'] == event.key &&
+          receipt is int && receipt > 0 ? BillAck.saved : BillAck.retry;
+    } catch (_) {
+      return BillAck.retry;
+    }
   }
 
   /// Sửa RIÊNG số điện thoại/địa chỉ của khách hàng - KHÔNG động vào lý do

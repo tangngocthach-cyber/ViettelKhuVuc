@@ -36,6 +36,7 @@ Future<void> main() async {
 }
 
 Future<bool> _initMobile() async {
+  ReminderNotificationService.onOpen = FcmService.openLocal;
   unawaited(ReminderNotificationService.khoiTao().catchError((Object _) {}));
   try {
     await Firebase.initializeApp().timeout(const Duration(seconds: 10));
