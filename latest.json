@@ -1,28 +1,13 @@
 {
-  "phien_ban": "2026.12.25.5",
+  "phien_ban": "2026.12.25.6",
   "ngay": "2026-12-25",
-  "ghi_chu": "Bản tin điều hành · 20 mẫu mới, biểu đồ nhóm, 3 mức lời dẫn, gợi ý MC, chỉ đạo và minh họa AI. Dashboard KPI ưu tiên biểu đồ, tách phiếu đối soát.",
-  "goi": "goi/vkv-2026.12.25.5.zip",
-  "sha256": "8e55b5a946bd1434806ed31998cc99f0611717e0e82bf9f014689c41f6e72076",
-  "kich_thuoc": 174512,
+  "ghi_chu": "Bảng tin · Tự căn khoảng cách theo diện tích, gom tiện ích trên màn hình hẹp, làm rõ nhãn điểm đạt, giữ cỡ chữ.",
+  "goi": "goi/vkv-2026.12.25.6.zip",
+  "sha256": "713bd63342eb186fd2bbdd36cdc814e62e3740b1be2bbd5386126bcd0e4245bf",
+  "kich_thuoc": 40633,
   "tep": {
-    "assets/css/vkv-news-editor.css": "5ed8cf18f20cb597a3af3a37792ac7f7a1b34456a99e2828223e3d20523d18f0",
-    "assets/css/vkv-news-themes.css": "e8c3fdd8b2356f7039ca08b9d7785b88e9b200d2d6335bf8c1dace9d18c119c4",
-    "assets/css/vkv-news.css": "c0f4a72ad51228fa487baf0d5b33524404d199281353612531c35750ed7a7cac",
-    "assets/js/vkv-kpi-action.js": "a447e6d95e6ed51a13dfdf3925f83662a2b1da69eb5f047b550d0bff6d0d9f6f",
-    "assets/js/vkv-news-editor-ai.js": "6b0f0e0d4fb92f69f6c666993dcd763eb838c9008fb4696b599abe57a80f6c11",
-    "assets/js/vkv-news-editor.js": "f5f4628b1c03f85956a8d6e2fa9d41eabf3f40e0b9716dcc4370cbd3ffb27dc9",
-    "assets/js/vkv-news-frame.js": "00be6254b5ccc5c3bcd045f45b7af8049bdada662b7f4b2e00513a4b4ed0a383",
-    "assets/js/vkv-news-ppt.js": "7ca6a1b0b5c7333792a5b4f34405aafcd6dafd8d502cfc71920b10afa5afea8d",
-    "assets/js/vkv-news-radio.js": "3d91eee3effd1af1feb2e51091657a2eb798089b07ee2b86c840baf0067b8108",
-    "assets/js/vkv-news-themes.js": "256fccc62fc272339036691e59d3224e2ca0d4ceafc7a788aaf7ef67f443230c",
-    "assets/js/vkv-news.js": "bd534088011102d35bfc0ec570037b55d5345c891d6aa45cbb5402cfb2dbe56f",
-    "includes/bang_tin.php": "5ff06fdb0606dcfaddd5ffb91692f3e35a3c678e47defc67639e81c61c6a598b",
-    "includes/bang_tin_editor.php": "23772e20c2b271502565c41e3e3816f9f0587244c52fdeb2026ecfb3b48d2d4d",
-    "includes/bang_tin_giong.php": "68bf077e7cdf45c141ba7425ae8bd41bfccd01c8d79c89ad1c6a4a2450e7f4fa",
-    "includes/bang_tin_noidung.php": "c0dec74d7d38708e1e11183be5688e192dadbd819afb7c62e0193f8f0c497f8c",
-    "includes/bang_tin_sangtao.php": "9fb89643a7f81b2af22fe7342948739f5e678b828a11dabacb6e580da7fb8c79",
-    "includes/kpi_hanhdong.php": "c23a03d85c244df1e154ccba71f09624d9d2da48e675e4d5aeb9b408cad19270",
-    "includes/kpi_tinh_xem.php": "0cad17863f68a53e2c6feb7be5511eb6d8071bbd7ddc4819cee248a2a012de58"
+    "assets/css/vkv-news.css": "256ec4a4013c524f4317f421a6530e876fbb7ffafa8c7997d7f4701fafdffea2",
+    "assets/js/vkv-news.js": "6a65acdbbab33515965f814f6d8823587e7ec2dae40ef936f3d7e00df0419998",
+    "includes/bang_tin.php": "a18b794403838e131a76ad89dccb89795045a68b1eaf745a85f64e3ab9ddec5f"
   }
 }
