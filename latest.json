@@ -1,19 +1,11 @@
 {
-  "phien_ban": "2026.12.25.10",
+  "phien_ban": "2026.12.25.11",
   "ngay": "2026-12-25",
-  "ghi_chu": "KPI theo danh sách và cột. Bảng tin trên điện thoại hiển thị rõ điểm, chọn Giao ban chuyên sâu và mức lời dẫn ngay dưới ngày báo cáo, giữ chế độ khi đổi kỳ.",
-  "goi": "goi/vkv-2026.12.25.10.zip",
-  "sha256": "6b9926df97aa44e8c1df4397fff6cde9da1b615571b682e93e98e9ac59381c90",
-  "kich_thuoc": 82136,
+  "ghi_chu": "Đổi tiêu đề và bốn số thống kê ở trang chủ sang vàng tươi. Giữ nguyên nền, nhãn, nút và các trang khác.",
+  "goi": "goi/vkv-2026.12.25.11.zip",
+  "sha256": "7dba91cd49a53bedbad775521559377a20fe5c3853bbcdb555ba39e9dd4ca8ee",
+  "kich_thuoc": 25290,
   "tep": {
-    "assets/css/vkv-kpi-focus.css": "ca7488f87bcb6f0b4b0ea6aea9a6b6befa7635283c974de5e17fd062e0410a68",
-    "assets/css/vkv-news-mobile.css": "7a6aa71c9d802d24297ce361dfeb6be377d4af22dddcaaf969689292f8c426c5",
-    "assets/css/vkv-news.css": "d47ad4be33961b5207f9ad06d15fb3ef247c7448bfa79cf004337122ef0be088",
-    "assets/js/vkv-news-export.js": "d6abf006abdd386fc666c63691bfcb47edcb6f530f0e64020595c64fa94128d5",
-    "assets/js/vkv-news-ppt.js": "b95eba66cf174c383b427ae261ac24b0adae1449ab9152d0e116cd6bdc95d0e7",
-    "assets/js/vkv-news-video.js": "d2a4ab9f408509f416084e545663c3a13d6d86c1f0ad397baea8f0edf99e07b6",
-    "assets/js/vkv-news.js": "ed93208fa6acc3cbf60b6c1a50467bd6b49e71484a5cbeb4d3b0788d819a3125",
-    "includes/bang_tin.php": "4123ad1133ab3aed29fd99f22f3f17c1764ec8ef372873b03bc0905ca82561e2",
-    "includes/kpi_tinh_xem.php": "b9c071d1472367430c4784bb24763bfe17c5468772d9dc07bb920bc19800d8c9"
+    "includes/header.php": "01979f7d643acfdcc4acce656a6ca277bf8ee115eb1381d639d6b47d4faa6f2c"
   }
 }
