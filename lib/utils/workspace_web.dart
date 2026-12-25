@@ -46,6 +46,58 @@ class WorkspaceWeb {
   static bool quiz(Uri? url) => own(url) && url!.path == '/e-hoc-lam-bai.php';
   static bool download(Uri url) => own(url) && _file.hasMatch(url.path);
 
+  static String? stageMode(Uri? page) {
+    if (page == null || !own(page)) return null;
+    if (page.path == '/bang-tin.php') return 'landscape';
+    if (page.path == '/khoa-hoc-chi-tiet.php') return 'full';
+    if (page.path == '/admin/thu-cuoc-dashboard.php') {
+      final values = page.queryParametersAll['bangtin'];
+      if (values != null && values.length == 1 && values.single == '1') {
+        return 'landscape';
+      }
+    }
+    return null;
+  }
+
+  // Kênh JavaScript cũng có thể nhận lời gọi từ iframe. Chỉ nhận trạng
+  // thái đã được chính tài liệu trên cùng xác nhận, đúng trang và chế độ.
+  static String? stageCheck(Uri? page, String command) {
+    final mode = stageMode(page);
+    if (page == null || mode == null || (command != mode && command != 'exit')) {
+      return null;
+    }
+    return '''
+      (() => {
+        if (window.top !== window ||
+            location.origin !== ${jsonEncode(_site.origin)} ||
+            location.pathname !== ${jsonEncode(page.path)}) return false;
+        if (location.pathname === '/admin/thu-cuoc-dashboard.php') {
+          const flags = new URLSearchParams(location.search).getAll('bangtin');
+          if (flags.length !== 1 || flags[0] !== '1') return false;
+        }
+        const mode = ${jsonEncode(mode)};
+        const selector = mode === 'landscape' ? 'body.focus #venue #deck' : '.cr-reader.cr-wide';
+        const locked = document.body?.classList.contains('news-locked');
+        const active = !locked && (document.documentElement.dataset.vkvStage === mode ||
+                                  !!document.querySelector(selector));
+        return ${command == 'exit' ? '!active' : 'active'};
+      })()
+    ''';
+  }
+
+  static String? leaveStage(Uri page) {
+    final check = stageCheck(page, stageMode(page) ?? '');
+    if (check == null) return null;
+    return '''
+      (() => {
+        if (!($check)) return;
+        if (typeof window.VkvExitStage === 'function') window.VkvExitStage();
+        else if (document.fullscreenElement) document.exitFullscreen?.();
+        else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.();
+      })()
+    ''';
+  }
+
   static String embedded(String raw, bool dark) {
     final url = Uri.tryParse(raw);
     if (url == null || title(url) == null) return raw;
