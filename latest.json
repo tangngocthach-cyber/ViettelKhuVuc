@@ -1,13 +1,25 @@
 {
-  "phien_ban": "2026.12.25.6",
+  "phien_ban": "2026.12.25.7",
   "ngay": "2026-12-25",
-  "ghi_chu": "Bảng tin · Tự căn khoảng cách theo diện tích, gom tiện ích trên màn hình hẹp, làm rõ nhãn điểm đạt, giữ cỡ chữ.",
-  "goi": "goi/vkv-2026.12.25.6.zip",
-  "sha256": "713bd63342eb186fd2bbdd36cdc814e62e3740b1be2bbd5386126bcd0e4245bf",
-  "kich_thuoc": 40633,
+  "ghi_chu": "KPI theo nhóm, so sánh và xem số liệu tại chỗ. Chiếu 16:9, tách ghi chú người dẫn. Xem lại danh sách trước khi cấp hoặc thu hồi quyền Bảng tin hàng loạt.",
+  "goi": "goi/vkv-2026.12.25.7.zip",
+  "sha256": "6c8bedf03c48910b0549fdb4c14c94db51155d096726070706b61b9e44d3ce1d",
+  "kich_thuoc": 124878,
   "tep": {
-    "assets/css/vkv-news.css": "256ec4a4013c524f4317f421a6530e876fbb7ffafa8c7997d7f4701fafdffea2",
-    "assets/js/vkv-news.js": "6a65acdbbab33515965f814f6d8823587e7ec2dae40ef936f3d7e00df0419998",
-    "includes/bang_tin.php": "a18b794403838e131a76ad89dccb89795045a68b1eaf745a85f64e3ab9ddec5f"
+    "admin/bang-tin-phan-quyen.php": "a686ba6afef7dea4b9923c33932acda0400da5f16640c327696ce73f6495f6bc",
+    "assets/css/vkv-kpi-focus.css": "234ebd7b2147c27c12848d37db4b67043ab1f0483d45771d536ad6cb99cc15a3",
+    "assets/css/vkv-news.css": "cf793cc2b5d60a57611e0368588ec3428f67ab23b8c3b0555d36bd81c5d56725",
+    "assets/js/vkv-kpi-action.js": "e638b95588161bb7d0c9d2b648b7f2ec822473fdd1299b9f6cf35a92690e2dd0",
+    "assets/js/vkv-kpi-focus.js": "8a78bd041a3a9dd22cf37c57c970831120e85592d2ca12513120f477dee6f6c6",
+    "assets/js/vkv-news-frame.js": "845604c82fad5028ea1a2c70e25a64e53a0427a9d21fc753db3ec55789b72ec0",
+    "assets/js/vkv-news-player.js": "63383deb9ef68752bbcb46235b331c1636a3f496277a95746ecc3530b7bc4b67",
+    "assets/js/vkv-news-ppt.js": "df20da367d8224c03e2914b6e144421e1844e40588e6b6c89bed353769aa7020",
+    "assets/js/vkv-news-presenter.js": "e3bc8c9cff1e9d792ff5b41be25866f45221d59dd94101fce383749eec2e179b",
+    "assets/js/vkv-news-radio.js": "fb19e62e49a930bd234100803d32215d855544699344af174659d71c4b15ac12",
+    "assets/js/vkv-news-video.js": "5c578895c83a0ef51cfbb193c913fbead4ccafeab2e48b4fb605d9424b22b44e",
+    "assets/js/vkv-news.js": "19f6b0d7c95a1a388139cbf1f60f40d16dba23d8bbccd0804a61d2bb8604bbb1",
+    "includes/bang_tin.php": "27f93a9c70a479f5e38853e000917413a9e2b77c776d256c0bd35750f062def8",
+    "includes/kpi_hanhdong.php": "1c11faf51c0723a18c34271969844d9f99474377efec1ef1a856208ed4021593",
+    "includes/kpi_tinh_xem.php": "0070d906856417eb62b872b9ba86e275906e43034e5e71cf4fa232a9dd744820"
   }
 }
