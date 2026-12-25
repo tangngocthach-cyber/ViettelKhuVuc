@@ -1,0 +1,16 @@
+{
+  "phien_ban": "2026.12.25.13",
+  "ngay": "2026-12-25",
+  "ghi_chu": "Việc của tôi theo ngày, Chấm tủ gợi ý điểm gần, việc cá nhân trong Chat, lịch thi theo mã. Đồng bộ Android 1.4.11 sau khi đối chiếu mã tệp. Cập nhật không bắt buộc.",
+  "goi": "goi/vkv-2026.12.25.13.zip",
+  "sha256": "718bb30ee5ed8b491e28ab74ffd5dc824079aff7d995a058a47fa00e30122018",
+  "kich_thuoc": 94135,
+  "tep": {
+    "ban-do-cham-tu.php": "db0733f61db0b1f42bebbd878bb79c72241221b6f8f1eb2dbee7b719e0bb4674",
+    "assets/js/chat-web.js": "9eaec1e5527252f1a256adebddd51c30bf5a120feca0339f8ae852a5ff6b8ac6",
+    "lich-thi-cua-toi.php": "d6dedde3dd2f26cdbd91df2da20c201b8c4a446119c145ea25c0fdd01bc1b630",
+    "viec-cua-toi.php": "c700f8c5720900524d3d79eada222e9ba78d420a4dcbb9284ba6b12381e35914",
+    "admin/dong-bo-apk-1411.php": "7e322d09034faee05c07a6afaf4b5f3369da50411bfda051698d77059e585b25",
+    "admin/tinh-trang-he-thong.php": "8775b719339b400edfab9eada8c703d79734259cd10fc24ed59a5d36259d8042"
+  }
+}
