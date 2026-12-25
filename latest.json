@@ -1,16 +1,16 @@
 {
-  "phien_ban": "2026.12.25.8",
+  "phien_ban": "2026.12.25.9",
   "ngay": "2026-12-25",
-  "ghi_chu": "Bảng tin dọc dễ đọc, chiếu ngang 16:9, lời MC ở ngoài vùng chiếu. Tài liệu khóa học tự vẽ lại theo mật độ điểm ảnh, phóng to và tìm kiếm.",
-  "goi": "goi/vkv-2026.12.25.8.zip",
-  "sha256": "4e41fff7bdcd8e6135fdb040dbbdbe6fa4140b7bae161886ece0290b05fd4483",
-  "kich_thuoc": 58731,
+  "ghi_chu": "Thẻ KPI theo từng chỉ tiêu, mở rộng báo cáo, chuyển nhanh CNKD, xuất cảnh báo nhiều trang A4 hoặc bộ ảnh gửi nhóm. Đồng bộ Android 1.4.10 tự chọn.",
+  "goi": "goi/vkv-2026.12.25.9.zip",
+  "sha256": "7d2caa0052c469423a1903c1ef22d11e907a12bc2dd7455691967c5ad2eb4469",
+  "kich_thuoc": 53599,
   "tep": {
-    "assets/css/vkv-course-reader.css": "11231ff40d43e60796f66972fa8896de1e8766f7df2f0cc61a0ff9daa30c9a6a",
-    "assets/css/vkv-news.css": "acf5ce51ed8bf8b25b5f004fa1740f0c3c43e49b26638c75964993fa8b658d69",
-    "assets/js/vkv-course-reader.js": "2eb73ea7dd03fce5c85c9d82f390073bce03478b87faf1e4a715d87737a8b7e6",
-    "assets/js/vkv-news.js": "5fe83281c7f3240b04876465a6fa3fe430f7d251cc8c2fa2083dbdab26e0778f",
-    "includes/bang_tin.php": "e03c4182b5b038b6beb17704d9d256490dec5eac0446e3fb4f87e568ca1ef451",
-    "khoa-hoc-chi-tiet.php": "0d7079a1c81e3e7c2a326beb65eb7d07d33432a5034f5adcb0bd8004b629fc04"
+    "admin/dong-bo-apk-1410.php": "d7fa0441b1c4ca5e16dd7b1f28eb5a23daaf0b943f8b27b35023a3c28049bef5",
+    "assets/css/vkv-kpi-focus.css": "be55458332e0119b82e15251f2a51e3650ef8125bde3cd6cf1db91a33bc44762",
+    "assets/js/vkv-kpi-action.js": "e091b67f2c86ec2dcce4c82494d24bbb37341da7506456d163a80b8ab9a35d5b",
+    "assets/js/vkv-kpi-focus.js": "1e7c6230f283003ceba66a279ff0fb14e1feae91489c8899bf144ff0bafb90ac",
+    "includes/kpi_hanhdong.php": "4d428488e18c34f73c436476bbb1df26e7c6ed14d53870f4970a3e64d490c757",
+    "includes/kpi_tinh_xem.php": "eb1e1afdde7348519460f66efcfbc5d75711f1acefc08bad626f57b924397539"
   }
 }
