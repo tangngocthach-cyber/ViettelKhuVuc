@@ -10,6 +10,7 @@ class GridModuleItem {
   final IconData icon;
   final String label;
   final String? moduleId;
+  final String? iconAsset;
   String get shortcutKey => moduleId ?? url ?? 'local:$label';
   final String? url;
   final VoidCallback?
@@ -21,6 +22,7 @@ class GridModuleItem {
     required this.icon,
     required this.label,
     this.moduleId,
+    this.iconAsset,
     this.url,
     this.onTap,
     this.mau,
@@ -251,7 +253,16 @@ class _TheModuleState extends State<_TheModule> {
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
                 child: Column(
                   children: [
-                    ModuleGlyph(icon: item.icon, tint: base),
+                    if (item.iconAsset == null)
+                      ModuleGlyph(icon: item.icon, tint: base)
+                    else
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Image.asset(
+                          item.iconAsset!, width: 42, height: 42,
+                          errorBuilder: (_, __, ___) => ModuleGlyph(icon: item.icon, tint: base),
+                        ),
+                      ),
                     const SizedBox(height: 5),
                     Expanded(
                       child: Center(
