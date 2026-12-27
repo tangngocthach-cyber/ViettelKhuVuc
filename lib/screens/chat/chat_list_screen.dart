@@ -1,3 +1,4 @@
+import '../../widgets/windows_workspace.dart';
 import '../../widgets/studio_backdrop.dart';
 import '../../widgets/studio_icon.dart';
 import 'dart:async';
@@ -172,25 +173,34 @@ class _ChatListScreenState extends State<ChatListScreen>
               ).contains(key);
         }).toList();
     const loc = ['Tất cả', 'Chưa đọc', 'Nhóm'];
+    final desktop = isWindowsWorkspace(context);
+    final desktopPanel = desktop && MediaQuery.sizeOf(context).width >= 1080;
     final soChuaDoc =
         _dsHoiThoai
             .where((c) => c.soTinChuaDoc + c.soTinChuaDocHotro > 0)
             .length;
     return Scaffold(
       appBar: AppBar(
-        flexibleSpace: const StudioBackdrop(
+        flexibleSpace: desktop ? null : const StudioBackdrop(
           compact: true,
           child: SizedBox.expand(),
         ),
 
         centerTitle: false,
-        backgroundColor: Appearance.of(context).primary,
-        foregroundColor: Colors.white,
+        backgroundColor: desktop ? context.mauNenThe : Appearance.of(context).primary,
+        foregroundColor: desktop ? context.mauChuChinh : Colors.white,
+        titleTextStyle: desktop ? Theme.of(context).textTheme.titleLarge : null,
         title: const Text(
           'Trò chuyện',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
+          if (desktop)
+            IconButton(tooltip: 'Làm mới danh sách', onPressed: _taiDuLieu,
+              icon: const Icon(Icons.refresh_rounded)),
+          if (desktop)
+            IconButton(tooltip: 'Tạo nhóm mới', onPressed: _moTaoNhom,
+              icon: const Icon(Icons.group_add_rounded)),
           IconButton(
             icon: const StudioIcon(Icons.checklist_rounded),
             tooltip: 'Việc được giao qua @Chat',
@@ -222,8 +232,10 @@ class _ChatListScreenState extends State<ChatListScreen>
         bottom: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: RefreshIndicator(
+            constraints: BoxConstraints(maxWidth: desktop ? 1600 : 900),
+            child: Row(
+              children: [
+                Expanded(child: RefreshIndicator(
               onRefresh: () => _taiDuLieu(im: true),
               color: Appearance.of(context).accent,
               child: CustomScrollView(
@@ -349,7 +361,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16,
-                              vertical: 6,
+                              vertical: desktop ? 3 : 6,
                             ),
                             leading: CircleAvatar(
                               radius: 26,
@@ -451,11 +463,84 @@ class _ChatListScreenState extends State<ChatListScreen>
                     ),
                 ],
               ),
+            )),
+            if (desktopPanel)
+              SizedBox(
+                width: 286,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 16, 18, 16),
+                  children: [
+                    WindowsPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('Hộp thư', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 14),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.forum_outlined),
+                            title: const Text('Tất cả hội thoại'),
+                            trailing: Text(_dangTai ? '—' : '${_dsHoiThoai.length}'),
+                            selected: _loc == 0,
+                            onTap: () => setState(() => _loc = 0),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.mark_chat_unread_outlined),
+                            title: const Text('Chưa đọc'),
+                            trailing: Text(_dangTai ? '—' : '$soChuaDoc'),
+                            selected: _loc == 1,
+                            onTap: () => setState(() => _loc = 1),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.groups_outlined),
+                            title: const Text('Nhóm'),
+                            trailing: Text(_dangTai ? '—' : '${_dsHoiThoai.where((c) => c.loai == 'nhom').length}'),
+                            selected: _loc == 2,
+                            onTap: () => setState(() => _loc = 2),
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton.icon(onPressed: _moTaoNhom,
+                            icon: const Icon(Icons.group_add_rounded), label: const Text('Tạo nhóm mới')),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    WindowsPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('Công việc', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const ViecScreen())),
+                            icon: const Icon(Icons.checklist_rounded),
+                            label: const Text('Việc qua @Chat'),
+                          ),
+                          if (ChatService.thongTinDs['la_nv_oa'] == true)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await Navigator.push(context,
+                                  MaterialPageRoute(builder: (_) => const HopThuOaScreen()));
+                                _taiDuLieu(im: true);
+                              },
+                              icon: const Icon(Icons.inbox_rounded),
+                              label: Text('Hộp thư OA · $_soHopThuCho'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             ),
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: desktop ? null : FloatingActionButton(
         backgroundColor: Appearance.of(context).primary,
         tooltip: 'Tạo nhóm mới',
         onPressed: _moTaoNhom,

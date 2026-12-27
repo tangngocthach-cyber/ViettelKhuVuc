@@ -1,3 +1,5 @@
+import '../widgets/windows_workspace.dart';
+import '../theme.dart';
 import '../widgets/studio_icon.dart';
 import 'qr_scanner_screen.dart';
 
@@ -97,6 +99,24 @@ class TrangChuTab extends StatelessWidget {
       ),
     ];
 
+    const muaSam = [
+      GridModuleItem(icon: Icons.shopping_cart_outlined, label: 'Giỏ hàng',
+        url: '${AppConfig.baseUrl}/gio-hang.php'),
+      GridModuleItem(icon: Icons.shopping_bag_outlined, label: 'Đơn hàng & yêu thích',
+        url: '${AppConfig.baseUrl}/tai-khoan.php'),
+    ];
+    if (isWindowsWorkspace(context)) {
+      return _WindowsHome(
+        groups: {
+          'Sản phẩm & Dịch vụ': products,
+          'Mua sắm': muaSam,
+          'Cộng đồng & Ưu đãi': congDong,
+          'Thông tin chung': thongTinChung,
+        },
+        catalog: catalog, retryCatalog: onRetryCatalog,
+        showNews: hienBangTin, openNews: openNews, retryNews: onRetryNews,
+      );
+    }
     return Scaffold(
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -410,6 +430,169 @@ class _DauTrangChuState extends State<_DauTrangChu> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// The desktop presents a searchable catalogue and independent quick actions.
+class _WindowsHome extends StatefulWidget {
+  const _WindowsHome({required this.groups, required this.catalog,
+    this.retryCatalog, required this.showNews, this.openNews, this.retryNews});
+  final Map<String, List<GridModuleItem>> groups;
+  final WorkspaceAccess? catalog;
+  final VoidCallback? retryCatalog;
+  final bool showNews;
+  final VoidCallback? openNews;
+  final VoidCallback? retryNews;
+
+  @override
+  State<_WindowsHome> createState() => _WindowsHomeState();
+}
+
+class _WindowsHomeState extends State<_WindowsHome> {
+  final _search = TextEditingController();
+  String _query = '';
+  late final Future<Map<String, String>> _user;
+  @override
+  void initState() {
+    super.initState();
+    _user = AuthService.getCurrentUser();
+  }
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _fold(String value) {
+    const from = ['àáạảãâầấậẩẫăằắặẳẵ', 'èéẹẻẽêềếệểễ',
+      'ìíịỉĩ', 'òóọỏõôồốộổỗơờớợởỡ', 'ùúụủũưừứựửữ', 'ỳýỵỷỹ', 'đ'];
+    const to = ['a', 'e', 'i', 'o', 'u', 'y', 'd'];
+    var text = value.trim().toLowerCase();
+    for (var i = 0; i < from.length; i++) {
+      text = text.replaceAll(RegExp('[${from[i]}]'), to[i]);
+    }
+    return text;
+  }
+
+  void _open(String url, String title) => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => WebViewScreen(url: url, title: title)));
+
+  @override
+  Widget build(BuildContext context) {
+    final a = Appearance.of(context);
+    final groups = <String, List<GridModuleItem>>{
+      for (final group in widget.groups.entries)
+        group.key: group.value.where((item) => _query.isEmpty ||
+          _fold(item.label).contains(_query) ||
+          _fold(group.key).contains(_query)).toList(),
+    };
+    final count = groups.values.fold<int>(0, (sum, items) => sum + items.length);
+    final status = widget.catalog?.status;
+    final catalogError = widget.catalog != null && widget.catalog!.categories == null;
+    final quick = WindowsPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Truy cập nhanh', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          if (widget.showNews)
+            FilledButton.icon(onPressed: widget.openNews,
+              icon: const Icon(Icons.newspaper_rounded),
+              label: const Text('Bảng tin điều hành'))
+          else if (widget.retryNews != null)
+            OutlinedButton.icon(onPressed: widget.retryNews,
+              icon: const Icon(Icons.refresh_rounded), label: const Text('Kiểm tra quyền bảng tin')),
+          OutlinedButton.icon(onPressed: () => _open(AppConfig.urlTimKiem, 'Tìm kiếm'),
+            icon: const Icon(Icons.travel_explore_rounded), label: const Text('Tìm trên website')),
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const QrScannerScreen())),
+            icon: const Icon(Icons.qr_code_scanner_rounded), label: const Text('Quét mã QR')),
+          OutlinedButton.icon(onPressed: () => _open(AppConfig.urlLienHe, 'Liên hệ'),
+            icon: const Icon(Icons.support_agent_rounded), label: const Text('Liên hệ hỗ trợ')),
+        ],
+      ),
+    );
+    final catalogue = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.catalog == null && widget.retryCatalog != null)
+          const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+        if (catalogError)
+          ListTile(
+            title: const Text('Chưa tải được danh mục sản phẩm'),
+            subtitle: Text(status == AccessStatus.ok ? 'Chọn thử lại.' : status!.message),
+            trailing: const Icon(Icons.refresh_rounded), onTap: widget.retryCatalog,
+          ),
+        if (_query.isNotEmpty && count == 0)
+          const WindowsPanel(child: Text('Không tìm thấy tiện ích phù hợp.')),
+        for (final group in groups.entries)
+          if (group.value.isNotEmpty) ...[
+            TieuDeNhom(group.key),
+            IconGridView(items: group.value, cuonRieng: false),
+          ],
+      ],
+    );
+    return Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WindowsHeading('Trang chủ', subtitle: 'Sản phẩm, dịch vụ và tiện ích'),
+          Expanded(
+            child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 920;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 82),
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: StudioBackdrop(compact: true, child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Không gian làm việc', style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 13)),
+                          const SizedBox(height: 6),
+                          FutureBuilder<Map<String, String>>(future: _user,
+                            builder: (context, snap) => Text(
+                              'Xin chào, ${snap.data?['name']?.trim().isNotEmpty == true ? snap.data!['name'] : 'Viettel Khu Vực'}',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 25),
+                            )),
+                          const SizedBox(height: 5),
+                          Text('Ngày ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                            style: const TextStyle(color: Colors.white70)),
+                        ],
+                      ),
+                    )),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _search,
+                    onChanged: (value) => setState(() => _query = _fold(value)),
+                    decoration: InputDecoration(
+                      hintText: 'Tìm theo tên sản phẩm, dịch vụ hoặc nhóm tiện ích',
+                      filled: true, fillColor: context.mauNenThe,
+                      prefixIcon: Icon(Icons.search_rounded, color: a.accent),
+                      suffixIcon: _query.isEmpty ? null : IconButton(
+                        tooltip: 'Xóa tìm kiếm', icon: const Icon(Icons.clear_rounded),
+                        onPressed: () { _search.clear(); setState(() => _query = ''); },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (wide)
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: catalogue), const SizedBox(width: 16),
+                      SizedBox(width: 244, child: quick),
+                    ])
+                  else ...[quick, catalogue],
+                ],
+              );
+            }),
+          ),
+        ],
       ),
     );
   }

@@ -1,7 +1,9 @@
+import '../widgets/windows_workspace.dart';
 import '../icon_collection.dart';
 import '../widgets/ask_mascot.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io' show Platform;
 import '../services/access_status.dart';
 import '../services/version_service.dart';
@@ -35,6 +37,24 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tabHienTai = 0;
+  bool? _windowsRail;
+
+  Future<void> _loadWindowsRail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted && _windowsRail == null) setState(() {
+        _windowsRail = prefs.getBool('windows_nav_expanded');
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveWindowsRail(bool value) async {
+    setState(() => _windowsRail = value);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('windows_nav_expanded', value);
+    } catch (_) {}
+  }
   final _opened = <int>{0};
 
   void _select(int index) {
@@ -149,6 +169,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (Platform.isWindows) _loadWindowsRail();
     WidgetsBinding.instance.addObserver(this);
     FcmService.datSanSangMoThongBao(
       true,
@@ -250,6 +271,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final tabs = _tabs;
+    final desktop = isWindowsWorkspace(context);
+    final desktopExpanded = MediaQuery.sizeOf(context).width >= 850 &&
+        (_windowsRail ?? true);
     final wide =
         MediaQuery.sizeOf(context).width >= 840 &&
         MediaQuery.sizeOf(context).height >= 400;
@@ -272,7 +296,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Scaffold(
           body: Row(
             children: [
-              if (wide) ...[
+              if (desktop)
+                WindowsSidebar(
+                  selected: _tabHienTai, unread: _tongTinChuaDoc,
+                  expanded: desktopExpanded, onSelect: _select,
+                  onToggle: () {
+                    if (MediaQuery.sizeOf(context).width >= 850) {
+                      _saveWindowsRail(!desktopExpanded);
+                    }
+                  },
+                )
+              else if (wide) ...[
                 NavigationRail(
                   groupAlignment: -.72,
                   selectedIndex: _tabHienTai,
@@ -405,6 +439,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   MediaQuery.viewInsetsOf(context).bottom > 0 ||
                   !hoiDapBubbleController.hienThi)
                 return const SizedBox.shrink();
+              if (desktop) {
+                return FloatingActionButton.small(
+                  tooltip: 'Hỏi đáp tự động',
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => const WebViewScreen(url: AppConfig.urlHoiDap,
+                      title: 'Hỏi đáp tự động'),
+                  )),
+                  child: const Icon(Icons.support_agent_rounded),
+                );
+              }
               return AskMascot(
                 animate: a.motion,
                 onPressed: () => Navigator.push(
@@ -420,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             },
           ),
           // v3.1: thanh điều hướng Material 3 – icon to, nền "viên thuốc" nổi bật ở mục đang chọn
-          bottomNavigationBar: wide
+          bottomNavigationBar: desktop || wide
               ? null
               : NavigationBarTheme(
                   data: NavigationBarThemeData(

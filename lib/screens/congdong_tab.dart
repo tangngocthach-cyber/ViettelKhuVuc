@@ -1,3 +1,4 @@
+import '../widgets/windows_workspace.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'ghi_chu_screen.dart';
@@ -500,12 +501,28 @@ class _CongDongTabState extends State<CongDongTab> {
       if (hits.isNotEmpty) found[g.key] = hits;
     }
     final colors = Theme.of(context).colorScheme;
+    final desktop = isWindowsWorkspace(context);
+    final sideFilters = desktop && MediaQuery.sizeOf(context).width >= 1120;
+    final sections = <String?>[
+      null,
+      for (final item in shortcuts.entries)
+        if (item.value.isNotEmpty || item.key == _section) item.key,
+      ...groups.keys,
+    ];
+    void chooseSection(String? group) {
+      FocusScope.of(context).unfocus();
+      _search.clear();
+      setState(() { _filter = ''; _section = group; });
+    }
     return Scaffold(
       appBar: AppBar(
-        flexibleSpace: const StudioBackdrop(
+        flexibleSpace: desktop ? null : const StudioBackdrop(
           compact: true,
           child: SizedBox.expand(),
         ),
+        backgroundColor: desktop ? context.mauNenThe : null,
+        foregroundColor: desktop ? context.mauChuChinh : null,
+        titleTextStyle: desktop ? Theme.of(context).textTheme.titleLarge : null,
 
         title: const Text('Cộng đồng'),
         centerTitle: false,
@@ -523,8 +540,34 @@ class _CongDongTabState extends State<CongDongTab> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1160),
-            child: Column(
+            constraints: BoxConstraints(maxWidth: desktop ? 1800 : 1160),
+            child: Row(
+              children: [
+                if (sideFilters)
+                  Container(width: 208, margin: const EdgeInsets.fromLTRB(14, 14, 0, 14),
+                    child: WindowsPanel(
+                      padding: const EdgeInsets.all(10),
+                      child: ListView(
+                        children: [
+                          Padding(padding: const EdgeInsets.all(8),
+                            child: Text('Danh mục công cụ', style: Theme.of(context).textTheme.titleMedium)),
+                          for (final section in sections)
+                            Padding(padding: const EdgeInsets.only(bottom: 4),
+                              child: ListTile(
+                                dense: true,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                selected: _section == section,
+                                selectedTileColor: Appearance.of(context).accent.withValues(alpha: .09),
+                                title: Text(section ?? 'Tất cả', maxLines: 2),
+                                trailing: _section == section ? const Icon(Icons.chevron_right_rounded, size: 18) : null,
+                                onTap: () => chooseSection(section),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Expanded(child: Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -537,7 +580,7 @@ class _CongDongTabState extends State<CongDongTab> {
                         }),
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: _owner == null ? 'Tìm nhanh công cụ' : 'Tìm công cụ · Giữ để ghim',
+                      hintText: _owner == null ? 'Tìm nhanh công cụ' : desktop ? 'Tìm công cụ theo tên' : 'Tìm công cụ · Giữ để ghim',
                       prefixIcon: const StudioIcon(Icons.search_rounded),
                       suffixIcon:
                           _search.text.isEmpty
@@ -550,7 +593,7 @@ class _CongDongTabState extends State<CongDongTab> {
                     ),
                   ),
                 ),
-                SizedBox(
+                if (!sideFilters) SizedBox(
                   height: 46,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
@@ -669,6 +712,8 @@ class _CongDongTabState extends State<CongDongTab> {
                   ),
                 ),
               ],
+            )),
+            ],
             ),
           ),
         ),

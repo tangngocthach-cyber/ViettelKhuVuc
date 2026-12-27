@@ -1,3 +1,4 @@
+import 'windows_workspace.dart';
 import '../icon_collection.dart';
 import 'studio_icon.dart';
 import 'package:flutter/material.dart';
@@ -161,12 +162,13 @@ class IconGridView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = isWindowsWorkspace(context);
     final size = MediaQuery.textScalerOf(context).scale(12.5);
     return LayoutBuilder(
       builder: (context, box) {
         final available = box.maxWidth - 32;
         final cols = (available / (size * 6.65)).floor().clamp(2, 8);
-        final count = available > 600
+        final count = desktop ? (available / 250).floor().clamp(1, 5) : available > 600
             ? (available / 148).floor().clamp(4, 8)
             : cols.clamp(2, 5);
         return GridView.builder(
@@ -178,7 +180,7 @@ class IconGridView extends StatelessWidget {
             crossAxisCount: count,
             mainAxisSpacing: 9,
             crossAxisSpacing: 9,
-            mainAxisExtent: 66 + size * 3.7,
+            mainAxisExtent: desktop ? 38 + size * 3.4 : 66 + size * 3.7,
           ),
           itemCount: items.length,
           itemBuilder: (context, i) =>
@@ -225,9 +227,62 @@ class _TheModuleState extends State<_TheModule> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final a = Appearance.of(context);
+    final desktop = isWindowsWorkspace(context);
     final base = a.collection == IconCollection.classic
         ? (item.mau ?? BangMauIcon.theoTen(item.label)).last
         : a.collection.ink(item.icon, a.dark);
+    if (desktop) {
+      return Tooltip(
+        message: item.label,
+        child: Material(
+          color: context.mauNenThe,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: context.mauVien)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _open,
+            onSecondaryTap: widget.onPin == null ? null : () => widget.onPin!(item),
+            hoverColor: base.withValues(alpha: .10),
+            focusColor: base.withValues(alpha: .12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  ModuleGlyph(icon: item.icon, tint: base),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.label, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: context.mauChuChinh,
+                            fontSize: 13.5, height: 1.2, fontWeight: FontWeight.w700)),
+                        if (item.nhan != null)
+                          Text(item.nhan!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: a.accent, fontSize: 10.5)),
+                      ],
+                    ),
+                  ),
+                  if (widget.onPin != null)
+                    IconButton(
+                      tooltip: 'Ghim hoặc bỏ ghim',
+                      constraints: const BoxConstraints(minWidth: 30, minHeight: 32),
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      padding: EdgeInsets.zero,
+                      onPressed: () => widget.onPin!(item),
+                      icon: Icon(Icons.push_pin_outlined, color: context.mauChuPhu),
+                    )
+                  else
+                    Icon(Icons.chevron_right_rounded, color: context.mauChuPhu, size: 19),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Tooltip(
       message: item.label,
       triggerMode: widget.onPin == null ? null : TooltipTriggerMode.manual,

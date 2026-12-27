@@ -1,3 +1,4 @@
+import '../widgets/windows_workspace.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -450,7 +451,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+          padding: EdgeInsets.fromLTRB(4, isWindowsWorkspace(context) ? 10 : 24, 4, 10),
           child: Semantics(
             header: true,
             child: Text(
@@ -584,6 +585,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
   @override
   Widget build(BuildContext context) {
     final kieu = _kieu;
+    final desktop = isWindowsWorkspace(context);
     final compact =
         MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
@@ -593,33 +595,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
         compact ? null : _IconTron(icon: data, mau: color);
     final blue = Theme.of(context).colorScheme.secondary;
     final purple = Theme.of(context).colorScheme.tertiary;
-    return Scaffold(
-      appBar: AppBar(
-        flexibleSpace: const StudioBackdrop(
-          compact: true,
-          child: SizedBox.expand(),
-        ),
-
-        title: const Text('Tài khoản'),
-        actions: [
-          IconButton(
-            tooltip: 'Đồng bộ tài khoản',
-            onPressed: _ban ? null : () => _load(dongBo: true),
-            icon: const StudioIcon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: RefreshIndicator(
-              onRefresh: () => _load(dongBo: true),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                children: [
+    final profile = <Widget>[
                   _hoSo(),
                   const SizedBox(height: 14),
                   // Đổi từ Theo hệ thống sang Sáng có thể giữ nguyên ThemeData.
@@ -632,6 +608,8 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                       padding: EdgeInsets.only(top: 8),
                       child: LinearProgressIndicator(),
                     ),
+    ];
+    final settings = <Widget>[
                   _nhom('Bảo mật', [
                     SwitchListTile(
                       secondary: icon(
@@ -761,6 +739,47 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                     ),
                     child: Text(_dangThoat ? 'Đang đăng xuất…' : 'Đăng xuất'),
                   ),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        flexibleSpace: desktop ? null : const StudioBackdrop(
+          compact: true,
+          child: SizedBox.expand(),
+        ),
+        backgroundColor: desktop ? context.mauNenThe : null,
+        foregroundColor: desktop ? context.mauChuChinh : null,
+        titleTextStyle: desktop ? Theme.of(context).textTheme.titleLarge : null,
+
+        title: const Text('Tài khoản'),
+        centerTitle: !desktop,
+        actions: [
+          IconButton(
+            tooltip: 'Đồng bộ tài khoản',
+            onPressed: _ban ? null : () => _load(dongBo: true),
+            icon: const StudioIcon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: desktop ? 1440 : 760),
+            child: RefreshIndicator(
+              onRefresh: () => _load(dongBo: true),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                children: [
+                  if (desktop && MediaQuery.sizeOf(context).width >= 1100)
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: profile)),
+                      const SizedBox(width: 22),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: settings)),
+                    ])
+                  else ...[...profile, ...settings],
                 ],
               ),
             ),

@@ -1,4 +1,4 @@
-import '../widgets/studio_backdrop.dart';
+import '../theme.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -617,11 +617,10 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
           ),
         ],
       ) : AppBar(
-        flexibleSpace: const StudioBackdrop(
-          compact: true,
-          child: SizedBox.expand(),
-        ),
-
+        backgroundColor: context.mauNenThe,
+        foregroundColor: context.mauChuChinh,
+        titleTextStyle: Theme.of(context).textTheme.titleLarge,
+        centerTitle: false,
         leading: const CloseButton(),
         title: Text(widget.title, overflow: TextOverflow.ellipsis),
         actions: [

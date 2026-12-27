@@ -22,6 +22,8 @@ try {
     if ($manifest -notmatch '(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$') { throw 'Invalid pubspec version.' }
     if ($version -ne "$($Matches[1]).$($Matches[2])") { throw "EXE version mismatch ($version)." }
     if ($info.ProductName -ne 'Viettel Khu Vực') { throw 'Check Runner.rc branding.' }
+    # Create branded installer artwork from the same vetted icon as the EXE.
+    & "$PSScriptRoot\wizard-art.ps1"
     $iscc = Join-Path $programs 'Inno Setup 6\ISCC.exe'
     & $iscc "/DVersionNumber=$version" 'windows\installer.iss'
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
