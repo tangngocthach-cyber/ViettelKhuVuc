@@ -1,0 +1,57 @@
+name: Android Thạch 2.0.4 · Windows tiếng Việt
+on:
+  push:
+    branches: [tai-android-thach-204]
+    paths:
+      - '.github/workflows/build-android-thach-win.yml'
+      - 'phan-mem/android-thach/windows-build/**'
+permissions:
+  contents: read
+concurrency:
+  group: android-thach-windows-204
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: phan-mem/android-thach
+      - name: Cài công cụ đóng gói
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends nsis msitools imagemagick p7zip-full
+      - name: Đóng gói từ bản phân phối công khai và kiểm tra EXE
+        working-directory: phan-mem/android-thach/windows-build
+        run: |
+          cp ../AndroidThach-2.0.4-Linux-x64.tar.xz .
+          bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AndroidThach-Windows-204
+          path: phan-mem/android-thach/windows-build/dist/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/tai-android-thach-204'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AndroidThach-Windows-204
+      - name: Đăng bộ cài thử riêng, giữ nguyên liên kết Viettel Khu Vực
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum --check WINDOWS-SHA256.txt
+          gh release create android-thach-2.0.4-windows --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Android Thạch 2.0.4 · Windows x64" --latest=false --prerelease \
+            --notes "Bộ cài thử nghiệm tiếng Việt, chưa ký xác thực nhà phát hành. Dừng máy ảo và thoát ứng dụng trước khi cài. Giữ nguyên dữ liệu máy ảo. Được đóng gói từ các tệp ứng dụng trong bản phân phối Linux công khai. Giấy phép GNU GPL v3." \
+            AndroidThach-2.0.4-Windows-x64.exe WINDOWS-SHA256.txt
