@@ -359,7 +359,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                           if (c.laOa || c.laTroLy) return _oDacBiet(c);
                           final coTinChuaDoc = c.soTinChuaDoc > 0;
                           return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
+                            contentPadding: EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: desktop ? 3 : 6,
                             ),
