@@ -1,13 +1,13 @@
 #!/bin/bash
-# Installer only. Input files are the public 2.0.4 Linux distribution and official Windows redistributables.
+# Installer only. Input files are the public 2.0.5 Linux distribution and official Windows redistributables.
 set -euo pipefail
 root=$(pwd)
 out="$root/dist"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/win" "$work/linux"
-src=AndroidThach-2.0.4-Linux-x64.tar.xz
-echo "706d0b1670d035c8d80a0610b5e6eb0b3033252b7e9dbe7cf01f3cc21c9b7754  $src" | sha256sum --check
+src=AndroidThach-2.0.5-Linux-x64.tar.xz
+echo "e9b72142046a78c1c15f6483d7205c3f1622dc77518e99113f8e9039cdc448da  $src" | sha256sum --check
 tar -xJf "$src" -C "$work/linux" --no-same-owner
 app="$work/linux/AndroidThach/app"
 mv "$app/viewer" "$work/linux-viewer"
@@ -53,7 +53,7 @@ for base,name in zip(map(Path,sys.argv[1:]),('app','runtime')):
 PY
 makensis -V2 -INPUTCHARSET UTF8 -DAPP="$app" -DRUNTIME="$rt" -DDEST="$out" -DMANIFEST="$work/files.nsh" "$root/installer.nsi"
 cd "$out"
-file=AndroidThach-2.0.4-Windows-x64.exe
+file=AndroidThach-2.0.5-Windows-x64.exe
 7z t "$file"
 7z x -y "$file" "-o$work/check" >/dev/null
 for f in AndroidThach.ico AndroidThach.py engine.py screenview.py pc_install.py www/icon.png www/app.js www/style.css viewer/scrcpy.exe viewer/scrcpy-server; do

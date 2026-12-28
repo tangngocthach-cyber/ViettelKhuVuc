@@ -1,4 +1,4 @@
-name: Android Thạch 2.0.4 · Windows tiếng Việt
+name: Android Thạch 2.0.5 · Windows tiếng Việt
 on:
   push:
     branches: [tai-android-thach-204]
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-thach-windows-204
+  group: android-thach-windows-205
   cancel-in-progress: false
 jobs:
   build:
@@ -26,16 +26,93 @@ jobs:
       - name: Đóng gói từ bản phân phối công khai và kiểm tra EXE
         working-directory: phan-mem/android-thach/windows-build
         run: |
-          cp ../AndroidThach-2.0.4-Linux-x64.tar.xz .
+          cp ../AndroidThach-2.0.5-Linux-x64.tar.xz .
           bash build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AndroidThach-Windows-204
+          name: AndroidThach-Windows-205
           path: phan-mem/android-thach/windows-build/dist/
           if-no-files-found: error
           retention-days: 7
-  publish:
+  windows:
+    name: Kiểm tra cài đặt trên Windows x64
+    runs-on: windows-2025
     needs: build
+    timeout-minutes: 7
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AndroidThach-Windows-205
+      - name: Cài vào thư mục tạm và mở thử trình quản lý
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Resolve-Path 'AndroidThach-2.0.5-Windows-x64.exe'
+          $hash = ((Get-Content WINDOWS-SHA256.txt -Raw) -split '\s+')[0]
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $hash) { throw 'Installer checksum mismatch' }
+          $dest = Join-Path $env:RUNNER_TEMP 'AndroidThachSmoke'
+          $install = Start-Process -Wait -PassThru -FilePath $exe -ArgumentList "/S /D=$dest"
+          if ($install.ExitCode -ne 0) { throw "Installer exit $($install.ExitCode)" }
+          foreach ($asset in @('app/AndroidThach.ico','app/viewer/scrcpy-server','runtime/pythonw.exe','Uninstall.exe')) {
+            if (!(Test-Path (Join-Path $dest $asset))) { throw "Missing $asset" }
+          }
+          $python = Join-Path $dest 'runtime/python.exe'
+          $app = Join-Path $dest 'app/AndroidThach.py'
+          $info = & $python -B $app --self-test | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $info.version -ne '2.0.5' -or $info.models -ne 146) { throw 'Self test failed' }
+          & "$dest/app/viewer/scrcpy.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'Viewer failed' }
+          & $python -B -c "import tkinter, screenview, engine; assert screenview.command_path().is_file(); print(engine.APP_VERSION)"
+          if ($LASTEXITCODE -ne 0) { throw 'Tk or display import failed' }
+          $proc = Start-Process -FilePath $python -ArgumentList "-B $app --headless" -PassThru
+          try {
+            $cfg = Join-Path $env:LOCALAPPDATA 'AndroidThach/session.txt'
+            for ($n = 0; $n -lt 30 -and !(Test-Path $cfg); $n++) { Start-Sleep -Milliseconds 500 }
+            $uri = ((Get-Content $cfg -Raw).Trim() -split '#')[0]
+            if ($uri -notmatch '^http://127[.]0[.]0[.]1:[0-9]+/$') { throw 'Not a local session' }
+            $page = Invoke-WebRequest -Uri $uri -TimeoutSec 10
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch '2[.]0[.]5') { throw 'UI startup failed' }
+            Write-Host 'Windows installer, bundled Python, local UI and viewer OK'
+          } finally {
+            if (!$proc.HasExited) { Stop-Process -Id $proc.Id }
+          }
+  mac:
+    name: Kiểm tra macOS ${{ matrix.chip }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: macos-15, chip: AppleSilicon, arch: arm64, checksum: a7b32a1346f13d2874d5908156b5e3053f8595beff329f69581fe1d581e7ac2c}
+          - {image: macos-15-intel, chip: Intel, arch: x86_64, checksum: d5c1ba4a78387689823a89d336b2042c3e46677dd028210d393acae53888b187}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: phan-mem/android-thach
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kiểm tra gói, bộ xử lý, chương trình và trình hiển thị
+        working-directory: phan-mem/android-thach
+        run: |
+          set -euo pipefail
+          zip="AndroidThach-2.0.5-macOS-${{ matrix.chip }}.zip"
+          echo "${{ matrix.checksum }}  $zip" | shasum -a 256 -c -
+          test "$(uname -m)" = '${{ matrix.arch }}'
+          ditto -xk "$zip" "$RUNNER_TEMP/at205"
+          cd "$RUNNER_TEMP/at205/Android Thạch.app/Contents"
+          plutil -lint Info.plist
+          test -x MacOS/AndroidThach
+          bash -n MacOS/AndroidThach
+          cd Resources
+          test -s AndroidThach.icns
+          python3 -B AndroidThach.py --self-test | grep '2.0.5'
+          python3 -B -c "import screenview; assert screenview.command_path().is_file()"
+          ./viewer/scrcpy --version
+  publish:
+    needs: [build, windows, mac]
     if: github.ref == 'refs/heads/tai-android-thach-204'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -44,14 +121,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: AndroidThach-Windows-204
+          name: AndroidThach-Windows-205
       - name: Đăng bộ cài thử riêng, giữ nguyên liên kết Viettel Khu Vực
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha256sum --check WINDOWS-SHA256.txt
-          gh release create android-thach-2.0.4-windows --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Android Thạch 2.0.4 · Windows x64" --latest=false --prerelease \
+          gh release create android-thach-2.0.5-windows --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Android Thạch 2.0.5 · Windows x64" --latest=false --prerelease \
             --notes "Bộ cài thử nghiệm tiếng Việt, chưa ký xác thực nhà phát hành. Dừng máy ảo và thoát ứng dụng trước khi cài. Giữ nguyên dữ liệu máy ảo. Được đóng gói từ các tệp ứng dụng trong bản phân phối Linux công khai. Giấy phép GNU GPL v3." \
-            AndroidThach-2.0.4-Windows-x64.exe WINDOWS-SHA256.txt
+            AndroidThach-2.0.5-Windows-x64.exe WINDOWS-SHA256.txt
