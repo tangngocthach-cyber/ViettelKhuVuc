@@ -104,9 +104,43 @@ class WorkspaceWeb {
     ''';
   }
 
+  // Giữ thanh điều hướng gốc và tên danh mục do Trang chủ truyền vào.
+  // Khác với trang nghiệp vụ, các URL này không bật xử lý tệp hay vé riêng.
+  static const homePages = <String>{
+    '/', '/index.php', '/san-pham.php', '/san-pham-chi-tiet.php',
+    '/tin-tuc.php', '/tin-tuc-chi-tiet.php', '/chinh-sach.php',
+    '/chinh-sach-chi-tiet.php', '/gio-hang.php', '/lien-he.php',
+    '/tai-khoan.php', '/tim-kiem.php', '/dien-dan.php', '/so-dep.php',
+    '/quay-so.php', '/boc-tham.php', '/game.php',
+  };
+
+  static bool _home(Uri u) =>
+      own(u) && homePages.contains(u.path) &&
+      !u.queryParametersAll.keys.any((k) => const {
+        'hoi_dap', 'ticket', 'token', 'access_token', 'signature', 'sig',
+        'action', 'api', 'download', 'redirect', 'chuyen_trang',
+      }.contains(k.toLowerCase()));
+
+  // Chỉ giao đường dẫn tải công khai của Trung tâm cho trình duyệt.
+  // Không chuyển cookie, vé đăng nhập hay tham số không thuộc danh mục.
+  static bool installer(Uri u) {
+    if (!own(u) || u.path != '/phan-mem/tai.php' || u.hasFragment) return false;
+    final params = u.queryParametersAll;
+    if (params.length != 3) return false;
+    for (final k in const ['pm', 'v', 'tep']) {
+      final values = params[k];
+      if (values == null || values.length != 1 ||
+          !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,219}$').hasMatch(values.single)) {
+        return false;
+      }
+    }
+    return RegExp(r'\.(apk|exe|msi|pkg|dmg|deb|rpm|appimage|zip|tar\.(xz|gz))$',
+        caseSensitive: false).hasMatch(params['tep']!.single);
+  }
+
   static String embedded(String raw, bool dark) {
     final url = Uri.tryParse(raw);
-    if (url == null || title(url) == null) return raw;
+    if (url == null || (title(url) == null && !_home(url))) return raw;
     final params = {...url.queryParametersAll};
     if (cabinet(url)) {
       params.removeWhere((k, _) => const {'token', 'ticket', 'access_token'}.contains(k.toLowerCase()));

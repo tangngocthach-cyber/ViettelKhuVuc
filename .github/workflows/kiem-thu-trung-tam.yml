@@ -8,7 +8,7 @@ permissions:
 jobs:
   flutter:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,10 +20,55 @@ jobs:
           git show 6cae98f05350ad2899101e2bf337215262d8d55a:lib/config.dart | sha256sum | grep -q '4a6977bb3ec872b99b7a584c8b62a6b40a6a2db4755cdd152289b0415b4e5cfb'
           git show 6cae98f05350ad2899101e2bf337215262d8d55a:lib/screens/congdong_tab.dart | sha256sum | grep -q '298e42652a3c917953c467333d0ca2ec523011e1b4b62034a369fda83ec92a5b'
           git show 6cae98f05350ad2899101e2bf337215262d8d55a:lib/utils/workspace_web.dart | sha256sum | grep -q '0f850a6ea5fde4446b086c3139f0d2aaddaf8e6ba06655576869ed6f1075751c'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Khung Android riêng cho bản kiểm thử
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter create --no-pub --platforms=android --project-name vinhhung_app --org com.vinhhung "$RUNNER_TEMP/android_scaffold"
+          rsync -a --ignore-existing "$RUNNER_TEMP/android_scaffold/android/" ./android/
+          test -s android/vkv-compile-sdk.gradle
+          test -s android/build.gradle.kts
+          printf '\napply(from = "vkv-compile-sdk.gradle")\n' >> android/build.gradle.kts
+          test ! -e android/key.properties
+          test ! -e android/app/google-services.json
+          cat >> android/app/build.gradle.kts <<'GRADLE'
+          android {
+              defaultConfig { minSdk = maxOf(24, flutter.minSdkVersion) }
+              buildTypes.getByName("debug") { applicationIdSuffix = ".qa" }
+              compileOptions { isCoreLibraryDesugaringEnabled = true }
+          }
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+          }
+          GRADLE
+          sed -i 's/android:label="Viettel Khu Vực"/android:label="VKV Kiểm thử"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter test --no-pub --reporter expanded
       - name: Phân tích mã đã ghép
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/config.dart lib/screens/congdong_tab.dart lib/utils/workspace_web.dart test/trung_tam_phan_mem_test.dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/config.dart lib/screens/congdong_tab.dart lib/utils/workspace_web.dart test/trung_tam_phan_mem_test.dart lib/screens/webview_screen.dart lib/screens/webview_screen_windows.dart test/home_webview_test.dart
+      - name: Lưu giao diện từ Flutter với dữ liệu kiểm thử
+        run: flutter test --no-pub --reporter expanded --dart-define=VKV_PREVIEW=true test/home_webview_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViettelKV-TrangChu
+          path: build/utility-preview/*.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Biên dịch bản kiểm thử độc lập
+        run: |
+          flutter build apk --debug --no-pub
+          cp build/app/outputs/flutter-apk/app-debug.apk ViettelKV-1.4.12-TrangChu-QA.apk
+          sha256sum ViettelKV-1.4.12-TrangChu-QA.apk > ViettelKV-1.4.12-TrangChu-QA.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViettelKV-TrangChu-Android-QA
+          path: ViettelKV-1.4.12-TrangChu-QA.apk*
+          if-no-files-found: error
+          retention-days: 7
