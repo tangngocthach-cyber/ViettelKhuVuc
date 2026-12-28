@@ -1,15 +1,12 @@
 {
-  "phien_ban": "2026.12.28.1",
+  "phien_ban": "2026.12.28.2",
   "ngay": "2026-12-28",
-  "ghi_chu": "Thêm Tải Android Thạch ở Chat & ứng dụng và trang chọn bộ cài tiếng Việt. Đồng bộ Viettel Khu Vực 1.4.12 sau kiểm tra chữ ký và SHA-256. Cập nhật tự chọn.",
-  "goi": "goi/vkv-2026.12.28.1.zip",
-  "sha256": "f42150bb0947fc82ed7743537e696ee95659d87beb45ec3c75a8759d2e7b5186",
-  "kich_thuoc": 245280,
+  "ghi_chu": "Cập nhật liên kết tải Android Thạch 2.0.5 trên máy tính và hướng dẫn mở tương thích. Giữ APK 2.0.4. Gỡ lối tắt đồng bộ một lần sau khi đã cập nhật Viettel Khu Vực 1.4.12. Cập nhật tự chọn.",
+  "goi": "goi/vkv-2026.12.28.2.zip",
+  "sha256": "537318301500bbbc26e19b49836b1a98ec52c32e1f2b818743a99c5a4f8b2be7",
+  "kich_thuoc": 15019,
   "tep": {
-    "assets/images/android-thach-204.png": "dcbbd5199c533bd7b248e01dc42979996871fad8f6321a229fafe5b2a0c1e340",
-    "assets/images/android-thach-cover-204.jpg": "af36e10607073ed025226c69d292f0359006e8ef40f7c2a59480c430c70024ca",
-    "tai-android-thach.php": "c76a2692e9aa3e0373b7d299f27f3b683631830c03da74202b1b7c587f66ed99",
-    "admin/dong-bo-apk-1412.php": "3aabdcf7082c8d25b566811643dcf8f55a24d441293749e82bc7d7e248957808",
-    "admin/includes/menu_admin.php": "1af946e5c444434878ce87efdf75bfa11c4ea4d8b516cb2ee8d08a32e13b0a44"
+    "tai-android-thach.php": "ccd442de8269f7c546d63f2a64478e65b84ba5a94467272c6ef432f9bc2f0ec8",
+    "admin/includes/menu_admin.php": "3510c1c72049631c68667a679165583f06bc71847fe42815a99a68d4b4bf3521"
   }
 }
