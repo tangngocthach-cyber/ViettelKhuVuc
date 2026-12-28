@@ -31,8 +31,15 @@ jobs:
       - name: Android SDK của máy kiểm thử và Google Play x64
         run: |
           set -euo pipefail
-          sdkmanager --install 'platform-tools' 'emulator' 'system-images;android-34;google_apis_playstore;x86_64' </dev/null > "$RUNNER_TEMP/sdk.txt" 2>&1 || { tail -c 1300 "$RUNNER_TEMP/sdk.txt"; exit 1; }
-          test -f "$ANDROID_HOME/system-images/android-34/google_apis_playstore/x86_64/system.img"
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if ! test -x "$manager"; then
+            manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          fi
+          test -x "$manager"
+          "$manager" --sdk_root="$ANDROID_HOME" --install 'platform-tools' 'emulator' 'system-images;android-34;google_apis_playstore;x86_64' </dev/null > "$RUNNER_TEMP/sdk.txt" 2>&1 || { tail -c 1300 "$RUNNER_TEMP/sdk.txt"; exit 1; }
+          test -f "$ANDROID_HOME/system-images/android-34/google_apis_playstore/x86_64/system.img" || { tail -c 1100 "$RUNNER_TEMP/sdk.txt"; exit 1; }
           "$ANDROID_HOME/emulator/emulator" -accel-check
           df -h "$HOME"
       - name: Kiểm tra mở máy, tiếng Việt, cài APK, xoay màn hình và trình xem
