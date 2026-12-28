@@ -14,6 +14,11 @@ class WorkspaceWeb {
   };
   static const titles = {
     ...cabinetPages,
+    '/phan-mem/index.php': 'Trung tâm phần mềm',
+    '/phan-mem/': 'Trung tâm phần mềm',
+    '/phan-mem/thachlink/': 'ThachLink Pro',
+    '/phan-mem/thachmedia/': 'ThachMedia Pro',
+    '/phan-mem/androidthach/': 'Android Thạch',
     '/viec-cua-toi.php': 'Việc của tôi',
     '/bang-tin.php': 'Bảng tin điều hành',
     '/bang-tin-cau-hinh.php': 'Quản trị Bảng tin',

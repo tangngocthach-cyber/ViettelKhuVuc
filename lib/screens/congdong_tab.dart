@@ -391,7 +391,16 @@ class _CongDongTabState extends State<CongDongTab> {
           nhan: 'Tải',
           onTap: () => AndroidThachDownload.show(context),
         ),
-      for (final a in _congCu.where((a) => a.ma != 'android-thach'))
+      if (_congCu.isNotEmpty)
+        const GridModuleItem(
+          moduleId: 'tool:trung-tam-phan-mem',
+          icon: Icons.widgets_outlined,
+          label: 'Trung tâm phần mềm',
+          mau: [Color(0xFFDE0C37), Color(0xFFA30024)],
+          nhan: 'Mới',
+          url: AppConfig.urlTrungTamPhanMem,
+        ),
+      for (final a in _congCu.where((a) => a.ma != 'android-thach' && a.ma != 'trung-tam-phan-mem'))
         GridModuleItem(
           moduleId: 'tool:${a.ma}',
           icon: a.icon,

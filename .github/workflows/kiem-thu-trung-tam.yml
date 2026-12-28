@@ -1,0 +1,29 @@
+name: Trung tâm phần mềm · kiểm thử Flutter
+on:
+  push:
+    branches: [trung-tam-phan-mem-20261228]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xác nhận ba tệp gốc
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 6cae98f05350ad2899101e2bf337215262d8d55a
+          git show 6cae98f05350ad2899101e2bf337215262d8d55a:lib/config.dart | sha256sum | grep -q '4a6977bb3ec872b99b7a584c8b62a6b40a6a2db4755cdd152289b0415b4e5cfb'
+          git show 6cae98f05350ad2899101e2bf337215262d8d55a:lib/screens/congdong_tab.dart | sha256sum | grep -q '298e42652a3c917953c467333d0ca2ec523011e1b4b62034a369fda83ec92a5b'
+          git show 6cae98f05350ad2899101e2bf337215262d8d55a:lib/utils/workspace_web.dart | sha256sum | grep -q '0f850a6ea5fde4446b086c3139f0d2aaddaf8e6ba06655576869ed6f1075751c'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test --no-pub --reporter expanded
+      - name: Phân tích mã đã ghép
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/config.dart lib/screens/congdong_tab.dart lib/utils/workspace_web.dart test/trung_tam_phan_mem_test.dart

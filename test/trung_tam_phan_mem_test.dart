@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinhhung_app/config.dart';
+import 'package:vinhhung_app/utils/workspace_web.dart';
+
+void main() {
+  const center = AppConfig.urlTrungTamPhanMem;
+  test('Mở Trung tâm phần mềm trên tên miền chính thức', () {
+    expect(center, 'https://viettelkhuvuc.com/phan-mem/index.php');
+    expect(WorkspaceWeb.title(Uri.parse(center)), 'Trung tâm phần mềm');
+    expect(WorkspaceWeb.title(Uri.parse('${AppConfig.baseUrl}/phan-mem/')), 'Trung tâm phần mềm');
+  });
+
+  test('Ba trang phần mềm có tiêu đề riêng', () {
+    const titles = {
+      'thachlink': 'ThachLink Pro',
+      'thachmedia': 'ThachMedia Pro',
+      'androidthach': 'Android Thạch',
+    };
+    titles.forEach((slug, name) {
+      final page = Uri.parse('${AppConfig.baseUrl}/phan-mem/$slug/?app=1');
+      expect(WorkspaceWeb.title(page), name);
+    });
+  });
+
+  test('Chế độ sáng và tối giữ lại phần mềm đã chọn', () {
+    for (final dark in [false, true]) {
+      final page = Uri.parse(WorkspaceWeb.embedded('$center?pm=thachlink', dark));
+      expect(page.queryParameters['pm'], 'thachlink');
+      expect(page.queryParameters['app'], '1');
+      expect(page.queryParameters['giao_dien'], dark ? 'toi' : 'sang');
+    }
+  });
+
+  test('Không gắn phiên ứng dụng vào liên kết bên ngoài', () {
+    const outside = 'https://example.org/phan-mem/index.php';
+    expect(WorkspaceWeb.title(Uri.parse(outside)), isNull);
+    expect(WorkspaceWeb.embedded(outside, true), outside);
+  });
+}
