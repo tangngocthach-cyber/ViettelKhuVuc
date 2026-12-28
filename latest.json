@@ -1,10 +1,10 @@
 {
-  "phien_ban": "2026.12.28.3",
+  "phien_ban": "2026.12.28.4",
   "ngay": "2026-12-28",
-  "ghi_chu": "Trung tâm phần mềm • thêm 28 tệp. Mặc định ẩn với khách, chỉ xem trước trong quản trị. Không đổi menu, KPI, dữ liệu và phân quyền.",
-  "goi": "goi/vkv-2026.12.28.3.zip",
-  "sha256": "7fdeb35d8e2d360fc6f32de41b3d040a5b0a4581a15783b80a1d5f3d26174386",
-  "kich_thuoc": 865064,
+  "ghi_chu": "Trung tâm phần mềm • thay gói 28.3 bị chặn trước khi ghi. Áp dụng 25 tệp mới cho chế độ xem trước. Ba tệp cấu hình máy chủ được tách riêng để cài trong Plesk. Không thay đổi menu, KPI hay cơ sở dữ liệu.",
+  "goi": "goi/vkv-2026.12.28.4.zip",
+  "sha256": "47bc97e9933e19fee239993b1c04457e76d6e02cea651210c22211f9539e9e25",
+  "kich_thuoc": 864014,
   "tep": {
     "admin/phan-mem.php": "8977f3bdbc5dca0f059dff2526bd147c8050102e77f93b8e7b007ddcab7ec09b",
     "assets/css/phan-mem-admin.css": "29ebe3113f9bb996db5716a452a992192366f391362e743cec12ee2eb8a72dd9",
@@ -26,12 +26,9 @@
     "phan-mem/anh/thachmedia-2.webp": "5678e69ebf85f56051f9ef9cd357e55b06eec1994a645eb70623ea4ddf6a207b",
     "phan-mem/anh/thachmedia-3.webp": "8b2ce310b0253f75549c93bef05ebdf6941f53901bc532482a4dbfb8d933eb12",
     "phan-mem/anh/thachmedia.png": "e73be67208f9bcb21e3362677ee3799a573243e1028ec92e13dd61a4a524d792",
-    "phan-mem/api/.htaccess": "28d8742af22e44a5563940d2d0d74bfed31e4e542d7771126780ace67f9a80b1",
     "phan-mem/bao-loi.php": "c72f68e36021cf7d20b5a1d3c47b31c236345a6dca537b31eceff8e26e784d76",
-    "phan-mem/du-lieu/.htaccess": "255b6a586f057e17f0cd068c78a059576a962f95d6b1343ab0790965b36769d5",
     "phan-mem/index.php": "15aa63660035058a7386edf15cf058d58c5577354a29153a6763924b0d61ee79",
     "phan-mem/tai.php": "a1177cbd1b9fdb6c41f9cfe9434cb8bd76d744143df273ab32a8e8587e793522",
-    "phan-mem/tep/.htaccess": "3b8a6e0c8ee2b8b2e32ecec784b169e67aad834e302518a1777d3f83217ecfe7",
     "phan-mem/thachlink/index.php": "61bbafba29378bc7f61fc70eee54b9746b0fc53a4f386d955f5cb242ddb9cd8e",
     "phan-mem/thachmedia/index.php": "86f885c1367b5debddd1ff8e7d9f1c165b13e30b00a3254ae8eae5265236c744"
   }
