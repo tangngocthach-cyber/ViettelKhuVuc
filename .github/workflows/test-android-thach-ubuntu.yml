@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           echo 'd67409accd89dfb6dcd83ef541e8976411d62d85f2b8a168c0757b60b551ae3d  AndroidThach-2.0.5-Ubuntu-amd64.deb' | sha256sum -c
           echo 'ed2380aae49146f4a17486a093ff3924df7f204876279bfe89d6be0d70808c78  AndroidThach-2.0.4.apk' | sha256sum -c
-          sudo apt-get -qq update &\n          upd=$!\n          wait "$upd"
+          sudo apt-get -qq update
           sudo apt-get -qqy install --no-install-recommends ./AndroidThach-2.0.5-Ubuntu-amd64.deb acl xvfb openbox xauth libpulse0 libnss3 libxkbcommon-x11-0 libxcb-cursor0
           androidthach --self-test
           test -c /dev/kvm
