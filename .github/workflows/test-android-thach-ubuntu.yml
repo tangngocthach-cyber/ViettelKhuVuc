@@ -1,0 +1,100 @@
+name: Android Thạch · Ubuntu và Android 14 có KVM
+on:
+  push:
+    branches: [tai-android-thach-204]
+    paths: ['.github/workflows/test-android-thach-ubuntu.yml']
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    name: Ubuntu 24.04 · Xiaomi 17T · Android 14
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: phan-mem/android-thach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: phan-mem/android-thach
+      - name: Xác minh SHA-256 và cài DEB trên máy kiểm thử
+        run: |
+          set -euo pipefail
+          echo 'd67409accd89dfb6dcd83ef541e8976411d62d85f2b8a168c0757b60b551ae3d  AndroidThach-2.0.5-Ubuntu-amd64.deb' | sha256sum -c
+          echo 'ed2380aae49146f4a17486a093ff3924df7f204876279bfe89d6be0d70808c78  AndroidThach-2.0.4.apk' | sha256sum -c
+          sudo apt-get -qq update
+          sudo apt-get -qy install --no-install-recommends ./AndroidThach-2.0.5-Ubuntu-amd64.deb acl xvfb openbox xauth libpulse0 libnss3 libxkbcommon-x11-0 libxcb-cursor0
+          androidthach --self-test
+          test -c /dev/kvm
+          if ! test -w /dev/kvm; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+      - name: Android SDK của máy kiểm thử và Google Play x64
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platform-tools' 'emulator' 'system-images;android-34;google_apis_playstore;x86_64' </dev/null > "$RUNNER_TEMP/sdk.txt" 2>&1 || { tail -c 1300 "$RUNNER_TEMP/sdk.txt"; exit 1; }
+          test -f "$ANDROID_HOME/system-images/android-34/google_apis_playstore/x86_64/system.img"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          df -h "$HOME"
+      - name: Kiểm tra mở máy, tiếng Việt, cài APK, xoay màn hình và trình xem
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/verify205.py" <<'PY'
+          import os, sys, time, subprocess, struct
+          from pathlib import Path
+          sys.path.insert(0, '/usr/lib/androidthach')
+          import engine, AndroidThach, acceleration, guest, screenview
+          hub=AndroidThach.Manager()
+          m=engine.Android(Path(os.environ['ANDROID_HOME']),1,dict(model='xiaomi_17t',name='Máy thử',profile='Mượt',storage_gb=8,audio=False,graphics='Kết xuất bằng CPU'))
+          assert m.installed and m.image_mode=='playstore' and m.model.name=='Xiaomi 17T'
+          assert acceleration.probe(m)['available']
+          def shell(s):
+              code, result=m.command('shell',s,timeout=30)
+              assert not code, result
+              return result
+          def pixels():
+              pic=subprocess.check_output([str(m.adb),'-s',m.serial,'exec-out','screencap','-p'],timeout=20,env=m.env)
+              assert pic.startswith(b'\x89PNG') and len(pic)>5000
+              return struct.unpack('>II',pic[16:24])
+          m.run([m.adb,'start-server'],12)
+          try:
+              m.start(engine.PROFILES[m.profile],m.renderer,m.audio)
+              for i in range(125):
+                  time.sleep(3)
+                  if not m.running:raise RuntimeError('Trình giả lập dừng sớm')
+                  hub.poll_boot(m,m.process)
+                  if i%5==0: print('Chờ',round(time.monotonic()-m.started),m.status)
+                  if m.booted:break
+              assert m.booted and not m.cpu_only, m.status
+              print('READY', m.status, m.model.name, m.image_mode)
+              assert shell('getprop ro.build.version.sdk')=='34'
+              for i in range(15):
+                  if guest.verify_locale(m)=='vi-VN' and m.ready()=='ready':break
+                  time.sleep(2)
+              print('LANG',guest.verify_locale(m))
+              assert guest.verify_locale(m)=='vi-VN'
+              m.install_apk(Path('AndroidThach-2.0.4.apk').resolve())
+              print(shell('am start -W -n vn.thach.android/.Main'))
+              time.sleep(3)
+              assert 'vn.thach.android' in shell('dumpsys window | grep mCurrentFocus')
+              for mode in ('landscape','portrait'):
+                  print(screenview.orientation(m,mode))
+                  for i in range(12):
+                      time.sleep(1)
+                      w,h=pixels()
+                      if (w>h)==(mode=='landscape'):break
+                  print(mode,w,h)
+                  assert (w>h)==(mode=='landscape')
+                  if mode=='landscape':
+                      print(screenview.open_view(m,compatible=True))
+                      time.sleep(6)
+                      assert screenview.active(m)
+              print('ANDROID_THACH_205_KVM_OK')
+          except Exception:
+              for file in (m.log,m.log.with_suffix('.viewer.log')):
+                  if file.is_file():print(file.read_text(errors='replace')[-1600:])
+              raise
+          finally:
+              screenview.close(m)
+              if m.running:m.stop()
+          PY
+          xvfb-run -a -s '-screen 0 1366x768x24' bash -c 'openbox >/dev/null 2>&1 & python3 -B -u "$RUNNER_TEMP/verify205.py"'
