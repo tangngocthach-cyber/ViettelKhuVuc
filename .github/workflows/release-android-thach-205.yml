@@ -1,0 +1,76 @@
+name: Android Thạch 2.0.5 · Phát hành Windows đã kiểm thử và kiểm tra Mac dòng M
+on:
+  push:
+    branches: [tai-android-thach-204]
+    paths: ['.github/workflows/release-android-thach-205.yml']
+permissions:
+  contents: read
+# Thay lượt chờ máy Mac của 2.0.5. Giữ nguyên tệp EXE đã cài và chạy thử trên Windows.
+concurrency:
+  group: android-thach-windows-205
+  cancel-in-progress: true
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/tai-android-thach-204'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AndroidThach-Windows-205
+          run-id: 52201696211
+          github-token: ${{ github.token }}
+      - name: Đăng bộ cài thử riêng, giữ nguyên liên kết Viettel Khu Vực
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "72c70be846cf29a98e6eb02502f5f8ab2aadb19710451f91d5e9e05877e107fd  AndroidThach-2.0.5-Windows-x64.exe" > verified.txt
+          sha256sum --check verified.txt
+          cmp verified.txt WINDOWS-SHA256.txt
+          if gh release view android-thach-2.0.5-windows --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download android-thach-2.0.5-windows --repo "$GITHUB_REPOSITORY" -p '*.exe' -D from-release
+            cmp AndroidThach-2.0.5-Windows-x64.exe from-release/AndroidThach-2.0.5-Windows-x64.exe
+            exit 0
+          fi
+          gh release create android-thach-2.0.5-windows --repo "$GITHUB_REPOSITORY" --target 63fb1a5f3ddbc4221e7494aa3c4f19e91818ab9e \
+            --title "Android Thạch 2.0.5 · Windows x64" --latest=false --prerelease \
+            --notes "Bộ cài thử nghiệm tiếng Việt, chưa ký xác thực nhà phát hành. Dừng máy ảo và thoát ứng dụng trước khi cài. Giữ nguyên dữ liệu máy ảo. Được đóng gói từ các tệp ứng dụng trong bản phân phối Linux công khai. Giấy phép GNU GPL v3." \
+            AndroidThach-2.0.5-Windows-x64.exe WINDOWS-SHA256.txt
+  mac:
+    name: Kiểm tra macOS ${{ matrix.chip }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: macos-26, chip: AppleSilicon, arch: arm64, checksum: a7b32a1346f13d2874d5908156b5e3053f8595beff329f69581fe1d581e7ac2c}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: phan-mem/android-thach
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kiểm tra gói, bộ xử lý, chương trình và trình hiển thị
+        working-directory: phan-mem/android-thach
+        run: |
+          set -euo pipefail
+          zip="AndroidThach-2.0.5-macOS-${{ matrix.chip }}.zip"
+          echo "${{ matrix.checksum }}  $zip" | shasum -a 256 -c -
+          test "$(uname -m)" = '${{ matrix.arch }}'
+          ditto -xk "$zip" "$RUNNER_TEMP/at205"
+          cd "$RUNNER_TEMP/at205/Android Thạch.app/Contents"
+          plutil -lint Info.plist
+          test -x MacOS/AndroidThach
+          bash -n MacOS/AndroidThach
+          cd Resources
+          test -s AndroidThach.icns
+          python3 -B AndroidThach.py --self-test | grep '2.0.5'
+          python3 -B -c "import screenview; assert screenview.command_path().is_file()"
+          ./viewer/scrcpy --version
