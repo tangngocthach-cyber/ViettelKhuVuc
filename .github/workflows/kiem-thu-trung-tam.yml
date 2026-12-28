@@ -52,7 +52,7 @@ jobs:
       - run: flutter pub get
       - run: flutter test --no-pub --reporter expanded
       - name: Phân tích mã đã ghép
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/config.dart lib/screens/congdong_tab.dart lib/utils/workspace_web.dart test/trung_tam_phan_mem_test.dart lib/screens/webview_screen.dart lib/screens/webview_screen_windows.dart test/home_webview_test.dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/config.dart lib/screens/congdong_tab.dart lib/utils/workspace_web.dart test/trung_tam_phan_mem_test.dart lib/screens/webview_screen.dart lib/screens/webview_screen_windows.dart lib/screens/trangchu_tab.dart lib/widgets/icon_grid_view.dart test/home_webview_test.dart
       - name: Lưu giao diện từ Flutter với dữ liệu kiểm thử
         run: flutter test --no-pub --reporter expanded --dart-define=VKV_PREVIEW=true test/home_webview_test.dart
       - uses: actions/upload-artifact@v4
@@ -63,7 +63,7 @@ jobs:
           retention-days: 7
       - name: Biên dịch bản kiểm thử độc lập
         run: |
-          flutter build apk --debug --no-pub
+          flutter build apk --debug --target-platform android-arm64,android-x64 --no-pub
           cp build/app/outputs/flutter-apk/app-debug.apk ViettelKV-1.4.12-TrangChu-QA.apk
           sha256sum ViettelKV-1.4.12-TrangChu-QA.apk > ViettelKV-1.4.12-TrangChu-QA.apk.sha256
       - uses: actions/upload-artifact@v4

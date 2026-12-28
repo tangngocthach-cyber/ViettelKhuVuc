@@ -391,7 +391,7 @@ class _CongDongTabState extends State<CongDongTab> {
           nhan: 'Tải',
           onTap: () => AndroidThachDownload.show(context),
         ),
-      if (_congCu.isNotEmpty)
+      if (_congCu.any((a) => a.ma == 'trung-tam-phan-mem'))
         const GridModuleItem(
           moduleId: 'tool:trung-tam-phan-mem',
           icon: Icons.widgets_outlined,

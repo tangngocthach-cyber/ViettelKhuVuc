@@ -122,7 +122,7 @@ class TrangChuTab extends StatelessWidget {
                     ),
                   if (products.isNotEmpty) ...[
                     const TieuDeNhom('Sản phẩm & Dịch vụ'),
-                    IconGridView(items: products, cuonRieng: false),
+                    IconGridView(homeLayout: true, items: products, cuonRieng: false),
                   ],
                   if (catalog == null && onRetryCatalog != null)
                     const LinearProgressIndicator()
@@ -135,7 +135,7 @@ class TrangChuTab extends StatelessWidget {
                       onTap: onRetryCatalog,
                     ),
                   const TieuDeNhom('Mua sắm'),
-                  const IconGridView(cuonRieng: false, items: [
+                  const IconGridView(homeLayout: true, cuonRieng: false, items: [
                     GridModuleItem(
                       icon: Icons.shopping_cart_outlined,
                       label: 'Giỏ hàng',
@@ -148,9 +148,9 @@ class TrangChuTab extends StatelessWidget {
                     ),
                   ]),
                   const TieuDeNhom('Cộng đồng & Ưu đãi'),
-                  IconGridView(items: congDong, cuonRieng: false),
+                  IconGridView(homeLayout: true, items: congDong, cuonRieng: false),
                   const TieuDeNhom('Thông tin chung'),
-                  IconGridView(items: thongTinChung, cuonRieng: false),
+                  IconGridView(homeLayout: true, items: thongTinChung, cuonRieng: false),
                   const SizedBox(
                     height: 88,
                   ), // chừa chỗ cho nút nổi "Hỏi đáp", không che ô cuối
@@ -267,8 +267,13 @@ class _DauTrangChuState extends State<_DauTrangChu> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Image(
-                      image: AssetImage('assets/images/logo-vinhhung.png'),
+                    child: Image.asset(
+                      'assets/images/logo-vinhhung.png',
+                      semanticLabel: 'Viettel Khu Vực',
+                      frameBuilder: (context, child, frame, sync) =>
+                          sync || frame != null ? child : StudioIcon(Icons.cell_tower_rounded, color: a.primary),
+                      errorBuilder: (context, error, trace) =>
+                          StudioIcon(Icons.cell_tower_rounded, color: a.primary),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -343,22 +348,17 @@ class _DauTrangChuState extends State<_DauTrangChu> {
                                         .09,
                                       ),
                                       alignment: Alignment.center,
-                                      child: Text(
-                                        _ten.isEmpty
-                                            ? ''
-                                            : _ten
-                                                .trim()
-                                                .split(RegExp(r'\s+'))
-                                                .last
-                                                .characters
-                                                .first
-                                                .toUpperCase(),
-                                        style: TextStyle(
-                                          color: a.primary,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 18,
-                                        ),
-                                      ),
+                                      child: _ten.isEmpty
+                                          ? StudioIcon(Icons.person_rounded,
+                                              color: a.primary, semanticLabel: 'Tài khoản')
+                                          : Text(
+                                              _ten.split(RegExp(r'\s+')).last.characters.first.toUpperCase(),
+                                              style: TextStyle(
+                                                color: a.primary,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 18,
+                                              ),
+                                            ),
                                     ),
                           ),
                         ),

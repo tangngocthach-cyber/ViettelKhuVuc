@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinhhung_app/config.dart';
+import 'package:vinhhung_app/services/cong_cu_app_service.dart';
 import 'package:vinhhung_app/screens/trangchu_tab.dart';
 import 'package:vinhhung_app/services/access_status.dart';
 import 'package:vinhhung_app/services/workspace_access.dart';
@@ -55,6 +56,17 @@ void main() {
     }
   });
 
+  test('Danh sách công cụ cũ và danh sách có Trung tâm đều hợp lệ', () {
+    final old = CongCuAppService.macDinh.map((e) => e.toJson()).toList();
+    final tools = CongCuAppService.parse([...old, {
+      'ma':'trung-tam-phan-mem', 'ten':'Trung tâm phần mềm',
+      'mo_ta':'ThachLink, ThachMedia, Android Thạch',
+      'url':'$base/phan-mem/index.php?app=1',
+    }]);
+    expect(tools, hasLength(old.length + 1));
+    expect(tools!.last.urlMo(true), '$base/phan-mem/index.php?app=1&giao_dien=toi');
+    expect(CongCuAppService.parse(old)!.where((e)=>e.ma=='trung-tam-phan-mem'), isEmpty);
+  });
   const capture = bool.fromEnvironment('VKV_PREVIEW');
   testWidgets('Trang chủ có Camera, Giỏ hàng và đủ ba nút thông tin', (t) async {
     SharedPreferences.setMockInitialValues({});
@@ -128,11 +140,16 @@ void main() {
         expect(find.text('Camera an ninh Home Camera'), findsWidgets);
         final name = 'Trang-chu-${width.toInt()}-${dark ? 'toi' : 'sang'}';
         if (width == 390 || width == 844) await save(name);
+        if (width == 390) expect(find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == 'Tài khoản'), findsWidgets);
         pos.jumpTo(pos.maxScrollExtent);
         await t.pump();
         await t.pump(const Duration(milliseconds: 350));
         for (final title in ['Tin tức','Chính sách','Liên hệ']) {
           expect(find.text(title), findsWidgets);
+        }
+        if (width == 390) {
+          final box = t.getRect(find.text('Liên hệ').first);
+          expect(box.right, lessThanOrEqualTo(width));
         }
         await t.scrollUntilVisible(find.text('Giỏ hàng'), -140, scrollable: scroll);
         if (width == 390) await save('$name-thong-tin');
