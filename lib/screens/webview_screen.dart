@@ -319,6 +319,13 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                       Theme.of(context).brightness == Brightness.dark,
                     )).catchError((Object _) {});
                   }
+                } else {
+                  final script = WorkspaceWeb.homeNavigation(
+                    Uri.tryParse(url), Theme.of(context).brightness == Brightness.dark,
+                  );
+                  if (script != null) {
+                    _controller.runJavaScript(script).catchError((Object _) {});
+                  }
                 }
                 if (!url.contains('app-session-login') &&
                     (!_workspace || !url.contains('ticket=')) &&

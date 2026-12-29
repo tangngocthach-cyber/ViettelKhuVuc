@@ -299,6 +299,13 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
     try {
       if (_workspace && WorkspaceWeb.title(page) != null) {
         await view.executeScript(WorkspaceWeb.links(Theme.of(context).brightness == Brightness.dark));
+      } else if (!_workspace) {
+        final navigation = WorkspaceWeb.homeNavigation(
+          page, Theme.of(context).brightness == Brightness.dark,
+        );
+        if (navigation != null) {
+          try { await view.executeScript(navigation); } catch (_) {}
+        }
       }
       await view.executeScript('''
         (() => {

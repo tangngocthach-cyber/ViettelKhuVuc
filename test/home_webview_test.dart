@@ -67,6 +67,29 @@ void main() {
     expect(tools!.last.urlMo(true), '$base/phan-mem/index.php?app=1&giao_dien=toi');
     expect(CongCuAppService.parse(old)!.where((e)=>e.ma=='trung-tam-phan-mem'), isEmpty);
   });
+  test('Giữ chế độ nhúng từ Camera đến chi tiết và tìm kiếm GET', () {
+    final page = Uri.parse('$base/san-pham.php?cat=6&app=1');
+    for (final dark in [true, false]) {
+      final script = WorkspaceWeb.homeNavigation(page, dark)!;
+      expect(script, contains('/san-pham-chi-tiet.php'));
+      expect(script, contains(dark ? "const theme = 'toi'" : "const theme = 'sang'"));
+      expect(script, contains("params.set('app', '1')"));
+      expect(script, contains("form.method !== 'get'"));
+      expect(script, isNot(contains('cat=6')));
+    }
+  });
+  test('Chỉ gắn điều hướng trên trang nhúng nội bộ hợp lệ', () {
+    expect(WorkspaceWeb.homeNavigation(null, false), isNull);
+    for (final url in [
+      '$base/san-pham.php?cat=6', '$base/san-pham.php?app=0',
+      '$base/index.php?app=1&hoi_dap=1', '$base/tin-tuc.php?app=1&Ticket=abc',
+      '$base/phan-mem/index.php?app=1', '$base/admin/index.php?app=1',
+      '$base/san-pham.php?app=1&action=submit', '$base:444/tin-tuc.php?app=1',
+      'https://example.org/gio-hang.php?app=1',
+    ]) {
+      expect(WorkspaceWeb.homeNavigation(Uri.parse(url), true), isNull);
+    }
+  });
   const capture = bool.fromEnvironment('VKV_PREVIEW');
   testWidgets('Trang chủ có Camera, Giỏ hàng và đủ ba nút thông tin', (t) async {
     SharedPreferences.setMockInitialValues({});

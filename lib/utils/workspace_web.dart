@@ -114,12 +114,77 @@ class WorkspaceWeb {
     '/quay-so.php', '/boc-tham.php', '/game.php',
   };
 
+  static const _skipKeys = <String>{
+    'hoi_dap', 'ticket', 'token', 'access_token', 'signature', 'sig',
+    'action', 'api', 'download', 'redirect', 'chuyen_trang',
+  };
+
   static bool _home(Uri u) =>
       own(u) && homePages.contains(u.path) &&
-      !u.queryParametersAll.keys.any((k) => const {
-        'hoi_dap', 'ticket', 'token', 'access_token', 'signature', 'sig',
-        'action', 'api', 'download', 'redirect', 'chuyen_trang',
-      }.contains(k.toLowerCase()));
+      !u.queryParametersAll.keys.any((k) => _skipKeys.contains(k.toLowerCase()));
+
+  // Chỉ giữ chế độ nhúng trong các trang công khai mở từ Trang chủ.
+  // Không chuyển tham số của trang trước sang trang mới.
+  static String? homeNavigation(Uri? page, bool dark) {
+    if (page == null || !_home(page) || page.queryParameters['app'] != '1') {
+      return null;
+    }
+    return '''
+    (() => {
+      if (window.top !== window || location.origin !== ${jsonEncode(_site.origin)}
+          || window.__vkvHomeNavigation) return;
+      const pages = ${jsonEncode(homePages.toList())};
+      const excluded = ${jsonEncode(_skipKeys.toList())};
+      const theme = '${dark ? 'toi' : 'sang'}';
+      const allowed = params => !Array.from(params.keys()).some(k =>
+        excluded.includes(k.toLowerCase())) && !params.getAll('app').includes('0');
+      function pageURL(raw) {
+        let u;
+        try { u = new URL(raw, document.baseURI); } catch (_) { return null; }
+        if (u.origin !== location.origin || u.username || u.password ||
+            !pages.includes(u.pathname) || !allowed(u.searchParams)) return null;
+        return u;
+      }
+      const here = pageURL(location.href);
+      if (!here || here.searchParams.get('app') !== '1') return;
+      window.__vkvHomeNavigation = true;
+      function embed(params) {
+        params.set('app', '1');
+        params.set('giao_dien', theme);
+      }
+      document.addEventListener('click', event => {
+        if (!event.isTrusted || event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+        const a = event.target.closest?.('a[href]');
+        if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+        const raw = a.getAttribute('href').trim();
+        if (!raw || raw.startsWith('#')) return;
+        const u = pageURL(a.href);
+        if (!u) return;
+        embed(u.searchParams);
+        a.href = u.href;
+      }, true);
+      // Trình duyệt thay toàn bộ query khi tìm kiếm bằng GET.
+      // Chỉ bổ sung vào dữ liệu của đúng lần gửi, không sửa biểu mẫu.
+      document.addEventListener('submit', event => {
+        const form = event.target;
+        const sender = event.submitter;
+        if (!event.isTrusted || event.defaultPrevented ||
+            !(form instanceof HTMLFormElement) || form.method !== 'get' ||
+            (form.target && form.target !== '_self') ||
+            sender?.matches('[formmethod],[formtarget],[formaction]') ||
+            !pageURL(form.action)) return;
+        const onData = e => {
+          if (allowed(e.formData) && form.method === 'get' && pageURL(form.action)) {
+            embed(e.formData);
+          }
+        };
+        form.addEventListener('formdata', onData, {once:true});
+        setTimeout(() => form.removeEventListener('formdata', onData), 0);
+      });
+    })();
+    ''';
+  }
 
   // Chỉ giao đường dẫn tải công khai của Trung tâm cho trình duyệt.
   // Không chuyển cookie, vé đăng nhập hay tham số không thuộc danh mục.
