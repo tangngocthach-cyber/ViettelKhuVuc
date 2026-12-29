@@ -1,3 +1,4 @@
+import '../widgets/site_map_list.dart';
 import '../widgets/studio_icon.dart';
 import 'qr_scanner_screen.dart';
 
@@ -97,6 +98,19 @@ class TrangChuTab extends StatelessWidget {
       ),
     ];
 
+    const muaSam = <GridModuleItem>[
+                    GridModuleItem(
+                      icon: Icons.shopping_cart_outlined,
+                      label: 'Giỏ hàng',
+                      url: '${AppConfig.baseUrl}/gio-hang.php',
+                    ),
+                    GridModuleItem(
+                      icon: Icons.shopping_bag_outlined,
+                      label: 'Đơn hàng & yêu thích',
+                      url: '${AppConfig.baseUrl}/tai-khoan.php',
+                    ),
+                      ];
+
     return Scaffold(
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -110,6 +124,35 @@ class TrangChuTab extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 children: [
                   const _DauTrangChu(),
+                  Card(
+                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: ExpansionTile(
+                      leading: const Icon(Icons.account_tree_outlined),
+                      title: const Text('Sơ đồ trang chủ'),
+                      subtitle: const Text('Xem chức năng theo nhóm'),
+                      children: [
+                        SiteMapSection(title: 'Sản phẩm & Dịch vụ', items: products),
+                        SiteMapSection(title: 'Thông tin chung', items: thongTinChung),
+                        SiteMapSection(title: 'Mua sắm', items: muaSam),
+                        SiteMapSection(title: 'Cộng đồng & Ưu đãi', items: congDong),
+                        ListTile(
+                          leading: const Icon(Icons.menu_book_outlined),
+                          title: const Text('Hướng dẫn sơ đồ trang'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => const WebViewScreen(
+                              url: '${AppConfig.baseUrl}/huong-dan/so-do-trang/index.html?app=1',
+                              title: 'Hướng dẫn sơ đồ trang',
+                            ),
+                          )),
+                        ),
+                        const ListTile(
+                          leading: Icon(Icons.info_outline),
+                          title: Text('Cộng đồng, Chat và Tài khoản nằm ở thanh điều hướng chính.'),
+                        ),
+                      ],
+                    ),
+                  ),
                   if (hienBangTin)
                     LoiVaoBangTin(openNews: openNews)
                   else if (onRetryNews != null)
@@ -135,18 +178,7 @@ class TrangChuTab extends StatelessWidget {
                       onTap: onRetryCatalog,
                     ),
                   const TieuDeNhom('Mua sắm'),
-                  const IconGridView(cuonRieng: false, items: [
-                    GridModuleItem(
-                      icon: Icons.shopping_cart_outlined,
-                      label: 'Giỏ hàng',
-                      url: '${AppConfig.baseUrl}/gio-hang.php',
-                    ),
-                    GridModuleItem(
-                      icon: Icons.shopping_bag_outlined,
-                      label: 'Đơn hàng & yêu thích',
-                      url: '${AppConfig.baseUrl}/tai-khoan.php',
-                    ),
-                  ]),
+                  const IconGridView(cuonRieng: false, items: muaSam),
                   const TieuDeNhom('Cộng đồng & Ưu đãi'),
                   IconGridView(items: congDong, cuonRieng: false),
                   const TieuDeNhom('Thông tin chung'),
