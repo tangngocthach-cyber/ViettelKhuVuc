@@ -171,3 +171,17 @@ WizardUninstalling=Đang gỡ cài đặt
 StatusUninstalling=Đang gỡ %1...
 ShutdownBlockReasonInstallingApp=Đang cài %1.
 ShutdownBlockReasonUninstallingApp=Đang gỡ %1.
+
+[CustomMessages]
+NameAndVersion=%1 phiên bản %2
+AdditionalIcons=Lối tắt:
+CreateDesktopIcon=Tạo biểu tượng trên màn hình nền
+CreateQuickLaunchIcon=Tạo biểu tượng ở thanh khởi chạy nhanh
+ProgramOnTheWeb=Trang web của %1
+UninstallProgram=Gỡ cài đặt %1
+LaunchProgram=Mở %1
+AssocFileExtension=Mở tệp %2 bằng %1
+AssocingFileExtension=Đang liên kết %1 với tệp %2...
+AutoStartProgramGroupDescription=Khởi động cùng Windows:
+AutoStartProgram=Tự mở %1 khi khởi động
+AddonHostProgramNotFound=Không tìm thấy %1 trong thư mục đã chọn.%n%nBạn vẫn muốn tiếp tục?
