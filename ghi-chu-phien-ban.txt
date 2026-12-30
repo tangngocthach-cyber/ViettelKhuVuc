@@ -1,2 +1,3 @@
-Thêm màn Chẩn đoán và sửa lỗi an toàn trong mục Tài khoản.
-Bộ cài Windows mới: tiếng Việt, giao diện hiện đại, cài đè lên bản đang dùng.
+Giữ đăng nhập lâu dài: phiên hết hạn thì tự đăng nhập lại, Chat không bị ngắt.
+Chat: nút @Chat nổi bật, thả cảm xúc ngay khi nhấn giữ, Xóa ở phía tôi.
+Thông tin nhóm: tìm tin nhắn, ảnh và tệp, gọi thoại, video, hẹn họp, đổi hình nền, thẻ thành viên.
