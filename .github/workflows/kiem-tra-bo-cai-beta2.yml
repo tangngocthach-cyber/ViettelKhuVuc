@@ -1,0 +1,43 @@
+name: Kiểm tra bộ cài Pro beta.2
+on:
+  push:
+    branches: [kiem-tra-bo-cai-pro-20261230]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /beta2.sha256
+      - name: Kiểm tra toàn vẹn, cấu trúc và chữ ký macOS
+        run: |
+          set -euo pipefail
+          status=0
+          while read -r sum file; do
+            if [[ "$RUNNER_OS" == macOS && "$file" != *macOS* ]]; then continue; fi
+            curl -fLsS --proto '=https' --retry 2 --max-time 50 "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/0dd20c161b5bf05d368c5f22b4f13573916d41d3/phan-mem/tep/$file" -o "$file"
+            echo "$sum  $file" | shasum -a 256 -c -
+            case "$file" in
+              *.deb) dpkg-deb -f "$file" Package Version Architecture ;;
+              *.tar.gz) tar -tzf "$file" >/dev/null ;;
+              *.zip) unzip -tq "$file" ;;
+            esac
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              ditto -x -k "$file" "${file%.zip}"
+              app=$(find "${file%.zip}" -name '*.app' -prune -print | head -1)
+              [[ -n "$app" ]] || { echo "Thiếu .app trong $file"; status=1; continue; }
+              codesign --verify --deep --strict --verbose=2 "$app" </dev/null || status=1
+              spctl --assess --type execute --verbose=2 "$app" </dev/null || status=1
+            fi
+          done < beta2.sha256
+          test "$(wc -l < beta2.sha256)" -eq 12
+          exit "$status"
