@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "android_thach": [
+    {
+      "file": "AndroidThach-2.0.5-Windows-x64.exe",
+      "sha256": "72c70be846cf29a98e6eb02502f5f8ab2aadb19710451f91d5e9e05877e107fd",
+      "url": "https://github.com/tangngocthach-cyber/ViettelKhuVuc/releases/download/android-thach-2.0.5-windows/AndroidThach-2.0.5-Windows-x64.exe"
+    },
+    {
+      "file": "AndroidThach-2.0.5-Linux-x64.tar.xz",
+      "sha256": "e9b72142046a78c1c15f6483d7205c3f1622dc77518e99113f8e9039cdc448da",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/873362fff550e16ef1d0fb3d2988412fdef9216b/phan-mem/android-thach/AndroidThach-2.0.5-Linux-x64.tar.xz"
+    },
+    {
+      "file": "AndroidThach-2.0.5-Ubuntu-amd64.deb",
+      "sha256": "d67409accd89dfb6dcd83ef541e8976411d62d85f2b8a168c0757b60b551ae3d",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/873362fff550e16ef1d0fb3d2988412fdef9216b/phan-mem/android-thach/AndroidThach-2.0.5-Ubuntu-amd64.deb"
+    },
+    {
+      "file": "AndroidThach-2.0.5-macOS-AppleSilicon.zip",
+      "sha256": "a7b32a1346f13d2874d5908156b5e3053f8595beff329f69581fe1d581e7ac2c",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/873362fff550e16ef1d0fb3d2988412fdef9216b/phan-mem/android-thach/AndroidThach-2.0.5-macOS-AppleSilicon.zip"
+    },
+    {
+      "file": "AndroidThach-2.0.5-macOS-Intel.zip",
+      "sha256": "d5c1ba4a78387689823a89d336b2042c3e46677dd028210d393acae53888b187",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/873362fff550e16ef1d0fb3d2988412fdef9216b/phan-mem/android-thach/AndroidThach-2.0.5-macOS-Intel.zip"
+    },
+    {
+      "file": "AndroidThach-2.0.4.apk",
+      "sha256": "ed2380aae49146f4a17486a093ff3924df7f204876279bfe89d6be0d70808c78",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/873362fff550e16ef1d0fb3d2988412fdef9216b/phan-mem/android-thach/AndroidThach-2.0.4.apk"
+    }
+  ],
+  "pro": [
+    {
+      "name": "Thạch Link Pro · Windows x64",
+      "file": "ThachLinkPro-1.0.0-beta.2-Windows-x64-Setup.exe",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/31d6c779881b92937fab30672c3692bd9de85d43/phan-mem/tep/ThachLinkPro-1.0.0-beta.2-Windows-x64-Setup.exe",
+      "sha256": null
+    },
+    {
+      "name": "Thạch Link Pro · Android",
+      "file": "ThachLinkPro-1.0.0-beta.2-Android.apk",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/31d6c779881b92937fab30672c3692bd9de85d43/phan-mem/tep/ThachLinkPro-1.0.0-beta.2-Android.apk",
+      "sha256": null
+    },
+    {
+      "name": "Thạch Media Pro · Windows x64",
+      "file": "ThachMediaPro-1.0.0-beta.2-Windows-x64-Setup.exe",
+      "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/31d6c779881b92937fab30672c3692bd9de85d43/phan-mem/tep/ThachMediaPro-1.0.0-beta.2-Windows-x64-Setup.exe",
+      "sha256": null
+    }
+  ],
+  "missing": [
+    "Thạch Link Pro · Linux, Ubuntu, macOS Intel, macOS Apple Silicon",
+    "Thạch Media Pro · Linux, Ubuntu, macOS Intel, macOS Apple Silicon, Android"
+  ]
+}

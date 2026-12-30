@@ -1,0 +1,1392 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-30",
+  "entries": [
+    {
+      "id": "m0",
+      "group": "Website",
+      "title": "Trung tâm phần mềm",
+      "url": "https://viettelkhuvuc.com/admin/phan-mem.php",
+      "steps": [
+        "Chọn hệ điều hành và kiến trúc phù hợp.",
+        "Đối chiếu phiên bản, nguồn tải và SHA-256 nếu có.",
+        "Tải bộ cài đúng thiết bị và đọc hướng dẫn đi kèm."
+      ]
+    },
+    {
+      "id": "m1",
+      "group": "Website",
+      "title": "Tổng quan",
+      "url": "https://viettelkhuvuc.com/admin/index.php",
+      "steps": [
+        "Chọn khoảng thời gian trên Tổng quan.",
+        "Xem các chỉ số và mở báo cáo chi tiết.",
+        "Đối chiếu kỳ so sánh trước khi đánh giá."
+      ]
+    },
+    {
+      "id": "m2",
+      "group": "Website",
+      "title": "Cập nhật Website tự động",
+      "url": "https://viettelkhuvuc.com/admin/cap-nhat-tu-dong.php",
+      "steps": [
+        "Kiểm tra phiên bản và gói cập nhật đang chờ.",
+        "Sao lưu theo quy trình quản trị trước khi cài.",
+        "Theo dõi kết quả cài đặt và kiểm tra lại website."
+      ]
+    },
+    {
+      "id": "m3",
+      "group": "Website",
+      "title": "Tin tức",
+      "url": "https://viettelkhuvuc.com/admin/news.php",
+      "steps": [
+        "Chọn bài viết hoặc tạo tin mới nếu có quyền.",
+        "Kiểm tra tiêu đề, ảnh và nội dung.",
+        "Xem trước rồi lưu trạng thái phù hợp."
+      ]
+    },
+    {
+      "id": "m4",
+      "group": "Điều hành KPI",
+      "title": "Dashboard KPI",
+      "url": "https://viettelkhuvuc.com/admin/kpi-vinh-hung.php",
+      "steps": [
+        "Chọn kỳ và khu vực cần theo dõi.",
+        "Đối chiếu chỉ tiêu với dữ liệu đã nhập.",
+        "Mở chi tiết để kiểm tra các chỉ tiêu còn thiếu."
+      ]
+    },
+    {
+      "id": "m5",
+      "group": "Điều hành KPI",
+      "title": "Khảo sát & trắc nghiệm",
+      "url": "https://viettelkhuvuc.com/admin/elearning.php",
+      "steps": [
+        "Chọn khảo sát hoặc bài trắc nghiệm cần quản lý.",
+        "Kiểm tra câu hỏi, thời lượng và đối tượng.",
+        "Xem kết quả sau khi người học hoàn thành."
+      ]
+    },
+    {
+      "id": "m6",
+      "group": "Điều hành KPI",
+      "title": "Biểu đồ thu cước",
+      "url": "https://viettelkhuvuc.com/admin/thu-cuoc-dashboard.php",
+      "steps": [
+        "Chọn kỳ và khu vực theo dõi.",
+        "Đọc biểu đồ và đối chiếu số liệu từng ngày.",
+        "Mở báo cáo nguồn khi có chênh lệch."
+      ]
+    },
+    {
+      "id": "m7",
+      "group": "Điều hành KPI",
+      "title": "Bảng tin điều hành",
+      "url": "https://viettelkhuvuc.com/admin/thu-cuoc-dashboard.php?bangtin=1",
+      "steps": [
+        "Mở Bảng tin điều hành theo quyền.",
+        "Chọn kỳ và chế độ trình chiếu phù hợp.",
+        "Kiểm tra nội dung, biểu đồ trước khi trình bày."
+      ]
+    },
+    {
+      "id": "m8",
+      "group": "Điều hành KPI",
+      "title": "Quản trị Bảng tin điều hành",
+      "url": "https://viettelkhuvuc.com/admin/bang-tin-cau-hinh.php",
+      "steps": [
+        "Kiểm tra cấu hình Bảng tin điều hành.",
+        "Đối chiếu quyền và nguồn dữ liệu được dùng.",
+        "Lưu thay đổi theo phạm vi được phép."
+      ]
+    },
+    {
+      "id": "m9",
+      "group": "Điều hành KPI",
+      "title": "KPI toàn khu vực (đầy đủ)",
+      "url": "https://viettelkhuvuc.com/admin/kpi-vinh-hung-full.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m10",
+      "group": "Điều hành KPI",
+      "title": "Giao việc hằng ngày",
+      "url": "https://viettelkhuvuc.com/admin/giao-viec.php",
+      "steps": [
+        "Chọn ngày và người nhận việc.",
+        "Nhập nội dung, thời hạn và yêu cầu kết quả.",
+        "Kiểm tra danh sách trước khi giao."
+      ]
+    },
+    {
+      "id": "m11",
+      "group": "Điều hành KPI",
+      "title": "Đánh giá tổng hợp ngày",
+      "url": "https://viettelkhuvuc.com/admin/giao-viec-danh-gia-ngay.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m12",
+      "group": "Điều hành KPI",
+      "title": "Checklist việc hằng ngày",
+      "url": "https://viettelkhuvuc.com/admin/checklist-hang-ngay.php",
+      "steps": [
+        "Chọn ngày cần theo dõi.",
+        "Đánh dấu trạng thái từng việc sau khi hoàn thành.",
+        "Kiểm tra lại các việc còn tồn."
+      ]
+    },
+    {
+      "id": "m13",
+      "group": "Điều hành KPI",
+      "title": "Kết quả thu cước",
+      "url": "https://viettelkhuvuc.com/admin/thu-cuoc.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m14",
+      "group": "Điều hành KPI",
+      "title": "Báo cáo công tác thu cước",
+      "url": "https://viettelkhuvuc.com/admin/thu-cuoc-danh-gia-ngay.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m15",
+      "group": "Điều hành KPI",
+      "title": "Quản lý bill & thông báo nợ",
+      "url": "https://viettelkhuvuc.com/admin/quan-tri-bill-cuoc.php",
+      "steps": [
+        "Tìm bill cước cần xử lý.",
+        "Đối chiếu người nhận, số tiền và trạng thái.",
+        "Kiểm tra thông báo trước khi gửi."
+      ]
+    },
+    {
+      "id": "m16",
+      "group": "Điều hành KPI",
+      "title": "Danh mục lý do chưa thu",
+      "url": "https://viettelkhuvuc.com/admin/bill-cuoc-ly-do.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m17",
+      "group": "Điều hành KPI",
+      "title": "Báo cáo lý do chưa thu",
+      "url": "https://viettelkhuvuc.com/admin/bao-cao-ly-do-chua-thu.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m18",
+      "group": "Điều hành KPI",
+      "title": "Nhập dữ liệu KPI",
+      "url": "https://viettelkhuvuc.com/admin/kpi-import.php",
+      "steps": [
+        "Chuẩn bị tệp đúng mẫu và kỳ báo cáo.",
+        "Kiểm tra bản xem trước và các lỗi dữ liệu.",
+        "Chỉ xác nhận nhập khi số liệu đã đối chiếu."
+      ]
+    },
+    {
+      "id": "m19",
+      "group": "Điều hành KPI",
+      "title": "Quản lý kho dữ liệu bán hàng",
+      "url": "https://viettelkhuvuc.com/admin/excel_warehouse.php",
+      "steps": [
+        "Chọn nguồn dữ liệu bán hàng và kỳ nhập.",
+        "Kiểm tra cấu trúc tệp và bản xem trước.",
+        "Đối chiếu kết quả sau khi nhập."
+      ]
+    },
+    {
+      "id": "m20",
+      "group": "Điều hành KPI",
+      "title": "Hồ sơ CNKD & tài khoản",
+      "url": "https://viettelkhuvuc.com/admin/cnkd-profiles.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m21",
+      "group": "Điều hành KPI",
+      "title": "KPI & giao việc của tôi",
+      "url": "https://viettelkhuvuc.com/dashboard-kpi.php",
+      "steps": [
+        "Mở KPI và việc được giao cho tài khoản.",
+        "Chọn ngày hoặc kỳ cần xem.",
+        "Mở từng nhiệm vụ để kiểm tra yêu cầu."
+      ]
+    },
+    {
+      "id": "m22",
+      "group": "Điều hành KPI",
+      "title": "Giao việc – xem tổng hợp",
+      "url": "https://viettelkhuvuc.com/giao-viec-tong-hop.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m23",
+      "group": "Điều hành KPI",
+      "title": "Nhập kết quả giao việc",
+      "url": "https://viettelkhuvuc.com/nhap-ket-qua.php",
+      "steps": [
+        "Chọn nhiệm vụ cần báo cáo.",
+        "Nhập kết quả và tài liệu chứng minh phù hợp.",
+        "Kiểm tra rồi lưu kết quả."
+      ]
+    },
+    {
+      "id": "m24",
+      "group": "Điều hành KPI",
+      "title": "Checklist hằng ngày",
+      "url": "https://viettelkhuvuc.com/checklist-hang-ngay.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m25",
+      "group": "Điều hành KPI",
+      "title": "Thu cước của tôi",
+      "url": "https://viettelkhuvuc.com/thu-cuoc-dashboard.php",
+      "steps": [
+        "Chọn ngày thu cước.",
+        "Đối chiếu danh sách khách hàng và trạng thái.",
+        "Kiểm tra các khoản chưa thu."
+      ]
+    },
+    {
+      "id": "m26",
+      "group": "Điều hành KPI",
+      "title": "Báo cáo thu cước theo ngày",
+      "url": "https://viettelkhuvuc.com/bao-cao-thu-cuoc.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m27",
+      "group": "Điều hành KPI",
+      "title": "Bill cước & thông báo nợ",
+      "url": "https://viettelkhuvuc.com/bill-cuoc.php",
+      "steps": [
+        "Tìm bill theo thông tin được phép sử dụng.",
+        "Kiểm tra số tiền và nội dung thông báo.",
+        "Chỉ gửi sau khi xác nhận đúng người nhận."
+      ]
+    },
+    {
+      "id": "m28",
+      "group": "Điều hành KPI",
+      "title": "In hóa đơn nhiệt 58mm",
+      "url": "https://viettelkhuvuc.com/in-nhiet.php",
+      "steps": [
+        "Chọn hóa đơn và máy in đã kết nối.",
+        "Kiểm tra khổ giấy trong hộp thoại in.",
+        "In thử một bản và kiểm tra lề, tỷ lệ, nội dung."
+      ]
+    },
+    {
+      "id": "m29",
+      "group": "Điều hành KPI",
+      "title": "Kho dữ liệu bán hàng",
+      "url": "https://viettelkhuvuc.com/kho-du-lieu-excel.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m30",
+      "group": "Điều hành KPI",
+      "title": "Tiện ích nội bộ",
+      "url": "https://viettelkhuvuc.com/tien-ich-noi-bo.php",
+      "steps": [
+        "Chọn kỳ báo cáo hoặc ngày làm việc phù hợp.",
+        "Kiểm tra khu vực, nhân sự và dữ liệu nguồn theo quyền được cấp.",
+        "Đối chiếu kết quả trước khi xuất hoặc cập nhật."
+      ]
+    },
+    {
+      "id": "m31",
+      "group": "Khách hàng",
+      "title": "CRM khách hàng",
+      "url": "https://viettelkhuvuc.com/admin/crm.php",
+      "steps": [
+        "Tìm hồ sơ theo thông tin khách hàng.",
+        "Xem lịch sử và nhu cầu đã ghi nhận.",
+        "Cập nhật thông tin theo quyền và kiểm tra lại."
+      ]
+    },
+    {
+      "id": "m32",
+      "group": "Khách hàng",
+      "title": "Tài khoản khách hàng",
+      "url": "https://viettelkhuvuc.com/admin/customers.php",
+      "steps": [
+        "Tìm khách hàng theo thông tin được phép sử dụng.",
+        "Mở hồ sơ và kiểm tra trạng thái, lịch sử liên quan.",
+        "Lưu thay đổi sau khi đối chiếu thông tin."
+      ]
+    },
+    {
+      "id": "m33",
+      "group": "Khách hàng",
+      "title": "Phân quyền Bảng tin điều hành",
+      "url": "https://viettelkhuvuc.com/admin/bang-tin-phan-quyen.php",
+      "steps": [
+        "Tìm khách hàng theo thông tin được phép sử dụng.",
+        "Mở hồ sơ và kiểm tra trạng thái, lịch sử liên quan.",
+        "Lưu thay đổi sau khi đối chiếu thông tin."
+      ]
+    },
+    {
+      "id": "m34",
+      "group": "Khách hàng",
+      "title": "Phân quyền truy cập",
+      "url": "https://viettelkhuvuc.com/admin/customer_permissions.php",
+      "steps": [
+        "Tìm khách hàng theo thông tin được phép sử dụng.",
+        "Mở hồ sơ và kiểm tra trạng thái, lịch sử liên quan.",
+        "Lưu thay đổi sau khi đối chiếu thông tin."
+      ]
+    },
+    {
+      "id": "m35",
+      "group": "Khách hàng",
+      "title": "Quản lý khảo sát khách hàng",
+      "url": "https://viettelkhuvuc.com/admin/khao-sat-danh-sach.php",
+      "steps": [
+        "Chọn khảo sát cần quản lý.",
+        "Kiểm tra câu hỏi và nhóm đối tượng.",
+        "Đối chiếu kết quả trong báo cáo khảo sát."
+      ]
+    },
+    {
+      "id": "m36",
+      "group": "Khách hàng",
+      "title": "Báo cáo phân tích khảo sát",
+      "url": "https://viettelkhuvuc.com/admin/bao-cao-khao-sat.php",
+      "steps": [
+        "Tìm khách hàng theo thông tin được phép sử dụng.",
+        "Mở hồ sơ và kiểm tra trạng thái, lịch sử liên quan.",
+        "Lưu thay đổi sau khi đối chiếu thông tin."
+      ]
+    },
+    {
+      "id": "m37",
+      "group": "Khách hàng",
+      "title": "CRM của tôi",
+      "url": "https://viettelkhuvuc.com/crm-cua-toi.php",
+      "steps": [
+        "Tìm khách hàng theo thông tin được phép sử dụng.",
+        "Mở hồ sơ và kiểm tra trạng thái, lịch sử liên quan.",
+        "Lưu thay đổi sau khi đối chiếu thông tin."
+      ]
+    },
+    {
+      "id": "m38",
+      "group": "Khách hàng",
+      "title": "Khảo sát khách hàng",
+      "url": "https://viettelkhuvuc.com/khao-sat.php",
+      "steps": [
+        "Mở khảo sát được phân công.",
+        "Điền câu trả lời theo tình hình thực tế.",
+        "Kiểm tra trước khi gửi."
+      ]
+    },
+    {
+      "id": "m39",
+      "group": "Bán hàng và kho",
+      "title": "Đơn hàng",
+      "url": "https://viettelkhuvuc.com/admin/orders.php",
+      "steps": [
+        "Tìm đơn theo trạng thái hoặc thông tin nhận diện.",
+        "Kiểm tra chi tiết đơn và sản phẩm.",
+        "Cập nhật trạng thái theo quyền được cấp."
+      ]
+    },
+    {
+      "id": "m40",
+      "group": "Bán hàng và kho",
+      "title": "Sản phẩm / Dịch vụ",
+      "url": "https://viettelkhuvuc.com/admin/products.php",
+      "steps": [
+        "Tìm sản phẩm hoặc dịch vụ cần quản lý.",
+        "Kiểm tra tên, danh mục và trạng thái hiển thị.",
+        "Xem lại trang sản phẩm sau khi lưu."
+      ]
+    },
+    {
+      "id": "m41",
+      "group": "Bán hàng và kho",
+      "title": "Kho hàng",
+      "url": "https://viettelkhuvuc.com/admin/inventory.php",
+      "steps": [
+        "Chọn kho và mặt hàng cần kiểm tra.",
+        "Đối chiếu số lượng với chứng từ.",
+        "Kiểm tra lịch sử nhập xuất sau khi cập nhật."
+      ]
+    },
+    {
+      "id": "m42",
+      "group": "Bán hàng và kho",
+      "title": "Báo cáo kho hàng",
+      "url": "https://viettelkhuvuc.com/admin/inventory_reports.php",
+      "steps": [
+        "Chọn khoảng thời gian và kho.",
+        "Đối chiếu tồn đầu, nhập, xuất và tồn cuối.",
+        "Kiểm tra báo cáo trước khi xuất."
+      ]
+    },
+    {
+      "id": "m43",
+      "group": "Bán hàng và kho",
+      "title": "Lịch sử nhập / xuất kho",
+      "url": "https://viettelkhuvuc.com/admin/inventory_logs.php",
+      "steps": [
+        "Chọn kỳ cần tra cứu.",
+        "Lọc theo mặt hàng hoặc kho nếu có.",
+        "Đối chiếu từng giao dịch với chứng từ."
+      ]
+    },
+    {
+      "id": "m44",
+      "group": "Bán hàng và kho",
+      "title": "Số thuê bao SIM",
+      "url": "https://viettelkhuvuc.com/admin/phone_numbers.php",
+      "steps": [
+        "Chọn sản phẩm, đơn hàng hoặc kho cần xử lý.",
+        "Đối chiếu số lượng, trạng thái và chứng từ liên quan.",
+        "Xác nhận thao tác và kiểm tra lịch sử phát sinh."
+      ]
+    },
+    {
+      "id": "m45",
+      "group": "Bán hàng và kho",
+      "title": "Đầu số Viettel",
+      "url": "https://viettelkhuvuc.com/admin/phone_prefixes.php",
+      "steps": [
+        "Chọn sản phẩm, đơn hàng hoặc kho cần xử lý.",
+        "Đối chiếu số lượng, trạng thái và chứng từ liên quan.",
+        "Xác nhận thao tác và kiểm tra lịch sử phát sinh."
+      ]
+    },
+    {
+      "id": "m46",
+      "group": "Bán hàng và kho",
+      "title": "Mã giảm giá",
+      "url": "https://viettelkhuvuc.com/admin/coupons.php",
+      "steps": [
+        "Chọn sản phẩm, đơn hàng hoặc kho cần xử lý.",
+        "Đối chiếu số lượng, trạng thái và chứng từ liên quan.",
+        "Xác nhận thao tác và kiểm tra lịch sử phát sinh."
+      ]
+    },
+    {
+      "id": "m47",
+      "group": "Hạ tầng",
+      "title": "Quản lý hộp cáp GPON",
+      "url": "https://viettelkhuvuc.com/admin/ban-do-hop-cap.php",
+      "steps": [
+        "Tìm hộp cáp theo khu vực.",
+        "Kiểm tra tọa độ và thông số hộp.",
+        "Mở bản đồ hoặc chỉ đường khi cần."
+      ]
+    },
+    {
+      "id": "m48",
+      "group": "Hạ tầng",
+      "title": "Bản đồ số khách hàng",
+      "url": "https://viettelkhuvuc.com/admin/ban-do-khach-hang.php",
+      "steps": [
+        "Chọn khu vực và lớp dữ liệu.",
+        "Mở điểm khách hàng để xem thông tin được cấp quyền.",
+        "Đối chiếu tọa độ trước khi sử dụng."
+      ]
+    },
+    {
+      "id": "m49",
+      "group": "Hạ tầng",
+      "title": "Đề xuất chấm tủ",
+      "url": "https://viettelkhuvuc.com/admin/cham-tu.php",
+      "steps": [
+        "Chọn vị trí tủ trên bản đồ và kiểm tra tọa độ.",
+        "Đính kèm ảnh rõ nét, đúng tủ và xem trước ảnh.",
+        "Gửi đề xuất và kiểm tra trạng thái xử lý."
+      ]
+    },
+    {
+      "id": "m50",
+      "group": "Hạ tầng",
+      "title": "Bản đồ chấm tủ đề xuất",
+      "url": "https://viettelkhuvuc.com/admin/ban-do-cham-tu.php",
+      "steps": [
+        "Chọn khu vực có đề xuất.",
+        "Mở điểm để xem thông tin, ảnh và trạng thái.",
+        "Đối chiếu trước khi duyệt theo quyền."
+      ]
+    },
+    {
+      "id": "m51",
+      "group": "Hạ tầng",
+      "title": "Bản đồ khách hàng",
+      "url": "https://viettelkhuvuc.com/ban-do-khach-hang.php",
+      "steps": [
+        "Chọn khu vực hoặc tìm đối tượng trên bản đồ.",
+        "Kiểm tra vị trí, tọa độ và thông tin hiển thị.",
+        "Với đề xuất chấm tủ, kiểm tra ảnh và vị trí trước khi gửi hoặc duyệt."
+      ]
+    },
+    {
+      "id": "m52",
+      "group": "Hạ tầng",
+      "title": "Bản đồ hộp cáp GPON",
+      "url": "https://viettelkhuvuc.com/ban-do-hop-cap.php",
+      "steps": [
+        "Chọn khu vực hoặc tìm đối tượng trên bản đồ.",
+        "Kiểm tra vị trí, tọa độ và thông tin hiển thị.",
+        "Với đề xuất chấm tủ, kiểm tra ảnh và vị trí trước khi gửi hoặc duyệt."
+      ]
+    },
+    {
+      "id": "m53",
+      "group": "Hạ tầng",
+      "title": "Bản đồ chấm tủ",
+      "url": "https://viettelkhuvuc.com/ban-do-cham-tu.php",
+      "steps": [
+        "Lọc khu vực và tìm tủ cần xem.",
+        "Mở điểm trên bản đồ để kiểm tra tọa độ và ảnh.",
+        "Đối chiếu trạng thái đề xuất trước khi thao tác."
+      ]
+    },
+    {
+      "id": "m54",
+      "group": "Đào tạo",
+      "title": "Quản lý khóa học",
+      "url": "https://viettelkhuvuc.com/admin/courses.php",
+      "steps": [
+        "Chọn khóa học cần quản lý.",
+        "Kiểm tra nội dung, tài liệu và đối tượng.",
+        "Xem trạng thái sau khi lưu."
+      ]
+    },
+    {
+      "id": "m55",
+      "group": "Đào tạo",
+      "title": "Mẫu chứng chỉ",
+      "url": "https://viettelkhuvuc.com/admin/certificate_templates.php",
+      "steps": [
+        "Chọn mẫu chứng chỉ phù hợp.",
+        "Kiểm tra nội dung, tên và bố cục xem trước.",
+        "Lưu mẫu theo quyền được cấp."
+      ]
+    },
+    {
+      "id": "m56",
+      "group": "Đào tạo",
+      "title": "Chứng chỉ đã cấp",
+      "url": "https://viettelkhuvuc.com/admin/certificates.php",
+      "steps": [
+        "Chọn khóa học, bài thi hoặc tài liệu cần sử dụng.",
+        "Kiểm tra nội dung và quyền truy cập trước khi bắt đầu.",
+        "Xem kết quả hoặc lịch sử học tập sau khi hoàn tất."
+      ]
+    },
+    {
+      "id": "m57",
+      "group": "Đào tạo",
+      "title": "Báo cáo kết quả thi",
+      "url": "https://viettelkhuvuc.com/admin/quiz_reports.php",
+      "steps": [
+        "Chọn kỳ thi và phạm vi học viên.",
+        "Đối chiếu điểm với kết quả bài thi.",
+        "Xuất báo cáo khi đã kiểm tra."
+      ]
+    },
+    {
+      "id": "m58",
+      "group": "Đào tạo",
+      "title": "Quản lý thư viện tài liệu",
+      "url": "https://viettelkhuvuc.com/admin/documents.php",
+      "steps": [
+        "Chọn khóa học, bài thi hoặc tài liệu cần sử dụng.",
+        "Kiểm tra nội dung và quyền truy cập trước khi bắt đầu.",
+        "Xem kết quả hoặc lịch sử học tập sau khi hoàn tất."
+      ]
+    },
+    {
+      "id": "m59",
+      "group": "Đào tạo",
+      "title": "Báo cáo lượt tải tài liệu",
+      "url": "https://viettelkhuvuc.com/admin/document_reports.php",
+      "steps": [
+        "Chọn khóa học, bài thi hoặc tài liệu cần sử dụng.",
+        "Kiểm tra nội dung và quyền truy cập trước khi bắt đầu.",
+        "Xem kết quả hoặc lịch sử học tập sau khi hoàn tất."
+      ]
+    },
+    {
+      "id": "m60",
+      "group": "Đào tạo",
+      "title": "E-Learning · Phòng thi",
+      "url": "https://viettelkhuvuc.com/e-hoc.php",
+      "steps": [
+        "Chọn bài học hoặc phòng thi.",
+        "Đọc hướng dẫn và thời gian thực hiện.",
+        "Nộp bài rồi kiểm tra kết quả."
+      ]
+    },
+    {
+      "id": "m61",
+      "group": "Đào tạo",
+      "title": "Khóa học trực tuyến",
+      "url": "https://viettelkhuvuc.com/khoa-hoc.php",
+      "steps": [
+        "Chọn khóa học, bài thi hoặc tài liệu cần sử dụng.",
+        "Kiểm tra nội dung và quyền truy cập trước khi bắt đầu.",
+        "Xem kết quả hoặc lịch sử học tập sau khi hoàn tất."
+      ]
+    },
+    {
+      "id": "m62",
+      "group": "Đào tạo",
+      "title": "Thư viện tài liệu",
+      "url": "https://viettelkhuvuc.com/e-tai-lieu.php",
+      "steps": [
+        "Tìm tài liệu theo tên hoặc chủ đề.",
+        "Mở bản xem trước nếu có.",
+        "Tải tài liệu được cấp quyền và kiểm tra tệp."
+      ]
+    },
+    {
+      "id": "m63",
+      "group": "Đào tạo",
+      "title": "Lịch sử học tập",
+      "url": "https://viettelkhuvuc.com/lich-su-hoc-tap.php",
+      "steps": [
+        "Chọn khóa học, bài thi hoặc tài liệu cần sử dụng.",
+        "Kiểm tra nội dung và quyền truy cập trước khi bắt đầu.",
+        "Xem kết quả hoặc lịch sử học tập sau khi hoàn tất."
+      ]
+    },
+    {
+      "id": "m64",
+      "group": "Đào tạo",
+      "title": "Chứng chỉ của tôi",
+      "url": "https://viettelkhuvuc.com/chung-chi-cua-toi.php",
+      "steps": [
+        "Chọn khóa học, bài thi hoặc tài liệu cần sử dụng.",
+        "Kiểm tra nội dung và quyền truy cập trước khi bắt đầu.",
+        "Xem kết quả hoặc lịch sử học tập sau khi hoàn tất."
+      ]
+    },
+    {
+      "id": "m65",
+      "group": "Website",
+      "title": "Bài viết Chính sách",
+      "url": "https://viettelkhuvuc.com/admin/policies.php",
+      "steps": [
+        "Chọn bài chính sách cần chỉnh sửa.",
+        "Kiểm tra nội dung, thời gian và trạng thái.",
+        "Xem trang hiển thị sau khi lưu."
+      ]
+    },
+    {
+      "id": "m66",
+      "group": "Website",
+      "title": "Danh mục",
+      "url": "https://viettelkhuvuc.com/admin/categories.php",
+      "steps": [
+        "Mở mục và chọn bản ghi cần xem hoặc chỉnh sửa.",
+        "Kiểm tra nội dung, trạng thái hiển thị và đường dẫn trước khi lưu.",
+        "Mở trang tương ứng để xác nhận kết quả."
+      ]
+    },
+    {
+      "id": "m67",
+      "group": "Website",
+      "title": "Trang tĩnh",
+      "url": "https://viettelkhuvuc.com/admin/pages.php",
+      "steps": [
+        "Mở mục và chọn bản ghi cần xem hoặc chỉnh sửa.",
+        "Kiểm tra nội dung, trạng thái hiển thị và đường dẫn trước khi lưu.",
+        "Mở trang tương ứng để xác nhận kết quả."
+      ]
+    },
+    {
+      "id": "m68",
+      "group": "Website",
+      "title": "Banner / Slider",
+      "url": "https://viettelkhuvuc.com/admin/sliders.php",
+      "steps": [
+        "Chọn banner cần quản lý.",
+        "Kiểm tra tỷ lệ ảnh và liên kết đích.",
+        "Xem trên máy tính và điện thoại sau khi lưu."
+      ]
+    },
+    {
+      "id": "m69",
+      "group": "Website",
+      "title": "Menu website",
+      "url": "https://viettelkhuvuc.com/admin/menu.php",
+      "steps": [
+        "Chọn vị trí menu cần chỉnh.",
+        "Kiểm tra tên, thứ tự và đường dẫn.",
+        "Mở website để xác nhận menu hoạt động."
+      ]
+    },
+    {
+      "id": "m70",
+      "group": "Website",
+      "title": "Bình luận",
+      "url": "https://viettelkhuvuc.com/admin/comments.php",
+      "steps": [
+        "Mở mục và chọn bản ghi cần xem hoặc chỉnh sửa.",
+        "Kiểm tra nội dung, trạng thái hiển thị và đường dẫn trước khi lưu.",
+        "Mở trang tương ứng để xác nhận kết quả."
+      ]
+    },
+    {
+      "id": "m71",
+      "group": "Website",
+      "title": "Quản lý diễn đàn",
+      "url": "https://viettelkhuvuc.com/admin/forum_topics.php",
+      "steps": [
+        "Chọn chủ đề cần quản lý.",
+        "Kiểm tra nội dung và chuyên mục.",
+        "Lưu trạng thái theo quyền được cấp."
+      ]
+    },
+    {
+      "id": "m72",
+      "group": "Website",
+      "title": "Chuyên mục diễn đàn",
+      "url": "https://viettelkhuvuc.com/admin/forum_categories.php",
+      "steps": [
+        "Mở mục và chọn bản ghi cần xem hoặc chỉnh sửa.",
+        "Kiểm tra nội dung, trạng thái hiển thị và đường dẫn trước khi lưu.",
+        "Mở trang tương ứng để xác nhận kết quả."
+      ]
+    },
+    {
+      "id": "m73",
+      "group": "Website",
+      "title": "Diễn đàn",
+      "url": "https://viettelkhuvuc.com/dien-dan.php",
+      "steps": [
+        "Mở mục và chọn bản ghi cần xem hoặc chỉnh sửa.",
+        "Kiểm tra nội dung, trạng thái hiển thị và đường dẫn trước khi lưu.",
+        "Mở trang tương ứng để xác nhận kết quả."
+      ]
+    },
+    {
+      "id": "m74",
+      "group": "Games",
+      "title": "Trung tâm Games",
+      "url": "https://viettelkhuvuc.com/admin/games.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m75",
+      "group": "Games",
+      "title": "Quản lý quay số & bốc thăm",
+      "url": "https://viettelkhuvuc.com/admin/spin_campaigns.php",
+      "steps": [
+        "Chọn chương trình quay số hoặc bốc thăm.",
+        "Kiểm tra thời gian, quà và thể lệ.",
+        "Đối chiếu kết quả với lịch sử."
+      ]
+    },
+    {
+      "id": "m76",
+      "group": "Games",
+      "title": "Cấu hình vòng quay",
+      "url": "https://viettelkhuvuc.com/admin/spin_wheel.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m77",
+      "group": "Games",
+      "title": "Người trúng thưởng",
+      "url": "https://viettelkhuvuc.com/admin/spin_wheel_results.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m78",
+      "group": "Games",
+      "title": "Quà & tỉ lệ quay số",
+      "url": "https://viettelkhuvuc.com/quan-ly-quay-so.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m79",
+      "group": "Games",
+      "title": "Game thi đua Tammi",
+      "url": "https://viettelkhuvuc.com/quan-ly-game.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m80",
+      "group": "Games",
+      "title": "Quay số",
+      "url": "https://viettelkhuvuc.com/quay-so.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m81",
+      "group": "Games",
+      "title": "Bốc thăm trúng thưởng",
+      "url": "https://viettelkhuvuc.com/boc-tham.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m83",
+      "group": "Games",
+      "title": "Game VIP Hành Trình Tiến Hóa",
+      "url": "https://viettelkhuvuc.com/game-vip.php",
+      "steps": [
+        "Chọn chương trình phù hợp và kiểm tra thể lệ.",
+        "Quản trị viên kiểm tra cấu hình, thời gian và quyền trước khi thay đổi.",
+        "Đối chiếu kết quả hiển thị với lịch sử chương trình."
+      ]
+    },
+    {
+      "id": "m84",
+      "group": "Báo cáo và AI",
+      "title": "Trung tâm Báo cáo AI",
+      "url": "https://viettelkhuvuc.com/admin/bao-cao-ai.php",
+      "steps": [
+        "Chọn nguồn dữ liệu cho báo cáo.",
+        "Kiểm tra kỳ, bộ lọc và nội dung nhận định.",
+        "Đối chiếu số liệu với nguồn trước khi sử dụng."
+      ]
+    },
+    {
+      "id": "m85",
+      "group": "Báo cáo và AI",
+      "title": "Báo cáo & Xuất dữ liệu",
+      "url": "https://viettelkhuvuc.com/admin/reports.php",
+      "steps": [
+        "Chọn nguồn dữ liệu hoặc công cụ phù hợp với nhiệm vụ.",
+        "Chỉ cung cấp thông tin được phép xử lý và kiểm tra kết quả sinh ra.",
+        "Đối chiếu với nguồn gốc trước khi sử dụng báo cáo."
+      ]
+    },
+    {
+      "id": "m86",
+      "group": "Báo cáo và AI",
+      "title": "Báo cáo tổng hợp",
+      "url": "https://viettelkhuvuc.com/admin/bao-cao-tong-hop.php",
+      "steps": [
+        "Chọn nguồn dữ liệu hoặc công cụ phù hợp với nhiệm vụ.",
+        "Chỉ cung cấp thông tin được phép xử lý và kiểm tra kết quả sinh ra.",
+        "Đối chiếu với nguồn gốc trước khi sử dụng báo cáo."
+      ]
+    },
+    {
+      "id": "m87",
+      "group": "Báo cáo và AI",
+      "title": "Quản lý trợ lý KPI",
+      "url": "https://viettelkhuvuc.com/admin/ai-assistants.php",
+      "steps": [
+        "Chọn nguồn dữ liệu hoặc công cụ phù hợp với nhiệm vụ.",
+        "Chỉ cung cấp thông tin được phép xử lý và kiểm tra kết quả sinh ra.",
+        "Đối chiếu với nguồn gốc trước khi sử dụng báo cáo."
+      ]
+    },
+    {
+      "id": "m88",
+      "group": "Báo cáo và AI",
+      "title": "Cấu hình NotebookLM",
+      "url": "https://viettelkhuvuc.com/admin/notebooklm_config.php",
+      "steps": [
+        "Kiểm tra cấu hình kết nối theo quyền.",
+        "Chọn tài liệu được phép đưa vào NotebookLM.",
+        "Mở kết quả và đối chiếu nguồn."
+      ]
+    },
+    {
+      "id": "m89",
+      "group": "Báo cáo và AI",
+      "title": "Chatbot Hỏi Đáp",
+      "url": "https://viettelkhuvuc.com/admin/chatbot.php",
+      "steps": [
+        "Chọn nguồn dữ liệu hoặc công cụ phù hợp với nhiệm vụ.",
+        "Chỉ cung cấp thông tin được phép xử lý và kiểm tra kết quả sinh ra.",
+        "Đối chiếu với nguồn gốc trước khi sử dụng báo cáo."
+      ]
+    },
+    {
+      "id": "m90",
+      "group": "Báo cáo và AI",
+      "title": "Kho tri thức AI (RAG)",
+      "url": "https://viettelkhuvuc.com/admin/ai-kien-thuc.php",
+      "steps": [
+        "Chọn nguồn dữ liệu hoặc công cụ phù hợp với nhiệm vụ.",
+        "Chỉ cung cấp thông tin được phép xử lý và kiểm tra kết quả sinh ra.",
+        "Đối chiếu với nguồn gốc trước khi sử dụng báo cáo."
+      ]
+    },
+    {
+      "id": "m91",
+      "group": "Báo cáo và AI",
+      "title": "Trợ lý AI",
+      "url": "https://viettelkhuvuc.com/tro-ly-ai.php",
+      "steps": [
+        "Chọn trợ lý và nhập câu hỏi rõ ràng.",
+        "Tránh đưa dữ liệu nhạy cảm khi chưa được phép.",
+        "Kiểm tra câu trả lời với tài liệu nguồn."
+      ]
+    },
+    {
+      "id": "m92",
+      "group": "Báo cáo và AI",
+      "title": "Trợ lý NotebookLM",
+      "url": "https://viettelkhuvuc.com/tro-ly-notebooklm.php",
+      "steps": [
+        "Chọn nguồn dữ liệu hoặc công cụ phù hợp với nhiệm vụ.",
+        "Chỉ cung cấp thông tin được phép xử lý và kiểm tra kết quả sinh ra.",
+        "Đối chiếu với nguồn gốc trước khi sử dụng báo cáo."
+      ]
+    },
+    {
+      "id": "m93",
+      "group": "Công cụ",
+      "title": "Bộ công cụ xử lý File",
+      "url": "https://viettelkhuvuc.com/cong-cu-file.php",
+      "steps": [
+        "Chọn công cụ và chuẩn bị bản sao tệp đầu vào.",
+        "Chọn tùy chọn phù hợp, xem trước nếu có và thực hiện.",
+        "Tải kết quả, mở kiểm tra và giữ bản gốc."
+      ]
+    },
+    {
+      "id": "m94",
+      "group": "Công cụ",
+      "title": "Xóa logo ảnh & video",
+      "url": "https://viettelkhuvuc.com/cong-cu-xoa-logo.php",
+      "steps": [
+        "Chọn tệp ảnh hoặc video được phép chỉnh sửa.",
+        "Xác định vùng cần xử lý và xem trước.",
+        "Tải kết quả và giữ bản gốc."
+      ]
+    },
+    {
+      "id": "m95",
+      "group": "Công cụ",
+      "title": "Chỉnh ảnh hàng loạt",
+      "url": "https://viettelkhuvuc.com/cong-cu-chinh-anh.php",
+      "steps": [
+        "Chọn ảnh nguồn và kiểm tra định dạng.",
+        "Thiết lập chỉnh sửa hàng loạt và xem trước kết quả.",
+        "Tải ảnh đã xử lý và giữ bản gốc để đối chiếu."
+      ]
+    },
+    {
+      "id": "m96",
+      "group": "Công cụ",
+      "title": "Chuyển đổi định dạng",
+      "url": "https://viettelkhuvuc.com/cong-cu-chuyen-doi.php",
+      "steps": [
+        "Chọn tệp nguồn và định dạng đích.",
+        "Kiểm tra tùy chọn chuyển đổi.",
+        "Mở tệp kết quả để đối chiếu."
+      ]
+    },
+    {
+      "id": "m97",
+      "group": "Công cụ",
+      "title": "Nén PDF",
+      "url": "https://viettelkhuvuc.com/cong-cu-nen-pdf.php",
+      "steps": [
+        "Chọn PDF và kiểm tra số trang.",
+        "Chọn mức nén hoặc dung lượng mục tiêu nếu có.",
+        "Mở tệp kết quả để kiểm tra độ rõ và dung lượng."
+      ]
+    },
+    {
+      "id": "m98",
+      "group": "Công cụ",
+      "title": "AI Slide Studio",
+      "url": "https://viettelkhuvuc.com/cong-cu-slide.php",
+      "steps": [
+        "Chọn nội dung và bố cục trình chiếu.",
+        "Kiểm tra tỷ lệ, chữ và hình ảnh từng trang.",
+        "Xem thử trước khi xuất."
+      ]
+    },
+    {
+      "id": "m99",
+      "group": "Công cụ",
+      "title": "Điều khiển trình chiếu (điện thoại)",
+      "url": "https://viettelkhuvuc.com/cong-cu-trinh-chieu.php",
+      "steps": [
+        "Chọn công cụ và chuẩn bị bản sao tệp đầu vào.",
+        "Chọn tùy chọn phù hợp, xem trước nếu có và thực hiện.",
+        "Tải kết quả, mở kiểm tra và giữ bản gốc."
+      ]
+    },
+    {
+      "id": "m100",
+      "group": "Công cụ",
+      "title": "AI PDF Studio",
+      "url": "https://viettelkhuvuc.com/cong-cu-pdf.php",
+      "steps": [
+        "Chọn PDF cần xử lý.",
+        "Chọn thao tác và kiểm tra tùy chọn.",
+        "Mở kết quả để đối chiếu số trang và nội dung."
+      ]
+    },
+    {
+      "id": "m101",
+      "group": "Công cụ",
+      "title": "AI Scan Studio",
+      "url": "https://viettelkhuvuc.com/cong-cu-scan.php",
+      "steps": [
+        "Chọn ảnh hoặc bản quét nguồn.",
+        "Kiểm tra hướng trang và ngôn ngữ nhận dạng.",
+        "Đối chiếu văn bản nhận dạng với bản gốc."
+      ]
+    },
+    {
+      "id": "m102",
+      "group": "Công cụ",
+      "title": "Kho phông chữ",
+      "url": "https://viettelkhuvuc.com/cong-cu-phong.php",
+      "steps": [
+        "Chọn công cụ và chuẩn bị bản sao tệp đầu vào.",
+        "Chọn tùy chọn phù hợp, xem trước nếu có và thực hiện.",
+        "Tải kết quả, mở kiểm tra và giữ bản gốc."
+      ]
+    },
+    {
+      "id": "m103",
+      "group": "Công cụ",
+      "title": "Số thành chữ PRO",
+      "url": "https://viettelkhuvuc.com/cong-cu-so-thanh-chu.php",
+      "steps": [
+        "Nhập số cần chuyển thành chữ.",
+        "Kiểm tra đơn vị và cách đọc.",
+        "Sao chép kết quả sau khi đối chiếu."
+      ]
+    },
+    {
+      "id": "m104",
+      "group": "Công cụ",
+      "title": "Cấu hình công cụ & chi phí AI",
+      "url": "https://viettelkhuvuc.com/admin/cong-cu-file.php",
+      "steps": [
+        "Chọn công cụ và chuẩn bị bản sao tệp đầu vào.",
+        "Chọn tùy chọn phù hợp, xem trước nếu có và thực hiện.",
+        "Tải kết quả, mở kiểm tra và giữ bản gốc."
+      ]
+    },
+    {
+      "id": "m105",
+      "group": "Chat và ứng dụng",
+      "title": "Quản trị Chat & OA",
+      "url": "https://viettelkhuvuc.com/admin/chat-quan-tri.php",
+      "steps": [
+        "Chọn OA hoặc nhóm mà tài khoản được cấp quyền.",
+        "Kiểm tra người nhận và nội dung trước khi gửi.",
+        "Đối chiếu trạng thái gửi trong lịch sử."
+      ]
+    },
+    {
+      "id": "m106",
+      "group": "Chat và ứng dụng",
+      "title": "Tải Android Thạch",
+      "url": "https://viettelkhuvuc.com/tai-android-thach.php",
+      "steps": [
+        "Chọn bộ cài đúng hệ điều hành và kiến trúc.",
+        "Đọc cảnh báo chữ ký và đối chiếu SHA-256 nếu có.",
+        "Trên Windows, nếu hình đen, thử Mở tương thích trong trình quản lý máy ảo."
+      ]
+    },
+    {
+      "id": "m107",
+      "group": "Chat và ứng dụng",
+      "title": "Liên kết nội bộ",
+      "url": "https://viettelkhuvuc.com/admin/internal-links.php",
+      "steps": [
+        "Mở đúng mục ứng dụng hoặc cuộc trò chuyện theo quyền.",
+        "Kiểm tra thiết bị, phiên bản và nguồn bộ cài trước khi tải.",
+        "Với tin nhắn, xác nhận đúng người nhận trước khi gửi."
+      ]
+    },
+    {
+      "id": "m108",
+      "group": "Hệ thống",
+      "title": "Cấu hình & Bật/Tắt Module",
+      "url": "https://viettelkhuvuc.com/admin/settings.php",
+      "steps": [
+        "Mở mục quản trị bằng tài khoản được cấp quyền.",
+        "Kiểm tra phạm vi và tác động của cấu hình trước khi thay đổi.",
+        "Lưu theo quy trình và đối chiếu nhật ký hoặc trạng thái sau thao tác."
+      ]
+    },
+    {
+      "id": "m109",
+      "group": "Hệ thống",
+      "title": "Tài khoản quản trị & Phân quyền",
+      "url": "https://viettelkhuvuc.com/admin/admin_users.php",
+      "steps": [
+        "Chọn tài khoản quản trị theo quyền.",
+        "Kiểm tra phạm vi quyền trước khi thay đổi.",
+        "Đối chiếu trạng thái và nhật ký sau khi lưu."
+      ]
+    },
+    {
+      "id": "m110",
+      "group": "Hệ thống",
+      "title": "Nhật ký hệ thống",
+      "url": "https://viettelkhuvuc.com/admin/system_logs.php",
+      "steps": [
+        "Mở mục quản trị bằng tài khoản được cấp quyền.",
+        "Kiểm tra phạm vi và tác động của cấu hình trước khi thay đổi.",
+        "Lưu theo quy trình và đối chiếu nhật ký hoặc trạng thái sau thao tác."
+      ]
+    },
+    {
+      "id": "m111",
+      "group": "Hệ thống",
+      "title": "Sao lưu & Phục hồi",
+      "url": "https://viettelkhuvuc.com/admin/backup.php",
+      "steps": [
+        "Kiểm tra bản sao lưu gần nhất.",
+        "Chọn phạm vi sao lưu theo quy trình quản trị.",
+        "Chỉ phục hồi sau khi xác minh bản sao và tác động."
+      ]
+    },
+    {
+      "id": "m112",
+      "group": "Hệ thống",
+      "title": "Rà soát tệp",
+      "url": "https://viettelkhuvuc.com/admin/ra-soat-tep.php",
+      "steps": [
+        "Chọn phạm vi rà soát tệp.",
+        "Đọc kết quả và xác minh tệp liên quan.",
+        "Không xóa tệp đang sử dụng khi chưa kiểm tra."
+      ]
+    },
+    {
+      "id": "m113",
+      "group": "Hệ thống",
+      "title": "Rà soát menu & bảo mật",
+      "url": "https://viettelkhuvuc.com/admin/kiem-tra-menu.php",
+      "steps": [
+        "Kiểm tra kết quả rà soát menu và bảo mật.",
+        "Đối chiếu đường dẫn với quyền truy cập.",
+        "Ghi nhận lỗi và kiểm tra lại sau khi sửa."
+      ]
+    },
+    {
+      "id": "m117",
+      "group": "Hệ thống",
+      "title": "Nhóm và phân quyền (2)",
+      "url": "https://viettelkhuvuc.com/admin/chat-quan-tri.php?tab=nhom",
+      "steps": [
+        "Mở mục quản trị bằng tài khoản được cấp quyền.",
+        "Kiểm tra phạm vi và tác động của cấu hình trước khi thay đổi.",
+        "Lưu theo quy trình và đối chiếu nhật ký hoặc trạng thái sau thao tác."
+      ]
+    },
+    {
+      "id": "link-pro",
+      "group": "Chat và ứng dụng",
+      "title": "Thạch Link Pro",
+      "url": "https://viettelkhuvuc.com/admin/phan-mem.php",
+      "steps": [
+        "Chọn bộ Windows x64 nếu thiết bị phù hợp.",
+        "Kiểm tra nguồn tải, phiên bản và chữ ký trước khi cài.",
+        "Các bộ Linux, Ubuntu, macOS và APK đang chờ bộ cài được xác minh."
+      ]
+    },
+    {
+      "id": "media-pro",
+      "group": "Chat và ứng dụng",
+      "title": "Thạch Media Pro",
+      "url": "https://viettelkhuvuc.com/admin/phan-mem.php",
+      "steps": [
+        "Chọn bộ Windows x64 nếu thiết bị phù hợp.",
+        "Kiểm tra nguồn tải, phiên bản và chữ ký trước khi cài.",
+        "Các bộ Linux, Ubuntu, macOS và APK đang chờ bộ cài được xác minh."
+      ]
+    },
+    {
+      "id": "app0",
+      "group": "Ứng dụng di động",
+      "title": "Ghi chú cá nhân",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Tạo ghi chú mới và đặt tiêu đề.",
+        "Nhập nội dung cần lưu.",
+        "Mở lại ghi chú để kiểm tra."
+      ]
+    },
+    {
+      "id": "app1",
+      "group": "Ứng dụng di động",
+      "title": "Máy tính",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở máy tính trong ứng dụng.",
+        "Nhập phép tính và kiểm tra biểu thức.",
+        "Xem kết quả trước khi sao chép."
+      ]
+    },
+    {
+      "id": "app2",
+      "group": "Ứng dụng di động",
+      "title": "Quét mã QR",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở trình quét và cho phép camera nếu cần.",
+        "Đưa mã vào khung hoặc chọn ảnh mã.",
+        "Kiểm tra nội dung trước khi mở liên kết."
+      ]
+    },
+    {
+      "id": "app3",
+      "group": "Ứng dụng di động",
+      "title": "Đồng hồ bấm giờ",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở đồng hồ bấm giờ.",
+        "Bắt đầu và ghi mốc khi cần.",
+        "Dừng và đặt lại sau khi hoàn thành."
+      ]
+    },
+    {
+      "id": "app4",
+      "group": "Ứng dụng di động",
+      "title": "Đèn pin",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở công cụ đèn pin trên thiết bị hỗ trợ.",
+        "Bật đèn khi cần chiếu sáng.",
+        "Tắt đèn sau khi sử dụng."
+      ]
+    },
+    {
+      "id": "app5",
+      "group": "Ứng dụng di động",
+      "title": "La bàn",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở la bàn và kiểm tra quyền thiết bị.",
+        "Giữ điện thoại ổn định, tránh vật kim loại lớn.",
+        "Đọc hướng khi chỉ số ổn định."
+      ]
+    },
+    {
+      "id": "app6",
+      "group": "Ứng dụng di động",
+      "title": "Chat trên ứng dụng",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở Chat và chọn cuộc trò chuyện.",
+        "Kiểm tra người nhận trước khi gửi tin hoặc ảnh.",
+        "Mở lại cuộc trò chuyện để kiểm tra trạng thái."
+      ]
+    },
+    {
+      "id": "app7",
+      "group": "Ứng dụng di động",
+      "title": "Đọc PDF trên ứng dụng",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở tài liệu PDF được cấp quyền.",
+        "Dùng chế độ toàn màn hình hoặc xoay ngang nếu cần.",
+        "Thoát trình đọc để trở về giao diện trước."
+      ]
+    },
+    {
+      "id": "app8",
+      "group": "Ứng dụng di động",
+      "title": "Bản tin điều hành trên ứng dụng",
+      "url": "https://viettelkhuvuc.com/",
+      "steps": [
+        "Mở Bảng tin điều hành từ khu vực Công việc & KPI nếu có quyền.",
+        "Chọn kỳ và kiểm tra dữ liệu hiển thị.",
+        "Mở chế độ trình chiếu và kiểm tra bố cục."
+      ]
+    },
+    {
+      "id": "app9",
+      "group": "Ứng dụng di động",
+      "title": "Cập nhật ứng dụng Android",
+      "url": "https://viettelkhuvuc.com/tai-app.php",
+      "steps": [
+        "Khởi động ứng dụng khi có kết nối mạng.",
+        "Đọc thông báo phiên bản mới và chọn Tải & Cài đặt nếu phù hợp.",
+        "Xác nhận cài đặt của Android và kiểm tra phiên bản sau khi mở lại."
+      ]
+    }
+  ]
+}

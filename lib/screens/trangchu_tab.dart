@@ -54,6 +54,16 @@ class TrangChuTab extends StatelessWidget {
     ];
     final thongTinChung = [
       const GridModuleItem(
+        icon: Icons.menu_book_outlined,
+        label: 'Trung tâm Hướng dẫn',
+        url: '${AppConfig.baseUrl}/huong-dan/',
+      ),
+      const GridModuleItem(
+        icon: Icons.download_outlined,
+        label: 'Trung tâm phần mềm',
+        url: '${AppConfig.baseUrl}/huong-dan/phan-mem.html',
+      ),
+      const GridModuleItem(
         icon: Icons.article_outlined,
         label: 'Tin tức',
         url: AppConfig.urlTinTuc,

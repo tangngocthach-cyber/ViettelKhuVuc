@@ -1,0 +1,89 @@
+name: Trung tâm Hướng dẫn
+on:
+  workflow_dispatch:
+  push:
+    branches: [trung-tam-huong-dan-20261230]
+    paths:
+      - 'docs/guide-center/**'
+      - 'staging/guide-center/**'
+      - 'lib/screens/trangchu_tab.dart'
+      - '.github/workflows/guide-center.yml'
+permissions:
+  contents: read
+concurrency:
+  group: guide-center-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tạo và kiểm tra tài liệu
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-dejavu-core poppler-utils
+          python -m pip install reportlab==4.4.10
+          python docs/guide-center/test_catalog.py
+          python docs/guide-center/build.py --out "$RUNNER_TEMP/guide"
+          diff -u staging/guide-center/web/huong-dan/index.html "$RUNNER_TEMP/guide/index.html"
+          diff -u staging/guide-center/web/huong-dan/phan-mem.html "$RUNNER_TEMP/guide/phan-mem.html"
+          diff -u staging/guide-center/web/huong-dan/version.json "$RUNNER_TEMP/guide/version.json"
+          pdfinfo "$RUNNER_TEMP/guide/huong-dan-viettel-khu-vuc.pdf"
+          pdftotext "$RUNNER_TEMP/guide/huong-dan-viettel-khu-vuc.pdf" "$RUNNER_TEMP/guide.txt"
+          grep -q 'Viettel Khu Vực' "$RUNNER_TEMP/guide.txt"
+      - name: Đối chiếu bộ cài đã ghim
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 873362fff550e16ef1d0fb3d2988412fdef9216b
+          git fetch --no-tags --depth=1 origin 31d6c779881b92937fab30672c3692bd9de85d43
+          python docs/guide-center/audit.py > "$RUNNER_TEMP/audit.json"
+      - name: Đóng gói web và tài liệu
+        run: |
+          mkdir -p "$RUNNER_TEMP/package/admin" "$RUNNER_TEMP/package/huong-dan"
+          cp staging/guide-center/web/admin/huong-dan.php "$RUNNER_TEMP/package/admin/"
+          cp "$RUNNER_TEMP/guide/"* "$RUNNER_TEMP/package/huong-dan/"
+          cd "$RUNNER_TEMP"
+          zip -qr guide-center-web.zip package
+          sha256sum guide-center-web.zip > guide-center-web.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guide-center-web
+          path: |
+            ${{ runner.temp }}/guide-center-web.zip
+            ${{ runner.temp }}/guide-center-web.zip.sha256
+            ${{ runner.temp }}/audit.json
+          if-no-files-found: error
+  signatures:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        if: runner.os == 'Linux'
+      - name: Thu thập trạng thái chữ ký
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin 873362fff550e16ef1d0fb3d2988412fdef9216b
+          git fetch --no-tags --depth=1 origin 31d6c779881b92937fab30672c3692bd9de85d43
+          python docs/guide-center/signatures.py > signatures.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signatures-${{ matrix.os }}
+          path: signatures.json
+          if-no-files-found: error
