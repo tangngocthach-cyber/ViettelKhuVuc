@@ -1,0 +1,464 @@
+{
+ "viettel-khu-vuc": [
+  "Viettel Khu Vực",
+  "@VERSION@",
+  "Sổ tay truy cập, trang chủ, cộng đồng và công cụ",
+  [
+   [
+    "Bắt đầu và đăng nhập",
+    "Sử dụng đúng website, ứng dụng và tài khoản của mình.",
+    [
+     "Mở website viettelkhuvuc.com hoặc bản app đã được cơ quan xác nhận.",
+     "Kiểm tra phiên bản tại thông tin ứng dụng và ghi lại khi báo lỗi.",
+     "Đăng nhập bằng tài khoản được cấp. Hoàn tất các bước xác thực được yêu cầu.",
+     "Chỉ dùng các công cụ được cấp quyền. Nếu không thấy mục, liên hệ quản trị thay vì dùng tài khoản khác.",
+     "Đăng xuất khỏi thiết bị dùng chung."
+    ],
+    "Không lưu mật khẩu, mã OTP hay ảnh có dữ liệu nội bộ vào tài liệu hỗ trợ.",
+    "Kiểm tra bản app và các mục hiển thị theo tài khoản thử."
+   ],
+   [
+    "Trang chủ và dịch vụ",
+    "Tìm đúng sản phẩm, chính sách, tin tức, liên hệ và giỏ hàng.",
+    [
+     "Từ Trang chủ, chọn nhóm sản phẩm hoặc dịch vụ cần tra cứu.",
+     "Mở chi tiết, đọc điều kiện và chính sách đang có hiệu lực. Không suy ra giá từ ảnh cũ.",
+     "Dùng mục Tin tức, Chính sách, Liên hệ nếu cần.",
+     "Nếu giỏ hàng khả dụng, kiểm tra mặt hàng và thông tin trước khi gửi yêu cầu.",
+     "Khi trang web trong app bị thiếu CSS hoặc menu đè nội dung, cập nhật app, thử tải lại và báo URL lỗi."
+    ],
+    "Giá và thông tin sản phẩm có thể thay đổi. Không dùng ảnh sách làm căn cứ giá.",
+    "Tìm thông tin một dịch vụ không cần gửi đơn thật."
+   ],
+   [
+    "Cộng đồng và tìm công cụ",
+    "Tìm nhanh tiện ích, mở đúng mục theo quyền.",
+    [
+     "Chọn Cộng đồng. Dùng ô Tìm nhanh công cụ hoặc Tìm công cụ tùy vai trò.",
+     "Chọn nhóm Công việc/KPI, Đào tạo, Hạ tầng, Tiện ích nhanh hoặc công cụ được hiển thị.",
+     "Mở đúng module. Nếu là một trang web, dùng nút quay lại của app để trở về.",
+     "Nếu công cụ chưa có quyền, ghi tên công cụ và yêu cầu người quản trị xét cấp quyền.",
+     "Khi gặp lỗi hiển thị, chụp vùng lỗi đã che thông tin riêng."
+    ],
+    "Tên nhóm và thứ tự có thể thay đổi theo quyền. Không phải mọi tài khoản có tất cả mục.",
+    "Tìm E-Learning và Quét mã QR bằng ô tìm nhanh."
+   ],
+   [
+    "Tiện ích nhanh",
+    "Dùng các ứng dụng nhỏ trong nhóm Cộng đồng.",
+    [
+     "Quét mã QR: hướng camera vào mã, kiểm tra nội dung trước khi mở liên kết.",
+     "Máy tính: nhập phép tính và kiểm tra kết quả trước khi dùng trong nghiệp vụ.",
+     "Sổ ghi chú: ghi nội dung không nhạy cảm. Kiểm tra nơi lưu trước khi coi là đồng bộ.",
+     "Lịch Âm - Dương và Bấm giờ: chọn ngày hoặc bắt đầu/dừng bộ đếm.",
+     "Đèn pin, La bàn: chỉ dùng khi thiết bị có cảm biến/phần cứng phù hợp. Chấp nhận quyền cần thiết."
+    ],
+    "Không cấp quyền camera/vị trí cho mục không cần. La bàn không thay thế thiết bị đo chuyên dụng.",
+    "Quét QR mẫu đã biết, nhập phép tính và thử bấm giờ."
+   ],
+   [
+    "Tải phần mềm và nhận trợ giúp",
+    "Chọn đúng bản phát hành và kênh tài liệu.",
+    [
+     "Chọn Trang chủ → Thông tin chung → Trung tâm phần mềm. Android Thạch nằm trong danh sách phần mềm.",
+     "Chọn phần mềm và nền tảng, đọc trạng thái thử nghiệm, phiên bản, dung lượng và mã kiểm tra.",
+     "Chỉ chọn link tải đang được quản trị công khai. Không lấy tệp từ kho riêng nếu chưa được phép.",
+     "Để đọc sách, mở Trang chủ → Thông tin chung → Trung tâm Hướng dẫn. Có thể vào từ Cộng đồng → Tiện ích nhanh.",
+     "Ghi phiên bản và mô tả lỗi, tránh gửi ảnh có thông tin khách hàng."
+    ],
+    "Khi chưa thấy mục mới, xem mã bản cài và kiểm tra cập nhật. Giữ lại dữ liệu trước khi đổi thiết bị.",
+    "Tìm Android Thạch, phân biệt bản PC và APK."
+   ],
+   [
+    "Sơ đồ trang và tìm kiếm",
+    "Mở đúng chức năng theo quyền hiện có.",
+    [
+     "Trong Trang chủ hoặc Cộng đồng, mở Sơ đồ trang.",
+     "Gõ một từ ngắn như “camera”. Mở nhóm để xem mục khớp.",
+     "Chọn tên chức năng. Nếu trang yêu cầu đăng nhập, kiểm tra đúng tài khoản.",
+     "Xóa từ khóa để xem lại các nhóm. Dùng Hướng dẫn sơ đồ trang khi cần xem hình từng bước."
+    ],
+    "Một số mục phụ thuộc tài khoản hoặc đang tạm đóng. Không gửi thông tin đăng nhập để nhờ tìm thay.",
+    "Tìm Trung tâm phần mềm rồi quay lại danh sách."
+   ],
+   [
+    "Ảnh chấm tủ và thông tin thuê bao",
+    "Đọc thông tin đúng đối tượng trước khi ghi nhận.",
+    [
+     "Với tài khoản được cấp quyền, mở danh sách chấm tủ và chọn đúng mã tủ.",
+     "Chạm ảnh để xem. Nếu thấy Mở ảnh Google Drive, dùng tài khoản đã được cấp quyền xem tệp.",
+     "Nếu ảnh trống, đối chiếu mã tủ, đường truyền và quyền xem. Không đổi ảnh thành công khai.",
+     "Khi tra cứu thuê bao, đọc riêng Số HĐ và Mã HĐ. Nếu thiếu một trường, kiểm tra lại nguồn dữ liệu.",
+     "Đối chiếu đúng khách hàng và kỳ cước trước khi mở bản xem trước. Giữ khổ in của mẫu đã chọn."
+    ],
+    "Không chia sẻ ảnh, địa chỉ hoặc tọa độ khách hàng vào kênh công cộng.",
+    "Dùng dữ liệu thử để phân biệt trường còn trống với trường đã có mã."
+   ]
+  ]
+ ],
+ "android-thach": [
+  "Android Thạch",
+  "PC 2.0.5 · APK 2.0.4",
+  "Quản lý máy ảo Android và không gian công việc",
+  [
+   [
+    "Chọn đúng loại thiết bị",
+    "Phân biệt máy ảo trên máy tính và hồ sơ công việc trên điện thoại.",
+    [
+     "Trên máy tính, Android Thạch quản lý Android Emulator và ảnh hệ thống Google tải riêng.",
+     "Trên điện thoại Android 8 trở lên, APK tạo hồ sơ công việc. Ứng dụng trong hồ sơ có dữ liệu tách biệt với hồ sơ cá nhân.",
+     "Chọn PC nếu cần chạy một hệ điều hành khách. Chọn APK nếu cần không gian công việc trên cùng điện thoại.",
+     "Vào Trung tâm phần mềm, chọn đúng bộ cài và đọc phiên bản kèm mã SHA-256."
+    ],
+    "APK không chứa hệ điều hành khách, không phải máy ảo độc lập hoàn toàn. Bộ cài máy tính cũng không chứa ROM.",
+    "Giải thích sự khác nhau giữa máy ảo và hồ sơ công việc."
+   ],
+   [
+    "Cài đặt và chuẩn bị phần cứng",
+    "Chuẩn bị máy chạy Android Emulator ổn định trước khi tạo máy.",
+    [
+     "Windows x64: tải EXE, dừng tất cả máy đang chạy và chọn Thoát trước khi cập nhật. Cài cùng tài khoản Windows để giữ dữ liệu.",
+     "Ubuntu amd64: tải DEB đúng nền tảng. Linux khác dùng TAR.XZ, cần Python 3.10+ và Tk. MacOS: ZIP đúng kiến trúc, xem điều kiện Python/Tk.",
+     "Dành tối thiểu khuyến nghị 8 GB RAM, 25 GB trống cho SDK và máy đầu tiên. Mỗi máy thêm tài nguyên riêng.",
+     "Mở Chẩn đoán. Xác định đường dẫn SDK, ảnh hệ thống và tăng tốc. Nếu thiếu hãy cài phần còn thiếu theo hướng dẫn.",
+     "Trên Windows xem Task Manager → Performance → CPU → Virtualization. Nếu đã bật, kiểm tra Windows Hypervisor Platform. Trên Linux kiểm tra KVM."
+    ],
+    "Bộ cài chưa ký số thương mại. Xác minh nguồn và SHA-256. Không vô hiệu hóa bảo mật hệ thống.",
+    "Ghi lại RAM, dung lượng trống, trạng thái tăng tốc trước khi tạo máy."
+   ],
+   [
+    "Tạo máy đầu tiên",
+    "Tạo máy Android có cấu hình phù hợp, không cấp quá nhiều tài nguyên.",
+    [
+     "Chọn Tạo máy. Đặt tên dễ phân biệt. Mở Kho thiết bị để chọn mẫu hoặc độ phân giải mong muốn.",
+     "Chọn phiên bản Android có ảnh hệ thống được hỗ trợ. Hoàn thành tải SDK/ảnh nếu thiếu.",
+     "Chọn Cấu hình → Tối ưu. Nếu máy hạn chế tài nguyên, ưu tiên Siêu nhẹ.",
+     "Chọn lưu và khởi động khi trạng thái Sẵn sàng. Đợi Android khởi động hoàn tất.",
+     "Chỉ mở một máy trước, kiểm tra giao diện và phản hồi, sau đó mới tăng tài nguyên nếu cần."
+    ],
+    "Tên mẫu Xiaomi hay thiết bị khác chỉ là hồ sơ tham chiếu phần cứng.",
+    "Tạo máy thử đặt tên HOC-01, không đăng nhập tài khoản thật."
+   ],
+   [
+    "Tiếng Việt, Xiaomi và ROM",
+    "Đặt ngôn ngữ ưu tiên, phân biệt cấu hình thiết bị với firmware thật.",
+    [
+     "Dừng máy, mở Cấu hình → Ngôn ngữ Android, chọn Tiếng Việt rồi lưu.",
+     "Nếu ảnh không nhận thông số, vào ROM gốc → Mở ngôn ngữ, chọn Add a language → Tiếng Việt → Việt Nam và đưa lên đầu.",
+     "Chọn ROM gốc → Tạo máy theo mẫu 17T nếu muốn kích thước tham chiếu Xiaomi 17T.",
+     "Đọc ROM qua USB chỉ truy vấn thông tin trên thiết bị đã cho phép gỡ lỗi. Tắt gỡ lỗi sau khi dùng.",
+     "Chọn tệp ZIP OTA chỉ đọc metadata. So sánh đúng khu vực và mã build."
+    ],
+    "HyperOS 3.0.3 không được tích hợp thành ROM chạy trong Android Emulator x86. Không nạp OTA vào máy ảo, không hứa có ROM gốc.",
+    "Kiểm tra ngôn ngữ trong Cài đặt Android và ghi phiên bản thật, không chỉ tên mẫu."
+   ],
+   [
+    "Mở màn hình và cài APK",
+    "Sử dụng toàn màn hình, xoay ngang và chuyển APK từ PC.",
+    [
+     "Chọn máy Sẵn sàng → Toàn màn hình hoặc Ngang toàn màn hình. F11 chuyển chế độ.",
+     "Alt trái + R yêu cầu xoay. Alt trái + mũi tên trái/phải xoay hình hiển thị. Alt trái + Q đóng cửa sổ nhưng giữ máy chạy.",
+     "Chọn Cài APK hoặc kéo tệp APK đến thẻ/dòng máy. Đọc tên máy nhận rồi Xác nhận cài.",
+     "Khi dùng cửa sổ scrcpy, kéo APK trực tiếp có thể cài ngay. Kiểm tra đúng máy trước khi thả.",
+     "Nếu ứng dụng không cài được, xem lỗi kiến trúc CPU, chữ ký, phiên bản Android hoặc dung lượng."
+    ],
+    "Chỉ dùng APK tin cậy. Kéo trực tiếp vào cửa sổ điều khiển có thể bỏ qua hộp xác nhận của trình quản lý.",
+    "Cài APK mẫu do mình sở hữu, mở và kiểm tra xoay dọc/ngang."
+   ],
+   [
+    "Chẩn đoán màn hình đen",
+    "Khôi phục cửa sổ và xác định lỗi tăng tốc, đồ họa hoặc máy khách chưa boot.",
+    [
+     "Dừng mở thêm máy. Mở Chẩn đoán và đọc kết quả trình giả lập.",
+     "Nếu máy khởi động được nhưng không có hình, chọn Sửa màn hình đen hoặc Mở tương thích.",
+     "Nếu vẫn treo, chọn Mở an toàn để không dùng trạng thái lưu nhanh và thử đồ họa phần mềm.",
+     "Kiểm tra tăng tốc trước khi thử CPU. CPU-only rất chậm, có thể không khởi động được.",
+     "Không xóa dữ liệu máy. Ghi thông báo lỗi, phiên bản, trạng thái SDK, GPU/tăng tốc và gửi người hỗ trợ."
+    ],
+    "Bản 2.0.5 chưa được xác nhận hết lỗi Windows trên máy thật. Không coi cửa sổ quản lý mở được là Android đã chạy.",
+    "Lập báo cáo có ảnh Chẩn đoán, ảnh lỗi và thao tác tái hiện."
+   ],
+   [
+    "APK trên điện thoại",
+    "Tạo và quản lý không gian làm việc riêng một cách an toàn.",
+    [
+     "Tải APK 2.0.4 từ nguồn được duyệt, so SHA-256. Chưa có bản ký chính thức.",
+     "Mở Android Thạch → Tạo hồ sơ công việc, đọc hộp xác nhận của Android và đồng ý nếu phù hợp.",
+     "Chọn Gửi APK sang hồ sơ, cấp quyền cài APK trong hồ sơ khi cần, kiểm tra ứng dụng xuất hiện trong hồ sơ công việc.",
+     "Sau khi cài xong, dùng Khóa cài APK trong hồ sơ. Nếu cần USB, chỉ ghép nối với máy tin cậy.",
+     "Kiểm tra bản sao dữ liệu trước khi xóa hồ sơ. Xóa hồ sơ có thể làm mất ứng dụng và dữ liệu trong đó."
+    ],
+    "Đã thử hồ sơ trên Android 8 x86 giả lập. Chưa xác nhận trên điện thoại thật.",
+    "Tạo hồ sơ thử và cài APK mẫu không chứa dữ liệu thật."
+   ],
+   [
+    "Sao lưu và cập nhật",
+    "Giữ an toàn dữ liệu và kiểm tra phiên bản trước khi nâng cấp.",
+    [
+     "Dừng máy ảo, mở menu dấu ba chấm → Sao lưu nếu phù hợp.",
+     "Lưu .vdbak tại nơi chỉ người được phép truy cập. Định dạng này không mã hóa.",
+     "Ghi bản PC và APK riêng, kiểm tra gói cài mới và ghi chú thay đổi.",
+     "Cập nhật PC khi không còn máy đang chạy. Với APK kiểm tra tương thích khóa ký. Nếu khác, có thể phải gỡ bản cũ và mất dữ liệu.",
+     "Quay lại chẩn đoán, thử máy mẫu rồi mới dùng dữ liệu công việc."
+    ],
+    "Không gửi bản sao lưu, token hay nhật ký chứa dữ liệu cá nhân cho người không có quyền.",
+    "Thực hành sao lưu máy thử và kiểm tra tệp tồn tại."
+   ]
+  ]
+ ],
+ "thachlink-pro": [
+  "ThachLink Pro",
+  "1.0.0-beta.2",
+  "Hỗ trợ từ xa có sự đồng ý của chủ thiết bị",
+  [
+   [
+    "Chọn bộ cài",
+    "Kiểm tra đúng máy sẽ được sử dụng.",
+    [
+     "Vào Trung tâm phần mềm, chọn ThachLink Pro và đọc trạng thái phát hành.",
+     "Chọn Windows đúng kiến trúc, Ubuntu/Debian dùng DEB, Linux khác chọn gói phù hợp.",
+     "Trên Mac, xem Giới thiệu về máy Mac để phân biệt Apple Silicon và Intel. Trên Android chỉ chọn APK khi có bản được phép dùng.",
+     "So sánh tên, dung lượng và SHA-256 với danh mục. Nếu hệ điều hành chặn vì không xác minh được nhà phát hành, dừng và báo quản trị viên."
+    ],
+    "Bản thử nghiệm chưa được nghiệm thu chữ ký cho mọi nền tảng. Chỉ thử trên thiết bị được duyệt.",
+    "Ghi lại hệ điều hành, kiến trúc và phiên bản cần dùng."
+   ],
+   [
+    "Mở và kết thúc phiên hỗ trợ",
+    "Hai bên cùng xác nhận mục đích trước khi kết nối.",
+    [
+     "Hai bên hẹn trước qua kênh quen thuộc, xác nhận tên người hỗ trợ và việc cần làm.",
+     "Đóng tài liệu riêng tư. Chỉ cung cấp mã phiên qua kênh đã xác minh.",
+     "Ở mục Kết nối, nhập đúng thông tin thiết bị. Chủ máy kiểm tra yêu cầu và chỉ đồng ý khi nhận ra người gửi.",
+     "Theo dõi màn hình. Ngắt ngay nếu có thao tác ngoài phạm vi đã thống nhất.",
+     "Kết thúc phiên và kiểm tra trạng thái không còn kết nối."
+    ],
+    "Không chuyển mã đăng nhập, mật khẩu hoặc dữ liệu khách hàng. Từ chối yêu cầu đến bất ngờ.",
+    "Tập nhận, từ chối và đóng một phiên giữa hai thiết bị thử."
+   ],
+   [
+    "Tệp và quyền truy cập",
+    "Giữ quyền truy cập trong phạm vi công việc.",
+    [
+     "Thống nhất tên và vị trí tệp trước khi chuyển.",
+     "Nếu phiên có mục trao đổi tệp, chọn một tệp mẫu không chứa dữ liệu riêng.",
+     "Người nhận kiểm tra tên và dung lượng, chọn thư mục riêng rồi xác nhận.",
+     "Kiểm tra tệp ở máy nhận và đóng phiên. Nếu tùy chọn không hiện, kiểm tra vai trò và phiên bản."
+    ],
+    "Không tự bật truy cập thường trực hoặc bỏ qua cảnh báo của hệ điều hành.",
+    "So sánh kích thước của tệp mẫu ở hai máy."
+   ],
+   [
+    "Khi cửa sổ không xuất hiện",
+    "Phân biệt lỗi hiển thị với lỗi kết nối.",
+    [
+     "Kiểm tra biểu tượng ứng dụng và cửa sổ trình duyệt đang mở.",
+     "Windows cần từ Windows 10. Khi WebView2 gặp lỗi, bản này có thể chuyển sang Edge hoặc Chrome.",
+     "Nếu giao diện đã mở nhưng không kết nối, đối chiếu mã phiên và mạng của hai máy.",
+     "Ghi giờ xảy ra, phiên bản, thông báo trong Nhật ký hoạt động. Che thông tin cá nhân trước khi gửi hỗ trợ."
+    ],
+    "Không mở thêm cổng mạng hay tắt bảo vệ hệ điều hành để xử lý lỗi.",
+    "Xác định lỗi xảy ra trước hay sau khi hiện giao diện."
+   ]
+  ]
+ ],
+ "thachmedia-pro": [
+  "ThachMedia Pro",
+  "1.0.0-beta.2",
+  "Tải và chuyển đổi tệp được phép sử dụng",
+  [
+   [
+    "Chuẩn bị máy tính",
+    "Kiểm tra thiết bị và nơi lưu tệp.",
+    [
+     "Mở Trung tâm phần mềm → ThachMedia Pro. Đọc phiên bản, trạng thái và danh sách tệp.",
+     "Chọn đúng Windows, Linux, Ubuntu/Debian hoặc macOS theo loại máy và kiến trúc.",
+     "Kiểm tra tên tệp và SHA-256. Nếu có cảnh báo chưa xác minh được nhà phát hành, dừng và liên hệ quản trị.",
+     "Mở ứng dụng trên máy thử được duyệt. Kiểm tra Thành phần và dung lượng trống trước khi bắt đầu."
+    ],
+    "Phiên bản beta.2 của ThachMedia Pro không kèm APK. Không dùng APK của sản phẩm khác.",
+    "Xác định thư mục đầu ra riêng và chọn một video do bạn tự quay."
+   ],
+   [
+    "Tải nội dung được phép",
+    "Thử một tệp trước khi thêm nhiều tác vụ.",
+    [
+     "Tại Tải về, dán liên kết nội dung của bạn hoặc nội dung có quyền tải.",
+     "Kiểm tra tên miền, tiêu đề, thời lượng và định dạng hiển thị.",
+     "Chọn chất lượng vừa đủ, nơi lưu và bắt đầu. Theo dõi tiến độ trong hàng đợi.",
+     "Khi hoàn tất, mở thư mục đầu ra và kiểm tra đầu, giữa và cuối tệp."
+    ],
+    "Dừng nếu nguồn yêu cầu vượt giới hạn truy cập. Không nhập mật khẩu vào liên kết lạ.",
+    "Đối chiếu thời lượng và âm thanh với bản gốc."
+   ],
+   [
+    "Chuyển đổi và cắt đoạn",
+    "Giữ nguyên tệp nguồn khi tạo bản dung lượng nhỏ.",
+    [
+     "Vào Chuyển đổi và chọn tệp video do bạn tạo.",
+     "Chọn định dạng đích phù hợp thiết bị phát. Đặt tên đầu ra khác tên gốc.",
+     "Nếu cần cắt, đặt điểm đầu và cuối rồi thử xuất một đoạn ngắn.",
+     "Kiểm tra chất lượng, chiều hình và âm thanh. Chỉ chạy nhiều tệp khi mẫu đã đạt."
+    ],
+    "Tăng độ phân giải không phục hồi được chi tiết đã mất.",
+    "Xuất một đoạn ngắn và so sánh dung lượng trước, sau."
+   ],
+   [
+    "Khi tác vụ dừng",
+    "Tìm bước gặp lỗi trước khi chạy lại.",
+    [
+     "Kiểm tra kết nối mạng và khả năng ghi vào thư mục đã chọn.",
+     "Nếu ứng dụng không nhận đường dẫn, kiểm tra quyền sử dụng và nguồn còn hoạt động.",
+     "Với tệp cục bộ, thử một đoạn ngắn có định dạng thông dụng.",
+     "Trên Windows, kiểm tra cửa sổ Edge hoặc Chrome nếu phần hiển thị tích hợp bị lỗi. Ghi thông báo và phiên bản để báo hỗ trợ."
+    ],
+    "Giữ tệp nguồn và phần đã xuất cho tới khi xem lại đầy đủ.",
+    "Tìm lại tệp đã xuất và mở bằng một trình phát khác."
+   ]
+  ]
+ ],
+ "studio-chinh-anh": [
+  "Studio · Chỉnh ảnh hàng loạt",
+  "Studio 1.0.1",
+  "Chỉnh màu, tách nền, ảnh thẻ và xuất ảnh",
+  [
+   [
+    "Nhập ảnh và bố cục",
+    "Bắt đầu với ảnh mẫu không nhạy cảm.",
+    [
+     "Vào Công cụ → Chỉnh ảnh hàng loạt hoặc /cong-cu-chinh-anh-pro.php.",
+     "Chọn ảnh từ thiết bị, có thể chọn nhiều ảnh nếu giao diện cho phép.",
+     "Chọn ảnh cần xem, xác định hướng, kích thước và chất lượng ảnh gốc.",
+     "Giữ bản gốc, chuẩn bị thư mục xuất riêng.",
+     "Thử một ảnh trước khi áp dụng cùng thông số cho cả lô."
+    ],
+    "Ảnh cá nhân cần sự đồng ý nếu xử lý hoặc chia sẻ.",
+    "Nhập hai ảnh tự chụp, xem trước từng ảnh."
+   ],
+   [
+    "Chỉnh màu và bộ lọc",
+    "Điều chỉnh ảnh tự nhiên, giữ chi tiết.",
+    [
+     "Chọn nhóm bộ lọc. Xem trước trong danh sách 24 bộ lọc nếu có.",
+     "Điều chỉnh sáng, tương phản, bão hòa, đường cong hoặc từng màu. Tăng giảm từng bước.",
+     "Với LUT, chọn tệp tin cậy và điều chỉnh mức ảnh hưởng.",
+     "Nếu dùng tự làm đẹp, kiểm tra da và chi tiết gốc, tránh biến dạng.",
+     "So sánh trước/sau, kiểm tra vùng sáng cháy hoặc tối mất chi tiết."
+    ],
+    "Bộ lọc không bảo đảm mọi ảnh đẹp giống nhau. Không biến đổi ảnh tài liệu cần nguyên trạng.",
+    "Tạo bản màu nhẹ và giữ bản gốc để so sánh."
+   ],
+   [
+    "Tách nền, ảnh thẻ và AI",
+    "Kiểm tra kết quả tự động bằng mắt.",
+    [
+     "Chọn Tách nền nếu cần và chờ mô hình tải/xử lý. Kiểm tra mép tóc và các vùng trong suốt.",
+     "Với Ảnh thẻ, chọn khổ phù hợp yêu cầu nơi nhận. Kiểm tra tỷ lệ và nền.",
+     "Tạo tờ in ảnh thẻ, xem lại kích thước và hướng giấy trước khi in.",
+     "Dùng che mặt khi cần bảo vệ danh tính. Kiểm tra không còn vùng nhận diện ngoài ý muốn.",
+     "Dùng phóng to AI trên ảnh mẫu, kiểm tra chi tiết được tạo thêm và giới hạn dịch vụ."
+    ],
+    "Không coi ảnh làm đẹp/AI là ảnh chứng thực. Kiểm tra yêu cầu ảnh thẻ nơi tiếp nhận.",
+    "Tách nền một ảnh vật thể tự chụp rồi xem mép ảnh ở 100%."
+   ],
+   [
+    "Khung, logo, chữ và ghép ảnh",
+    "Tạo bố cục truyền thông nhất quán.",
+    [
+     "Chọn ảnh, thêm khung hoặc chữ theo mục tiêu.",
+     "Chọn logo mình có quyền dùng, điều chỉnh vị trí, tỷ lệ và độ trong suốt.",
+     "Nếu ghép nhiều ảnh, kiểm tra khoảng cách, thứ tự và tỷ lệ khung.",
+     "Dùng chữ tiếng Việt dễ đọc, tương phản đủ và không che chi tiết quan trọng.",
+     "Xem trước trên kích thước đầu ra cần dùng, chỉnh lại trước khi xuất."
+    ],
+    "Không gắn logo vào nội dung gây hiểu nhầm về nguồn hoặc quyền sở hữu.",
+    "Ghép 2 ảnh mẫu thành 1 bố cục và thêm chữ ngắn."
+   ],
+   [
+    "Xuất hàng loạt và xử lý lỗi",
+    "Đảm bảo kích thước, chất lượng, tên và số lượng tệp.",
+    [
+     "Chọn ảnh cần xuất. Kiểm tra các thông số áp dụng cho từng ảnh.",
+     "Chọn định dạng, chất lượng, kích thước và nơi lưu nếu giao diện cung cấp.",
+     "Xuất một ảnh, mở xem. Nếu đúng hãy xuất toàn bộ.",
+     "Đếm số tệp, kiểm tra tên, kích thước, góc xoay và nền trong suốt.",
+     "Nếu lỗi bộ nhớ, giảm số ảnh mỗi lô hoặc kích thước. Báo lỗi bằng tệp mẫu."
+    ],
+    "Không ghi đè ảnh gốc. Thử tệp lớn hoặc RAW riêng trước.",
+    "Xuất 2 ảnh mẫu, kiểm tra cả 2 tệp bằng trình xem ảnh."
+   ]
+  ]
+ ],
+ "studio-chuyen-doi": [
+  "Studio · Chuyển đổi định dạng",
+  "Studio 1.0.1",
+  "Từ tài liệu, ảnh đến video và âm thanh",
+  [
+   [
+    "Mở Studio và chọn định dạng",
+    "Chuẩn bị nguồn, tìm phép chuyển đổi phù hợp.",
+    [
+     "Vào Công cụ → Chuyển đổi định dạng hoặc mở /cong-cu-chuyen-doi-pro.php.",
+     "Chọn tệp mẫu, tìm tên định dạng hoặc nhóm tài liệu, ảnh, video/âm thanh, tệp nén.",
+     "Kiểm tra loại nguồn và đầu ra có tương thích. Định dạng cần dịch vụ mạng có thể yêu cầu cấu hình.",
+     "Chọn đích, kiểm tra thông số và chuyển đổi.",
+     "Tải bản kết quả, mở thử và giữ nguyên tệp nguồn."
+    ],
+    "Không tải lên tài liệu mật, dữ liệu khách hàng hoặc nội dung không được phép xử lý ngoài máy.",
+    "Chuyển một ảnh PNG mẫu sang JPEG và mở thử."
+   ],
+   [
+    "PDF và Office",
+    "Chuyển tài liệu và kiểm tra bố cục.",
+    [
+     "Chọn PDF hoặc DOCX/XLSX/PPTX mẫu, tìm định dạng đích.",
+     "Nếu là PDF ảnh quét, chọn chế độ nhận dạng phù hợp khi có. AI cần cấu hình/hạn mức hiện hành.",
+     "Chọn xuất, mở tệp bằng trình đọc tương thích, so sánh số trang, chữ tiếng Việt và bảng.",
+     "Với XLSX, kiểm tra từng sheet và số liệu. Với PPTX kiểm tra thứ tự slide.",
+     "Nếu cần tài liệu trình ký, so sánh từng trang trước khi gửi."
+    ],
+    "Bảng tính sang PDF/Word chưa giữ màu ô và biểu đồ đầy đủ. PPTX chưa dựng biểu đồ. AI có thể đọc sai.",
+    "Dùng tài liệu mẫu 2 trang và đối chiếu ít nhất 3 điểm nội dung."
+   ],
+   [
+    "Ảnh, tệp kỹ thuật và nén",
+    "Hiểu định dạng được hỗ trợ, không làm hỏng bản gốc.",
+    [
+     "Chọn định dạng ảnh đầu vào hoặc đầu ra cần dùng, kể cả HEIC/RAW/PSD khi bộ giải mã hỗ trợ.",
+     "Với DXF hoặc AI, kiểm tra bản xem trước và kích thước.",
+     "Với DWG/CDR/EPS/DOC/PPT cũ, kiểm tra trạng thái CloudConvert và quyền gửi tệp.",
+     "Với tệp nén, chọn đầu ra/thao tác có sẵn, kiểm tra nội dung trước khi giải nén.",
+     "So sánh kết quả bằng phần mềm đích."
+    ],
+    "DXF chưa vẽ HATCH. 7z mã hóa chưa mở được. RAW thực tế chưa nghiệm thu.",
+    "Đổi một ảnh mẫu và thử một tệp nén không mật khẩu."
+   ],
+   [
+    "Video, âm thanh và chép lời",
+    "Từ nội dung tự có đến định dạng sử dụng được.",
+    [
+     "Chọn tệp video/âm thanh do mình sở hữu. Kiểm tra bộ xử lý FFmpeg trên máy có tải được.",
+     "Chọn định dạng xuất, chất lượng và các thông số phù hợp.",
+     "Nếu dùng chép lời SRT/Word, chọn chức năng và kiểm tra điều kiện AI.",
+     "Sau khi xuất, phát thử toàn bộ hoặc các đoạn đầu, giữa, cuối. So khớp tiếng và hình.",
+     "Rà từng câu phụ đề, đặc biệt tên riêng và số liệu."
+    ],
+    "Không gửi dữ liệu mật lên dịch vụ ngoài. Không dùng để tái tạo hoặc phân phối nội dung không được phép.",
+    "Chuyển video tự quay ngắn và kiểm tra thời lượng/kích thước."
+   ],
+   [
+    "Lỗi và hiệu năng",
+    "Tìm nguyên nhân trước khi đổi công cụ.",
+    [
+     "Nếu tải thư viện chậm, kiểm tra mạng và bộ xử lý đã tải xong. Hệ thống có CDN dự phòng và kiểm SHA-256.",
+     "Thử tệp mẫu nhỏ để phân biệt lỗi định dạng và lỗi tài nguyên.",
+     "Nếu báo hết hạn mức AI/CloudConvert, chờ theo quy định hoặc chọn phép xử lý cục bộ.",
+     "Mở lại URL cũ với ?ban=cu nếu còn được hệ thống hỗ trợ và cần tạm quay lại.",
+     "Báo phiên bản, loại tệp mẫu, kích thước, trình duyệt và lỗi đã che dữ liệu."
+    ],
+    "Safari, Gemini và CloudConvert thật chưa được xác minh trong đợt trước.",
+    "Thử chuyển một tệp nhỏ và ghi kết quả, không dùng tài liệu thật."
+   ]
+  ]
+ ]
+}
