@@ -2264,6 +2264,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           if (!_dangTaiBanDau && !_loiTaiBanDau)
             NutGoiTieuDe(
               conversation: widget.conversation,
+              memberCount: _thanhVienNhom.isEmpty ? null : _thanhVienNhom.length,
               request: ChatService.callRequest,
               dangGhiAm: () => _dangGhiAm || _dangXuLyAm,
             ),

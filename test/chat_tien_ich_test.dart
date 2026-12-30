@@ -392,6 +392,8 @@ void main() {
       for (final label in ['Gọi thoại', 'Gọi video', 'Hẹn họp']) {
         expect(find.text(label), findsOneWidget);
       }
+      expect(find.text('3 thành viên'), findsNothing);
+      expect(find.text('2 thành viên'), findsWidgets);
       await luuAnh(t, khung, 'chat-chon-cuoc-goi-${rong.toInt()}');
       Navigator.of(t.element(find.text('Hẹn họp'))).pop();
       await t.pumpAndSettle();

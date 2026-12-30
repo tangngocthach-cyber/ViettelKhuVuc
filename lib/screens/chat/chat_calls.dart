@@ -375,12 +375,14 @@ class NutGoiTieuDe extends StatefulWidget {
   final CallRequest request;
   final Future<bool> Function(Uri) open;
   final bool Function()? dangGhiAm;
+  final int? memberCount;
   const NutGoiTieuDe({
     super.key,
     required this.conversation,
     required this.request,
     this.open = _openExternal,
     this.dangGhiAm,
+    this.memberCount,
   });
   @override
   State<NutGoiTieuDe> createState() => _NutGoiTieuDeState();
@@ -473,7 +475,7 @@ class _NutGoiTieuDeState extends State<NutGoiTieuDe> {
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(c.ten,maxLines: 2,overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 20,fontWeight: FontWeight.w800)),
-                Text('${c.soThanhVien} thành viên', style: TextStyle(color: colors.onSurfaceVariant)),
+                Text('${widget.memberCount ?? c.soThanhVien} thành viên', style: TextStyle(color: colors.onSurfaceVariant)),
               ])),
             option('audio','Gọi thoại','Chỉ dùng âm thanh',Icons.call_rounded, colors.brightness == Brightness.dark ? const Color(0xff5bd6c3) : const Color(0xff00796b)),
             option('video','Gọi video','Kiểm tra mic và camera trước khi vào',Icons.videocam_rounded, colors.primary),
