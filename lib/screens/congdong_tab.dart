@@ -1,5 +1,4 @@
 import '../widgets/site_map_list.dart';
-import 'android_thach_download.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'ghi_chu_screen.dart';
@@ -391,17 +390,8 @@ class _CongDongTabState extends State<CongDongTab> {
     ];
     // Respect a server-side shutdown of the tools list, including the cached empty state.
     final ungDungCongCu = [
-      if (_congCu.isNotEmpty)
-        GridModuleItem(
-          moduleId: AndroidThachDownload.module,
-          icon: Icons.android_rounded,
-          iconAsset: AndroidThachDownload.icon,
-          label: AndroidThachDownload.title,
-          mau: const [Color(0xFFDE0C37), Color(0xFFA30024)],
-          nhan: 'Tải',
-          onTap: () => AndroidThachDownload.show(context),
-        ),
-      for (final a in _congCu.where((a) => a.ma != 'android-thach'))
+      for (final a in _congCu.where((a) => a.ma != 'android-thach' &&
+          a.ten.trim().toLowerCase() != 'android thạch'))
         GridModuleItem(
           moduleId: 'tool:${a.ma}',
           icon: a.icon,
