@@ -1,3 +1,4 @@
+import '../widgets/cabinet_photo.dart';
 import 'dart:async';
 import '../services/access_status.dart';
 import '../widgets/studio_backdrop.dart';
@@ -762,36 +763,11 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  child: Image.network(
-                    ct.anhUrl,
-                    width: 90,
-                    height: 90,
-                    fit: BoxFit.cover,
-                    errorBuilder:
-                        (_, __, ___) => Container(
-                          width: 90,
-                          height: 90,
-                          color: Colors.grey.shade200,
-                          child: const StudioIcon(
-                            Icons.broken_image,
-                            color: Colors.grey,
-                          ),
-                        ),
-                    loadingBuilder:
-                        (context, child, progress) =>
-                            progress == null
-                                ? child
-                                : Container(
-                                  width: 90,
-                                  height: 90,
-                                  color: Colors.grey.shade100,
-                                  child: const Center(
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                ),
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: CabinetPhoto(raw: ct.anhUrl, width: 96, height: 108),
                   ),
                 ),
                 Expanded(
@@ -800,7 +776,9 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -822,7 +800,6 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -964,12 +941,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      ct.anhUrl,
-                      width: double.infinity,
-                      height: 220,
-                      fit: BoxFit.cover,
-                    ),
+                    child: CabinetPhoto(raw: ct.anhUrl, width: double.infinity, height: 240, full: true),
                   ),
                   const SizedBox(height: 14),
                   Text(
