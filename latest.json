@@ -1,12 +1,11 @@
 {
-  "phien_ban": "2026.12.30.3",
+  "phien_ban": "2026.12.30.4",
   "ngay": "2026-12-30",
-  "ghi_chu": "Chuyển nút Chủ quyền sang góc trên bên phải bản đồ để không bị ô chú thích che.",
-  "goi": "goi/vkv-2026.12.30.3.zip",
-  "sha256": "dda6a855db760f29f7a3b682870aca969dadf4d2ce27a6ae01c562bd1eeb7997",
-  "kich_thuoc": 2795,
+  "ghi_chu": "Trang tải Android Thạch cũ tự chuyển về Trung tâm phần mềm (bản 2.1.0). Gói chỉ thay một tệp.",
+  "goi": "goi/vkv-2026.12.30.4.zip",
+  "sha256": "79d7543329e247f846aee6b0b4a955a8a4bb547887977a9f5dfc75e86bf599e2",
+  "kich_thuoc": 337,
   "tep": {
-    "assets/js/vkv-chu-quyen.js": "0f6d5835fe6645878d9f029d4c11043552fb1f77028abcc7cdc1d2681fb2d33f",
-    "assets/js/vkv-them.js": "bf4876ae001e67fbf22dd92934a6306d15d93ba0fa2dd134bfb1f7919af5f566"
+    "tai-android-thach.php": "69aa36e785977609755f6e33bcec6116e4d4d1a458e8949de1f2569d387ad14d"
   }
 }
