@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
           git fetch --no-tags --depth=1 origin 873362fff550e16ef1d0fb3d2988412fdef9216b
           git fetch --no-tags --depth=1 origin 31d6c779881b92937fab30672c3692bd9de85d43
-          python docs/guide-center/audit.py > "$RUNNER_TEMP/audit.json"
+          python docs/guide-center/audit.py | tee "$RUNNER_TEMP/audit.json"
       - name: Đóng gói web và tài liệu
         run: |
           mkdir -p "$RUNNER_TEMP/package/admin" "$RUNNER_TEMP/package/huong-dan"
@@ -79,7 +79,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin 873362fff550e16ef1d0fb3d2988412fdef9216b
           git fetch --no-tags --depth=1 origin 31d6c779881b92937fab30672c3692bd9de85d43
-          python docs/guide-center/signatures.py > signatures.json
+          python docs/guide-center/signatures.py | tee signatures.json
       - uses: actions/upload-artifact@v4
         with:
           name: signatures-${{ matrix.os }}
