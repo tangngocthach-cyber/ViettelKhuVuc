@@ -319,6 +319,13 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                       Theme.of(context).brightness == Brightness.dark,
                     )).catchError((Object _) {});
                   }
+                } else {
+                  final script = WorkspaceWeb.homeNavigation(
+                    Uri.tryParse(url), Theme.of(context).brightness == Brightness.dark,
+                  );
+                  if (script != null) {
+                    _controller.runJavaScript(script).catchError((Object _) {});
+                  }
                 }
                 if (!url.contains('app-session-login') &&
                     (!_workspace || !url.contains('ticket=')) &&
@@ -403,6 +410,20 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                 // trình duyệt ngoài ngay khi vừa mở trang. Chỉ xử lý trang chính.
                 if (!request.isMainFrame) return NavigationDecision.navigate;
 
+                if (_trangCuaSite && uri != null && WorkspaceWeb.installer(uri)) {
+                  try {
+                    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                      throw const FormatException();
+                    }
+                  } catch (_) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Không thể mở trình duyệt để tải bộ cài.')),
+                      );
+                    }
+                  }
+                  return NavigationDecision.prevent;
+                }
                 if (_workspace && uri != null) {
                   if (!WorkspaceWeb.own(uri)) {
                     if (uri.scheme == 'https' && uri.host.isNotEmpty &&

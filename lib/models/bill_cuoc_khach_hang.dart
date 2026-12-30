@@ -7,6 +7,7 @@ class BillCuocKhachHang {
   final String diaChiTbc;
   final String soDtLienHe;
   final String soHopDong;
+  final String maHopDong;
   final String tenTvv;
   final String maTvv;
   final String soDienThoaiTvv; // số của CNKD (dùng làm liên hệ trên hóa đơn)
@@ -38,6 +39,7 @@ class BillCuocKhachHang {
     required this.diaChiTbc,
     required this.soDtLienHe,
     required this.soHopDong,
+    this.maHopDong = '',
     required this.tenTvv,
     required this.maTvv,
     required this.soDienThoaiTvv,
@@ -73,6 +75,7 @@ class BillCuocKhachHang {
       diaChiTbc: chuoi(j['dia_chi_tbc']),
       soDtLienHe: chuoi(j['so_dt_lien_he']),
       soHopDong: chuoi(j['so_hop_dong']),
+      maHopDong: chuoi(j['ma_hop_dong']),
       tenTvv: chuoi(j['ten_tvv']),
       maTvv: chuoi(j['ma_tvv']),
       soDienThoaiTvv: chuoi(j['so_dien_thoai']),

@@ -299,6 +299,13 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
     try {
       if (_workspace && WorkspaceWeb.title(page) != null) {
         await view.executeScript(WorkspaceWeb.links(Theme.of(context).brightness == Brightness.dark));
+      } else if (!_workspace) {
+        final navigation = WorkspaceWeb.homeNavigation(
+          page, Theme.of(context).brightness == Brightness.dark,
+        );
+        if (navigation != null) {
+          try { await view.executeScript(navigation); } catch (_) {}
+        }
       }
       await view.executeScript('''
         (() => {
@@ -319,7 +326,7 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
             if (url.protocol !== 'https:') return;
             const file = new RegExp(${jsonEncode(_workspace ? WorkspaceWeb.filePattern : _filePattern)}, 'i').test(url.pathname)
               || url.pathname.endsWith('/download.php') || url.pathname.endsWith('/tai-xuong.php');
-            if (url.origin !== location.origin || file) {
+            if (url.origin !== location.origin || file || url.pathname === '/phan-mem/tai.php') {
               event.preventDefault();
               send('link', url.href);
             } else if (link.target === '_blank') {
@@ -373,7 +380,9 @@ class _WebViewScreenWindowsState extends State<WebViewScreenWindows> {
               url.userInfo.isNotEmpty ||
               url.queryParameters.containsKey('ticket'))
             return;
-          if (_workspace && WorkspaceWeb.download(url)) {
+          if (url.path == '/phan-mem/tai.php') {
+            if (WorkspaceWeb.installer(url)) _askExternal(url);
+          } else if (_workspace && WorkspaceWeb.download(url)) {
             _saveWorkspace(url);
           } else if (_trusted(url) && url.origin == _login.origin && _download(url)) {
             _save(url);

@@ -14,6 +14,13 @@ class WorkspaceWeb {
   };
   static const titles = {
     ...cabinetPages,
+    '/huong-dan/index.php': 'Trung tâm Hướng dẫn',
+    '/huong-dan/': 'Trung tâm Hướng dẫn',
+    '/phan-mem/index.php': 'Trung tâm phần mềm',
+    '/phan-mem/': 'Trung tâm phần mềm',
+    '/phan-mem/thachlink/': 'ThachLink Pro',
+    '/phan-mem/thachmedia/': 'ThachMedia Pro',
+    '/phan-mem/androidthach/': 'Android Thạch',
     '/viec-cua-toi.php': 'Việc của tôi',
     '/bang-tin.php': 'Bảng tin điều hành',
     '/bang-tin-cau-hinh.php': 'Quản trị Bảng tin',
@@ -99,9 +106,108 @@ class WorkspaceWeb {
     ''';
   }
 
+  // Giữ thanh điều hướng gốc và tên danh mục do Trang chủ truyền vào.
+  // Khác với trang nghiệp vụ, các URL này không bật xử lý tệp hay vé riêng.
+  static const homePages = <String>{
+    '/', '/index.php', '/san-pham.php', '/san-pham-chi-tiet.php',
+    '/tin-tuc.php', '/tin-tuc-chi-tiet.php', '/chinh-sach.php',
+    '/chinh-sach-chi-tiet.php', '/gio-hang.php', '/lien-he.php',
+    '/tai-khoan.php', '/tim-kiem.php', '/dien-dan.php', '/so-dep.php',
+    '/quay-so.php', '/boc-tham.php', '/game.php',
+  };
+
+  static const _skipKeys = <String>{
+    'hoi_dap', 'ticket', 'token', 'access_token', 'signature', 'sig',
+    'action', 'api', 'download', 'redirect', 'chuyen_trang',
+  };
+
+  static bool _home(Uri u) =>
+      own(u) && homePages.contains(u.path) &&
+      !u.queryParametersAll.keys.any((k) => _skipKeys.contains(k.toLowerCase()));
+
+  // Chỉ giữ chế độ nhúng trong các trang công khai mở từ Trang chủ.
+  // Không chuyển tham số của trang trước sang trang mới.
+  static String? homeNavigation(Uri? page, bool dark) {
+    if (page == null || !_home(page) || page.queryParameters['app'] != '1') {
+      return null;
+    }
+    return '''
+    (() => {
+      if (window.top !== window || location.origin !== ${jsonEncode(_site.origin)}
+          || window.__vkvHomeNavigation) return;
+      const pages = ${jsonEncode(homePages.toList())};
+      const excluded = ${jsonEncode(_skipKeys.toList())};
+      const theme = '${dark ? 'toi' : 'sang'}';
+      const allowed = params => !Array.from(params.keys()).some(k =>
+        excluded.includes(k.toLowerCase())) && !params.getAll('app').includes('0');
+      function pageURL(raw) {
+        let u;
+        try { u = new URL(raw, document.baseURI); } catch (_) { return null; }
+        if (u.origin !== location.origin || u.username || u.password ||
+            !pages.includes(u.pathname) || !allowed(u.searchParams)) return null;
+        return u;
+      }
+      const here = pageURL(location.href);
+      if (!here || here.searchParams.get('app') !== '1') return;
+      window.__vkvHomeNavigation = true;
+      function embed(params) {
+        params.set('app', '1');
+        params.set('giao_dien', theme);
+      }
+      document.addEventListener('click', event => {
+        if (!event.isTrusted || event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+        const a = event.target.closest?.('a[href]');
+        if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+        const raw = a.getAttribute('href').trim();
+        if (!raw || raw.startsWith('#')) return;
+        const u = pageURL(a.href);
+        if (!u) return;
+        embed(u.searchParams);
+        a.href = u.href;
+      }, true);
+      // Trình duyệt thay toàn bộ query khi tìm kiếm bằng GET.
+      // Chỉ bổ sung vào dữ liệu của đúng lần gửi, không sửa biểu mẫu.
+      document.addEventListener('submit', event => {
+        const form = event.target;
+        const sender = event.submitter;
+        if (!event.isTrusted || event.defaultPrevented ||
+            !(form instanceof HTMLFormElement) || form.method !== 'get' ||
+            (form.target && form.target !== '_self') ||
+            sender?.matches('[formmethod],[formtarget],[formaction]') ||
+            !pageURL(form.action)) return;
+        const onData = e => {
+          if (allowed(e.formData) && form.method === 'get' && pageURL(form.action)) {
+            embed(e.formData);
+          }
+        };
+        form.addEventListener('formdata', onData, {once:true});
+        setTimeout(() => form.removeEventListener('formdata', onData), 0);
+      });
+    })();
+    ''';
+  }
+
+  // Chỉ giao đường dẫn tải công khai của Trung tâm cho trình duyệt.
+  // Không chuyển cookie, vé đăng nhập hay tham số không thuộc danh mục.
+  static bool installer(Uri u) {
+    if (!own(u) || u.path != '/phan-mem/tai.php' || u.hasFragment) return false;
+    final params = u.queryParametersAll;
+    if (params.length != 3) return false;
+    for (final k in const ['pm', 'v', 'tep']) {
+      final values = params[k];
+      if (values == null || values.length != 1 ||
+          !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,219}$').hasMatch(values.single)) {
+        return false;
+      }
+    }
+    return RegExp(r'\.(apk|exe|msi|pkg|dmg|deb|rpm|appimage|zip|tar\.(xz|gz))$',
+        caseSensitive: false).hasMatch(params['tep']!.single);
+  }
+
   static String embedded(String raw, bool dark) {
     final url = Uri.tryParse(raw);
-    if (url == null || title(url) == null) return raw;
+    if (url == null || (title(url) == null && !_home(url))) return raw;
     final params = {...url.queryParametersAll};
     if (cabinet(url)) {
       params.removeWhere((k, _) => const {'token', 'ticket', 'access_token'}.contains(k.toLowerCase()));
