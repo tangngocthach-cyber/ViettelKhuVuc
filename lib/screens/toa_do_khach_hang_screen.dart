@@ -1,5 +1,6 @@
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -10,6 +11,10 @@ import '../models/bill_cuoc_khach_hang.dart';
 import '../services/toa_do_service.dart';
 import '../services/bill_cuoc_service.dart';
 import '../services/auth_service.dart';
+import '../services/toa_do_cho_gui.dart';
+import '../widgets/toa_do_card.dart';
+import '../config.dart';
+import 'webview_screen.dart';
 
 /// Màn hình NATIVE thu thập tọa độ khách hàng bằng GPS thật của máy - nhanh
 /// hơn thao tác trên bản đồ web (chỉ cần đứng tại nhà khách, bấm 1 nút).
@@ -25,10 +30,21 @@ class ToaDoKhachHangScreen extends StatefulWidget {
 class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
   List<BillCuocKy> _dsKy = [];
   List<BillCuocTvv> _dsTvv = [];
-  List<KhachHangToaDo> _dsKhachHang = [];
   int? _kyIdDangChon;
   String? _tvvDangChon;
-  bool _chiHienChuaCoToaDo = true;
+  /// 'chua' (mặc định, ưu tiên đi thu thập), 'tat_ca' hoặc 'da'.
+  String _loc = 'chua';
+  List<KhachHangToaDo> _dsTatCa = [];
+  List<KhachHangToaDo> _dsChua = [];
+  Position? _viTriToi; // khác null khi đang sắp theo khoảng cách
+  bool _dangDinhVi = false;
+  List<ToaDoCho> _choGui = [];
+  bool _dangGuiBu = false;
+  int _luot = 0;
+  Timer? _hen;
+
+  /// [NGƯỠNG ĐỀ XUẤT NỘI BỘ] Sai số GPS lớn hơn mức này thì hỏi lại trước khi lưu.
+  static const double _saiSoToiDa = 30;
   bool _dangTai = false;
   final _oTimKiem = TextEditingController();
   final Set<String> _dangLuu =
@@ -55,12 +71,125 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
 
   Future<void> _taiIdNguoiDung() async {
     final u = await AuthService.getCurrentUser();
-    if (mounted)
-      setState(() => _idNguoiDungHienTai = int.tryParse(u['id'] ?? '0') ?? 0);
+    if (!mounted) return;
+    setState(() => _idNguoiDungHienTai = int.tryParse(u['id'] ?? '0') ?? 0);
+    await _guiBu();
+  }
+
+  /// Gửi các vị trí đã đo khi mất mạng, chỉ của tài khoản đang đăng nhập.
+  Future<void> _guiBu() async {
+    if (_dangGuiBu || _idNguoiDungHienTai <= 0) return;
+    _dangGuiBu = true;
+    var daGui = 0;
+    String? loiMayChu;
+    for (final m in await ToaDoChoGui.doc()) {
+      if (m.nguoi != _idNguoiDungHienTai) continue;
+      final loi = await ToaDoService.luuToaDo(soTb: m.soTb, lat: m.lat, lng: m.lng, nguon: m.nguon);
+      if (loi == null) {
+        await ToaDoChoGui.bo(m);
+        daGui++;
+      } else if (ToaDoChoGui.nenGiuLai(loi)) {
+        break; // vẫn chưa có mạng
+      } else {
+        loiMayChu = '${m.soTb}: $loi';
+      }
+    }
+    final con = (await ToaDoChoGui.doc()).where((m) => m.nguoi == _idNguoiDungHienTai).toList();
+    _dangGuiBu = false;
+    if (!mounted) return;
+    setState(() => _choGui = con);
+    if (daGui > 0) {
+      _bao('✅ Đã gửi bù $daGui vị trí.');
+      _taiDanhSach();
+    }
+    if (loiMayChu != null) _bao('⚠️ $loiMayChu');
+  }
+
+  void _bao(String chu) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(chu)));
+  }
+
+  /// Lưu; nếu mất mạng thì giữ trên máy để gửi bù.
+  Future<void> _luuHoacGiu(KhachHangToaDo kh, double lat, double lng, String nguon) async {
+    final loi = await ToaDoService.luuToaDo(soTb: kh.soTb, lat: lat, lng: lng, nguon: nguon);
+    if (loi == null) {
+      _bao('✅ Đã lưu vị trí cho ${kh.tenKhachHang}.');
+      if (mounted) _taiDanhSach();
+    } else if (ToaDoChoGui.nenGiuLai(loi) && _idNguoiDungHienTai > 0) {
+      await ToaDoChoGui.them(ToaDoCho(
+        soTb: kh.soTb, ten: kh.tenKhachHang, lat: lat, lng: lng, nguon: nguon, nguoi: _idNguoiDungHienTai,
+      ));
+      final ds = (await ToaDoChoGui.doc()).where((m) => m.nguoi == _idNguoiDungHienTai).toList();
+      if (mounted) setState(() => _choGui = ds);
+      _bao('📥 Mất mạng: đã giữ vị trí trên máy, sẽ gửi bù.');
+    } else {
+      _bao('❌ $loi');
+    }
+  }
+
+  /// Chấm tay trên bản đồ khi không đứng tại nhà khách.
+  Future<void> _chamTrenBanDo(KhachHangToaDo kh) async {
+    final ketQua = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const WebViewScreen(url: AppConfig.urlChonViTriDonGian, title: 'Chọn vị trí trên bản đồ'),
+      ),
+    );
+    final lat = ketQua?['lat'], lng = ketQua?['lng'];
+    if (lat is! double || lng is! double || !mounted) return;
+    setState(() => _dangLuu.add(kh.soTb));
+    await _luuHoacGiu(kh, lat, lng, 'nhap_tay');
+    if (mounted) setState(() => _dangLuu.remove(kh.soTb));
+  }
+
+  Future<void> _sapTheoKhoangCach() async {
+    if (_viTriToi != null) {
+      setState(() => _viTriToi = null);
+      return;
+    }
+    setState(() => _dangDinhVi = true);
+    try {
+      var quyen = await Geolocator.checkPermission();
+      if (quyen == LocationPermission.denied) quyen = await Geolocator.requestPermission();
+      if (quyen == LocationPermission.denied || quyen == LocationPermission.deniedForever) {
+        _bao('Chưa cấp quyền Vị trí cho app.');
+        return;
+      }
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
+      );
+      if (mounted) setState(() => _viTriToi = p);
+    } catch (e) {
+      _bao('❌ Không lấy được vị trí: $e');
+    } finally {
+      if (mounted) setState(() => _dangDinhVi = false);
+    }
+  }
+
+  /// (mét, lấy theo hộp cáp hay không), null nếu không có điểm nào để đo.
+  (double, bool)? _khoangCach(KhachHangToaDo kh) {
+    final toi = _viTriToi;
+    if (toi == null) return null;
+    final lat = kh.lat ?? kh.hopCapLat, lng = kh.lng ?? kh.hopCapLng;
+    if (lat == null || lng == null) return null;
+    return (Geolocator.distanceBetween(toi.latitude, toi.longitude, lat, lng), !kh.coToaDo);
+  }
+
+  List<KhachHangToaDo> get _hienThi {
+    final ds = switch (_loc) {
+      'chua' => List<KhachHangToaDo>.of(_dsChua),
+      'da' => _dsTatCa.where((k) => k.coToaDo).toList(),
+      _ => List<KhachHangToaDo>.of(_dsTatCa),
+    };
+    if (_viTriToi != null) {
+      ds.sort((a, b) => (_khoangCach(a)?.$1 ?? double.infinity).compareTo(_khoangCach(b)?.$1 ?? double.infinity));
+    }
+    return ds;
   }
 
   @override
   void dispose() {
+    _hen?.cancel();
     _oTimKiem.dispose();
     super.dispose();
   }
@@ -68,34 +197,38 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
   Future<void> _taiKy() async {
     setState(() => _dangTai = true);
     final ky = await BillCuocService.layDanhSachKy();
+    if (!mounted) return;
     setState(() {
       _dsKy = ky;
       _kyIdDangChon = ky.isNotEmpty ? ky.first.id : null;
+      _dangTai = false;
     });
     if (_kyIdDangChon != null) await _taiDanhSach();
-    setState(() => _dangTai = false);
   }
 
   Future<void> _taiDanhSach() async {
     if (_kyIdDangChon == null) return;
+    final luot = ++_luot;
     setState(() => _dangTai = true);
-    final ketQua = await ToaDoService.layDanhSach(
-      kyId: _kyIdDangChon!,
-      tvv: _tvvDangChon,
-      tuKhoa: _oTimKiem.text.trim(),
-      chuaCoToaDo: _chiHienChuaCoToaDo,
-    );
-    if (!mounted) return;
+    final tuKhoa = _oTimKiem.text.trim();
+    // Hai lượt tải để tính tiến độ: toàn bộ và riêng khách chưa có tọa độ.
+    final ketQua = await Future.wait([
+      ToaDoService.layDanhSach(kyId: _kyIdDangChon!, tvv: _tvvDangChon, tuKhoa: tuKhoa),
+      ToaDoService.layDanhSach(kyId: _kyIdDangChon!, tvv: _tvvDangChon, tuKhoa: tuKhoa, chuaCoToaDo: true),
+    ]);
+    if (!mounted || luot != _luot) return;
+    final tatCa = ketQua[0], chua = ketQua[1];
+    final loi = tatCa.loi ?? chua.loi;
     setState(() {
-      _dsKhachHang = ketQua.khachHang;
-      if (ketQua.tvv.isNotEmpty) _dsTvv = ketQua.tvv;
+      // Mất mạng thì giữ danh sách đang xem để vẫn đo và giữ vị trí được.
+      if (loi == null) {
+        _dsTatCa = tatCa.khachHang;
+        _dsChua = chua.khachHang;
+        if (tatCa.tvv.isNotEmpty) _dsTvv = tatCa.tvv;
+      }
       _dangTai = false;
     });
-    if (ketQua.loi != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(ketQua.loi!)));
-    }
+    if (loi != null) _bao(loi);
   }
 
   /// Xin quyền vị trí LÚC CHẠY (giống hệt cách đã áp dụng đúng cho Bluetooth
@@ -135,24 +268,27 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
       final viTri = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 30),
         ),
       );
-      final loi = await ToaDoService.luuToaDo(
-        soTb: kh.soTb,
-        lat: viTri.latitude,
-        lng: viTri.longitude,
-      );
       if (!mounted) return;
-      if (loi == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('✅ Đã lưu vị trí cho ${kh.tenKhachHang}.')),
+      if (viTri.accuracy > _saiSoToiDa) {
+        final van = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('GPS chưa chính xác'),
+            content: Text('Sai số hiện khoảng ±${viTri.accuracy.round()} m. Ra chỗ thoáng rồi đo lại sẽ chính xác hơn.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Đo lại sau')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Vẫn lưu')),
+            ],
+          ),
         );
-        _taiDanhSach();
+        if (van != true || !mounted) return;
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('❌ $loi')));
+        _bao('GPS sai số ±${viTri.accuracy.round()} m');
       }
+      await _luuHoacGiu(kh, viTri.latitude, viTri.longitude, 'gps_thuc_te');
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(
@@ -164,8 +300,9 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
   }
 
   Future<void> _moChiDuong(KhachHangToaDo kh) async {
-    if (!kh.coToaDo) return;
-    final uri = Uri.parse('https://www.google.com/maps?q=${kh.lat},${kh.lng}');
+    final lat = kh.lat ?? kh.hopCapLat, lng = kh.lng ?? kh.hopCapLng;
+    if (lat == null || lng == null) return;
+    final uri = Uri.parse('https://www.google.com/maps?q=$lat,$lng');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -307,7 +444,7 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
     }
 
     // sao_chep - chọn 1 khách nguồn trong số khách ĐÃ CÓ tọa độ
-    final dsCoToaDo = _dsKhachHang.where((k) => k.coToaDo).toList();
+    final dsCoToaDo = _dsTatCa.where((k) => k.coToaDo).toList();
     if (dsCoToaDo.isEmpty) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -374,235 +511,16 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        value: _kyIdDangChon,
-                        decoration: const InputDecoration(
-                          labelText: 'Kỳ cước',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                        items:
-                            _dsKy
-                                .map(
-                                  (k) => DropdownMenuItem(
-                                    value: k.id,
-                                    child: Text(k.tenKy),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (v) {
-                          setState(() {
-                            _kyIdDangChon = v;
-                            _tvvDangChon = null;
-                          });
-                          _taiDanhSach();
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: _tvvDangChon,
-                        decoration: const InputDecoration(
-                          labelText: 'CNKD',
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: null,
-                            child: Text('-- Tất cả --'),
-                          ),
-                          ..._dsTvv.map(
-                            (t) => DropdownMenuItem(
-                              value: t.maTvv,
-                              child: Text(
-                                t.tenTvv.isEmpty ? t.maTvv : t.tenTvv,
-                              ),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          setState(() => _tvvDangChon = v);
-                          _taiDanhSach();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _oTimKiem,
-                  decoration: InputDecoration(
-                    hintText: 'Tìm theo tên khách hàng, số thuê bao...',
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const StudioIcon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: const StudioIcon(Icons.clear),
-                      onPressed: () {
-                        _oTimKiem.clear();
-                        _taiDanhSach();
-                      },
-                    ),
-                  ),
-                  onSubmitted: (_) => _taiDanhSach(),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _chiHienChuaCoToaDo,
-                      onChanged: (v) {
-                        setState(() => _chiHienChuaCoToaDo = v ?? true);
-                        _taiDanhSach();
-                      },
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Chỉ hiện khách CHƯA có tọa độ (ưu tiên đi thu thập)',
-                        style: TextStyle(fontSize: 12.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: _khungLoc(),
           ),
           if (_dangTai || _dangGanChung) const LinearProgressIndicator(),
-          Expanded(
-            child:
-                _dsKhachHang.isEmpty && !_dangTai
-                    ? const Center(
-                      child: Text('Không có khách hàng nào khớp bộ lọc.'),
-                    )
-                    : ListView.builder(
-                      itemCount: _dsKhachHang.length,
-                      itemBuilder: (_, i) {
-                        final kh = _dsKhachHang[i];
-                        final dangXuLy = _dangLuu.contains(kh.soTb);
-                        final daChon = _soTbDaChon.contains(kh.soTb);
-                        return Card(
-                          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: daChon ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor)),
-                          child: ListTile(
-                          title: Text(
-                            kh.tenKhachHang,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(
-                            '${kh.soTb} · ${kh.tenTvv}${kh.diaChiTbc.isNotEmpty ? '\n${kh.diaChiTbc}' : ''}'
-                            '${kh.coLyDoChuaThu ? '\nChưa thu - ${kh.tenLyDoChuaThu ?? "lý do khác"}' : ''}',
-                          ),
-                          subtitleTextStyle:
-                              kh.coLyDoChuaThu
-                                  ? const TextStyle(color: Color(0xFFB8860B))
-                                  : null,
-                          isThreeLine:
-                              kh.diaChiTbc.isNotEmpty || kh.coLyDoChuaThu,
-                          onTap:
-                              _cheDoChonNhieu
-                                  ? () => setState(
-                                    () =>
-                                        daChon
-                                            ? _soTbDaChon.remove(kh.soTb)
-                                            : _soTbDaChon.add(kh.soTb),
-                                  )
-                                  : null,
-                          leading:
-                              _cheDoChonNhieu
-                                  ? Checkbox(
-                                    value: daChon,
-                                    onChanged:
-                                        (v) => setState(
-                                          () =>
-                                              (v ?? false)
-                                                  ? _soTbDaChon.add(kh.soTb)
-                                                  : _soTbDaChon.remove(kh.soTb),
-                                        ),
-                                  )
-                                  : CircleAvatar(
-                                    backgroundColor:
-                                        kh.coToaDo
-                                            ? Colors.green.shade100
-                                            : Colors.orange.shade100,
-                                    child: StudioIcon(
-                                      kh.coToaDo
-                                          ? Icons.check
-                                          : Icons.location_off,
-                                      color:
-                                          kh.coToaDo
-                                              ? Colors.green
-                                              : Colors.orange,
-                                      size: 18,
-                                    ),
-                                  ),
-                          trailing:
-                              _cheDoChonNhieu
-                                  ? null
-                                  : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (kh.coToaDo)
-                                        IconButton(
-                                          icon: const StudioIcon(
-                                            Icons.directions,
-                                          ),
-                                          tooltip: 'Chỉ đường',
-                                          onPressed: () => _moChiDuong(kh),
-                                        ),
-                                      if (kh.coToaDo &&
-                                          _idNguoiDungHienTai > 0 &&
-                                          kh.nguoiCapNhatId ==
-                                              _idNguoiDungHienTai)
-                                        IconButton(
-                                          icon: const StudioIcon(
-                                            Icons.delete_outline,
-                                            color: Colors.red,
-                                          ),
-                                          tooltip: 'Xóa tọa độ (do bạn tạo)',
-                                          onPressed: () => _xoaToaDo(kh),
-                                        ),
-                                      dangXuLy
-                                          ? const Padding(
-                                            padding: EdgeInsets.all(12),
-                                            child: SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                              ),
-                                            ),
-                                          )
-                                          : IconButton(
-                                            icon: StudioIcon(
-                                              Icons.my_location,
-                                              color:
-                                                  kh.coToaDo
-                                                      ? Colors.grey
-                                                      : Appearance.of(
-                                                        context,
-                                                      ).accent,
-                                            ),
-                                            tooltip:
-                                                kh.coToaDo
-                                                    ? 'Cập nhật lại vị trí (đứng tại nhà khách)'
-                                                    : 'Lấy vị trí hiện tại (đứng tại nhà khách)',
-                                            onPressed: () => _layGpsVaLuu(kh),
-                                          ),
-                                    ],
-                                  ),
-                        ));
-                      },
-                    ),
-          ),
+          if (_choGui.isNotEmpty)
+            MaterialBanner(
+              content: Text('${_choGui.length} vị trí đang chờ gửi (lưu trên máy)'),
+              actions: [TextButton(onPressed: _guiBu, child: const Text('Gửi ngay'))],
+            ),
+          Expanded(child: _danhSach()),
         ],
       ),
       floatingActionButton:
@@ -614,6 +532,178 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
                 onPressed: _dangGanChung ? null : _hoiNguonToaDoChoNhom,
               )
               : null,
+    );
+  }
+
+  Widget _khungLoc() {
+    final scheme = Theme.of(context).colorScheme;
+    final tong = _dsTatCa.length;
+    final da = _dsTatCa.where((k) => k.coToaDo).length;
+    InputDecoration khung(String nhan) => InputDecoration(
+          labelText: nhan,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        );
+    Widget chip(String ma, String ten) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: ChoiceChip(
+            label: Text(ten, style: const TextStyle(fontSize: 12)),
+            selected: _loc == ma,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => setState(() => _loc = ma),
+          ),
+        );
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<int>(
+                value: _kyIdDangChon,
+                isExpanded: true,
+                decoration: khung('Kỳ cước'),
+                items: [for (final k in _dsKy) DropdownMenuItem(value: k.id, child: Text(k.tenKy, overflow: TextOverflow.ellipsis))],
+                onChanged: (v) {
+                  setState(() {
+                    _kyIdDangChon = v;
+                    _tvvDangChon = null;
+                    _soTbDaChon.clear();
+                  });
+                  _taiDanhSach();
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: _tvvDangChon,
+                isExpanded: true,
+                decoration: khung('CNKD'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('-- Tất cả --')),
+                  for (final t in _dsTvv)
+                    DropdownMenuItem(value: t.maTvv, child: Text(t.tenTvv.isEmpty ? t.maTvv : t.tenTvv, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) {
+                  setState(() => _tvvDangChon = v);
+                  _taiDanhSach();
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _oTimKiem,
+          decoration: InputDecoration(
+            hintText: 'Tìm tên khách hàng, số thuê bao...',
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            prefixIcon: const StudioIcon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: 'Xóa tìm kiếm',
+              icon: const StudioIcon(Icons.clear),
+              onPressed: () {
+                _oTimKiem.clear();
+                _taiDanhSach();
+              },
+            ),
+          ),
+          onChanged: (_) {
+            _hen?.cancel();
+            _hen = Timer(const Duration(milliseconds: 500), _taiDanhSach);
+          },
+          onSubmitted: (_) => _taiDanhSach(),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: tong == 0 ? 0 : da / tong,
+                  minHeight: 8,
+                  color: Colors.green.shade600,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              tong == 0 ? 'Chưa có dữ liệu' : 'Đã có $da/$tong (${(da * 100 / tong).floor()}%)',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              chip('chua', 'Chưa có (${_dsChua.length})'),
+              chip('da', 'Đã có ($da)'),
+              chip('tat_ca', 'Tất cả ($tong)'),
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: FilterChip(
+                  avatar: _dangDinhVi
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.near_me_outlined, size: 16),
+                  label: const Text('Gần tôi', style: TextStyle(fontSize: 12)),
+                  selected: _viTriToi != null,
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: _dangDinhVi ? null : (_) => _sapTheoKhoangCach(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _danhSach() {
+    final ds = _hienThi;
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _guiBu();
+        await _taiDanhSach();
+      },
+      child: ds.isEmpty && !_dangTai
+          ? ListView(children: const [
+              SizedBox(height: 80),
+              Center(child: Text('Không có khách hàng nào khớp bộ lọc.')),
+            ])
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 84),
+              itemCount: ds.length,
+              itemBuilder: (_, i) {
+                final kh = ds[i];
+                final kc = _khoangCach(kh);
+                final cuaToi = kh.coToaDo && _idNguoiDungHienTai > 0 && kh.nguoiCapNhatId == _idNguoiDungHienTai;
+                return ToaDoCard(
+                  key: ValueKey(kh.soTb),
+                  customer: kh,
+                  busy: _dangLuu.contains(kh.soTb),
+                  distance: kc?.$1,
+                  approximate: kc?.$2 ?? false,
+                  waiting: _choGui.any((m) => m.soTb == kh.soTb),
+                  selecting: _cheDoChonNhieu,
+                  selected: _soTbDaChon.contains(kh.soTb),
+                  onSelected: (v) => setState(() => v ? _soTbDaChon.add(kh.soTb) : _soTbDaChon.remove(kh.soTb)),
+                  onCapture: () => _layGpsVaLuu(kh),
+                  onPick: () => _chamTrenBanDo(kh),
+                  onDirections: kh.coToaDo || (kh.hopCapLat != null && kh.hopCapLng != null)
+                      ? () => _moChiDuong(kh)
+                      : null,
+                  onDelete: cuaToi ? () => _xoaToaDo(kh) : null,
+                );
+              },
+            ),
     );
   }
 }

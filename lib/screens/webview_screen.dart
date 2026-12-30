@@ -23,6 +23,7 @@ import '../config.dart';
 import '../services/auth_service.dart';
 import '../appearance.dart';
 import '../theme.dart';
+import '../utils/chu_quyen_web.dart';
 import '../utils/an_toan.dart';
 import '../utils/workspace_web.dart';
 import '../widgets/workspace_file.dart';
@@ -310,6 +311,9 @@ class _WebViewScreenMobileState extends State<_WebViewScreenMobile> {
                 }
                 _capNhatTrangCuaSite(url);
                 if (!mounted) return;
+                if (_trangCuaSite) {
+                  _controller.runJavaScript(ChuQuyenWeb.script).catchError((Object _) {});
+                }
                 if (_workspace) {
                   _pageDeadline?.cancel();
                   final page = Uri.tryParse(url);

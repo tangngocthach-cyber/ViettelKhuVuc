@@ -17,6 +17,8 @@ import 'cham_tu_screen.dart';
 import 'webview_screen.dart';
 import '../config.dart';
 import '../services/chon_tep_service.dart';
+import '../widgets/cham_tu_card.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ChamTuDanhSachScreen extends StatefulWidget {
   const ChamTuDanhSachScreen({super.key});
@@ -44,6 +46,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   bool _dangXuLy =
       false; // chặn bấm nhiều lần khi đang backup/restore/xuất-nhập Excel
   int _idCuaToi = 0;
+  final Set<int> _dangTaiAnh = {};
   final _oTimKiemCtrl = TextEditingController();
   String? _loaiTuLoc;
   String? _trangThaiLoc;
@@ -631,7 +634,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                     : RefreshIndicator(
                       onRefresh: _taiDuLieu,
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 88),
                         itemCount: _danhSach.length,
                         itemBuilder: (context, i) => _theChamTu(_danhSach[i]),
                       ),
@@ -751,175 +754,106 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   }
 
   Widget _theChamTu(ChamTu ct) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _moChiTiet(ct),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: CabinetPhoto(raw: ct.anhUrl, width: 96, height: 108),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Color(
-                                  LoaiTu.mauHex(ct.loaiTu),
-                                ).withValues(alpha: .12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                LoaiTu.ten(ct.loaiTu),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Color(LoaiTu.mauHex(ct.loaiTu)),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Color(
-                                  TrangThaiChamTu.mauHex(ct.trangThai),
-                                ).withValues(alpha: .12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                TrangThaiChamTu.ten(ct.trangThai),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Color(
-                                    TrangThaiChamTu.mauHex(ct.trangThai),
-                                  ),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          ct.diaChi.isEmpty ? '(Chưa có địa chỉ)' : ct.diaChi,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        if ((ct.maTuGoc ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            '🔗 Tủ gốc: ${ct.maTuGoc}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Colors.teal,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 4),
-                        Text(
-                          '${ct.tenNguoiTao} · ${DateFormat('HH:mm dd/MM/yyyy').format(ct.ngayTao)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            // Hàng nút thao tác - hiện đúng theo quyền: Admin thấy Duyệt/Từ
-            // chối (nếu đang chờ) + Sửa/Xóa của BẤT KỲ AI; User chỉ thấy
-            // Sửa/Xóa của CHÍNH MÌNH.
-            if (_duocSuaXoa(ct) ||
-                (_laAdmin && ct.trangThai == TrangThaiChamTu.choDuyet))
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 4,
-                  children: [
-                    if (_laAdmin &&
-                        ct.trangThai == TrangThaiChamTu.choDuyet) ...[
-                      TextButton.icon(
-                        onPressed: () => _duyet(ct),
-                        icon: const StudioIcon(
-                          Icons.check,
-                          size: 16,
-                          color: Colors.green,
-                        ),
-                        label: const Text(
-                          'Duyệt',
-                          style: TextStyle(color: Colors.green, fontSize: 12.5),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _tuChoi(ct),
-                        icon: const StudioIcon(
-                          Icons.close,
-                          size: 16,
-                          color: Colors.red,
-                        ),
-                        label: const Text(
-                          'Từ chối',
-                          style: TextStyle(color: Colors.red, fontSize: 12.5),
-                        ),
-                      ),
-                    ],
-                    if (_duocSuaXoa(ct)) ...[
-                      TextButton.icon(
-                        onPressed: () => _moSua(ct),
-                        icon: const StudioIcon(Icons.edit, size: 16),
-                        label: const Text(
-                          'Sửa',
-                          style: TextStyle(fontSize: 12.5),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _xoa(ct),
-                        icon: const StudioIcon(
-                          Icons.delete,
-                          size: 16,
-                          color: Colors.grey,
-                        ),
-                        label: const Text(
-                          'Xóa',
-                          style: TextStyle(color: Colors.grey, fontSize: 12.5),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+    final sua = _duocSuaXoa(ct);
+    final choDuyet = _laAdmin && ct.trangThai == TrangThaiChamTu.choDuyet;
+    return ChamTuCard(
+      key: ValueKey(ct.id),
+      record: ct,
+      uploading: _dangTaiAnh.contains(ct.id),
+      onTap: () => _moChiTiet(ct),
+      onPhotoTap: () => _xemAnh(ct),
+      onMap: () => _moTrenBanDoGoogle(ct),
+      onAddPhoto: sua && !_dangTaiAnh.contains(ct.id) ? () => _chonNguonAnh(ct) : null,
+      onEdit: sua ? () => _moSua(ct) : null,
+      onDelete: sua ? () => _xoa(ct) : null,
+      onApprove: choDuyet ? () => _duyet(ct) : null,
+      onReject: choDuyet ? () => _tuChoi(ct) : null,
+    );
+  }
+
+  /// Ảnh không bắt buộc: thêm hoặc thay bất cứ lúc nào sau khi đã chấm tủ.
+  Future<void> _chonNguonAnh(ChamTu ct) async {
+    final nguon = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Chụp ảnh'),
+            onTap: () => Navigator.pop(c, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Chọn từ thư viện'),
+            onTap: () => Navigator.pop(c, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (nguon == null || !mounted) return;
+    try {
+      // Nén ngay trên máy: cạnh dài tối đa 1600 px, chất lượng 80.
+      final anh = await ImagePicker().pickImage(source: nguon, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
+      if (anh == null || !mounted) return;
+      await _taiAnhLen(ct, File(anh.path));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không lấy được ảnh: $e')));
+      }
+    }
+  }
+
+  Future<void> _taiAnhLen(ChamTu ct, File anh) async {
+    if (_dangTaiAnh.contains(ct.id)) return;
+    setState(() => _dangTaiAnh.add(ct.id));
+    final loi = await ChamTuService.suaDeXuat(
+      id: ct.id,
+      loaiTu: ct.loaiTu,
+      latitude: ct.latitude,
+      longitude: ct.longitude,
+      ghiChu: ct.ghiChu,
+      maTuGoc: ct.maTuGoc,
+      anhMoi: anh,
+    );
+    if (!mounted) return;
+    final thongBao = ScaffoldMessenger.of(context);
+    if (loi != null) {
+      setState(() => _dangTaiAnh.remove(ct.id));
+      thongBao.showSnackBar(SnackBar(
+        content: Text(loi),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(label: 'Thử lại', onPressed: () => _taiAnhLen(ct, anh)),
+      ));
+      return;
+    }
+    await _taiDuLieu();
+    if (!mounted) return;
+    setState(() => _dangTaiAnh.remove(ct.id));
+    // Kiểm lại máy chủ đã đổi ảnh thật chưa, không báo thành công suông.
+    final moi = _danhSach.where((e) => e.id == ct.id).firstOrNull;
+    thongBao.showSnackBar(SnackBar(
+      content: Text(moi != null && (moi.anhUrl.isEmpty || moi.anhUrl == ct.anhUrl)
+          ? 'Đã gửi nhưng máy chủ chưa đổi ảnh. Báo quản trị kiểm tra phần nhận ảnh.'
+          : '✅ Đã lưu ảnh.'),
+    ));
+  }
+
+  void _xemAnh(ChamTu ct) {
+    showDialog<void>(
+      context: context,
+      builder: (c) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (_, o) => Stack(children: [
+              Center(child: CabinetPhoto(raw: ct.anhUrl, width: o.maxWidth, height: o.maxHeight, full: true)),
+              Positioned(
+                top: 4,
+                left: 4,
+                child: IconButton.filledTonal(tooltip: 'Đóng', onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
               ),
-          ],
+            ]),
+          ),
         ),
       ),
     );
@@ -928,6 +862,8 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   void _moChiTiet(ChamTu ct) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1009,6 +945,20 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
+                  if (_duocSuaXoa(ct)) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _chonNguonAnh(ct);
+                        },
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: Text(ct.anhUrl.isEmpty ? 'Thêm ảnh tủ' : 'Thay ảnh tủ'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
