@@ -1,11 +1,11 @@
 {
-  "phien_ban": "2026.12.30.4",
-  "ngay": "2026-12-30",
-  "ghi_chu": "Trang tải Android Thạch cũ tự chuyển về Trung tâm phần mềm (bản 2.1.0). Gói chỉ thay một tệp.",
-  "goi": "goi/vkv-2026.12.30.4.zip",
-  "sha256": "79d7543329e247f846aee6b0b4a955a8a4bb547887977a9f5dfc75e86bf599e2",
-  "kich_thuoc": 337,
+  "phien_ban": "2026.12.31.2",
+  "ngay": "2026-12-31",
+  "ghi_chu": "Thêm trang tải app Viettel Khu Vực cho Windows (/tai-app-windows.php). Gói chỉ thêm một tệp mới, không thay tệp nào.",
+  "goi": "goi/vkv-2026.12.31.2.zip",
+  "sha256": "8ced9b882138777e27206cd70c41fb3ce864e9f855e95fe03af6a750e3bf807b",
+  "kich_thuoc": 23889,
   "tep": {
-    "tai-android-thach.php": "69aa36e785977609755f6e33bcec6116e4d4d1a458e8949de1f2569d387ad14d"
+    "tai-app-windows.php": "63f0cd6f0ddd8eaa291614de72ff8848ab2fe136b15c49dd46c95b7b39b2e265"
   }
 }
