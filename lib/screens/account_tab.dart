@@ -19,6 +19,7 @@ import '../widgets/icon_grid_view.dart' show ModuleGlyph;
 import 'appearance_screen.dart';
 import 'login_screen.dart';
 import 'biometric_lock_screen.dart';
+import 'chan_doan_screen.dart';
 import 'update_dialog.dart';
 
 class TaiKhoanTab extends StatefulWidget {
@@ -736,6 +737,14 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                               }
                             },
                           ),
+                    ),
+                    ListTile(
+                      leading: icon(Icons.health_and_safety_outlined, blue),
+                      title: const Text('Chẩn đoán và sửa lỗi'),
+                      subtitle: const Text('Kiểm tra mạng, quyền, GPS, dữ liệu chờ gửi'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const ChanDoanScreen()),
+                      ),
                     ),
                     ListTile(
                       leading: icon(Icons.call_outlined, accent),
