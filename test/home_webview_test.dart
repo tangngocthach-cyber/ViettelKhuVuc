@@ -161,6 +161,12 @@ void main() {
         pos.jumpTo(0);
         await t.pump();
         expect(find.text('Camera an ninh Home Camera'), findsWidgets);
+        expect(find.text('Sơ đồ trang chủ'), findsNothing);
+        expect(find.text('Xem chức năng theo nhóm'), findsNothing);
+        final grid = t.widget<GridView>(find.byType(GridView).first);
+        final layout = grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+        expect(layout.crossAxisCount, width == 320 ? 3 : width == 844 ? 5 : 4);
+        expect(layout.mainAxisExtent, lessThan(114));
         final name = 'Trang-chu-${width.toInt()}-${dark ? 'toi' : 'sang'}';
         if (width == 390 || width == 844) await save(name);
         if (width == 390) expect(find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == 'Tài khoản'), findsWidgets);
