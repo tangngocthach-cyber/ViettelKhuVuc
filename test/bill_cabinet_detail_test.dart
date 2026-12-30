@@ -20,6 +20,11 @@ void main() {
     expect(CabinetPhotoSource.parse('/uploads/demo.jpg').kind, CabinetPhotoKind.image);
     expect(CabinetPhotoSource.parse('https://drive.google.com/file/d/DEMO_FILE_123456/view').kind, CabinetPhotoKind.drive);
     expect(CabinetPhotoSource.parse('https://drive.google.com/open?id=DEMO_FILE_123456').uri!.path, '/file/d/DEMO_FILE_123456/view');
+    final shared = CabinetPhotoSource.parse('https://drive.google.com/uc?export=view&id=DEMO_FILE_123456');
+    expect(shared.previewUri?.host, 'drive.google.com');
+    expect(shared.previewUri?.path, '/thumbnail');
+    expect(shared.previewUri?.queryParameters['id'], 'DEMO_FILE_123456');
+    expect(CabinetPhotoSource.parse('https://drive.google.com/file/d/DEMO_FILE_123456/view').previewUri, isNull);
     for (final value in ['', '//evil.example/x.png', 'https://evil.example/x.png', 'http://viettelkhuvuc.com/x.png', 'https://drive.google.com.evil.example/file/d/DEMO_FILE_123456/view', 'https://viettelkhuvuc.com/admin/action.php']) {
       expect(CabinetPhotoSource.parse(value).kind, CabinetPhotoKind.unavailable);
     }
