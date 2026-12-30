@@ -1,0 +1,5 @@
+{
+  "source": "web-capnhat:goi/vkv-2026.12.28.4.zip; 28.5 changes image only",
+  "admin/phan-mem.php": "8977f3bdbc5dca0f059dff2526bd147c8050102e77f93b8e7b007ddcab7ec09b",
+  "phan-mem/index.php": "15aa63660035058a7386edf15cf058d58c5577354a29153a6763924b0d61ee79"
+}

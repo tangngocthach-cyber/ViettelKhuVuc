@@ -37,19 +37,19 @@
       "name": "Thạch Link Pro · Windows x64",
       "file": "ThachLinkPro-1.0.0-beta.2-Windows-x64-Setup.exe",
       "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/31d6c779881b92937fab30672c3692bd9de85d43/phan-mem/tep/ThachLinkPro-1.0.0-beta.2-Windows-x64-Setup.exe",
-      "sha256": null
+      "sha256": "cd989f2ef00f9a18677b2b191ca463cc1af5fe7be7f4a1911c10056f73d55fef"
     },
     {
       "name": "Thạch Link Pro · Android",
       "file": "ThachLinkPro-1.0.0-beta.2-Android.apk",
       "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/31d6c779881b92937fab30672c3692bd9de85d43/phan-mem/tep/ThachLinkPro-1.0.0-beta.2-Android.apk",
-      "sha256": null
+      "sha256": "9e5069935541e981cb6f88d6b9cd555627c98105ef08be837b9272ebb0ec5c1f"
     },
     {
       "name": "Thạch Media Pro · Windows x64",
       "file": "ThachMediaPro-1.0.0-beta.2-Windows-x64-Setup.exe",
       "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/31d6c779881b92937fab30672c3692bd9de85d43/phan-mem/tep/ThachMediaPro-1.0.0-beta.2-Windows-x64-Setup.exe",
-      "sha256": null
+      "sha256": "c63ef2f7d5aa59de646f80f02e1bcc362313812b9869a8b2893a34e777b17b09"
     }
   ],
   "missing": [

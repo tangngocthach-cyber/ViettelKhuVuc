@@ -14,7 +14,7 @@ Nếu phông nằm ở thư mục khác, truyền `--font-dir`. PDF, HTML, danh 
 
 - Trang chủ Flutter trên nhánh này có lối vào Trung tâm Hướng dẫn và Trung tâm phần mềm. Hai lối mở trang web bằng cơ chế WebView hiện có.
 - Sao chép nội dung thư mục staging/guide-center/web/huong-dan vào thư mục `huong-dan/` của website sau khi kiểm thử và sao lưu.
-- Đặt tệp `web/admin/huong-dan.php` vào thư mục admin. Trong cấu hình menu Admin hiện hành, thêm liên kết Trung tâm Hướng dẫn trỏ đến `/admin/huong-dan.php`. Mã menu PHP đang chạy nằm trong gói web riêng và chưa được chỉnh sửa ở đây.
+- Đặt tệp `web/admin/huong-dan.php` vào thư mục admin. Trong cấu hình menu Admin hiện hành, thêm liên kết Trung tâm Hướng dẫn trỏ đến `/admin/huong-dan.php`. Trang Admin Trung tâm phần mềm có liên kết tới Trung tâm Hướng dẫn. Menu điều hướng toàn hệ thống chưa được chỉnh sửa.
 - Gói CI chứa web, tài liệu và bản báo cáo kiểm tra. Website chưa được triển khai tự động bởi workflow này. Khi triển khai bằng cơ chế cập nhật web hiện hành, chỉ đưa một gói vào latest.json sau khi xác minh gói và hoàn tất bản trước.
 - Kiểm tra đường dẫn trên website sau khi triển khai, sau đó mới phát hành app. Không thay đổi cơ sở dữ liệu hoặc quyền truy cập.
 
@@ -48,3 +48,11 @@ Workflow kiểm tra cấu trúc, tạo tài liệu và đối chiếu SHA-256 c�
 4. Không bỏ qua cảnh báo bảo vệ hệ điều hành. Không phát hành chính thức bộ chưa đạt tiêu chí ký của đơn vị.
 
 Mẫu ghi nhận gồm thiết bị, hệ điều hành, phiên bản, SHA-256, người kiểm thử, thời điểm, kết quả, bằng chứng đã loại dữ liệu cá nhân và lỗi còn tồn.
+
+### Kiểm tra trước khi triển khai web
+
+Các tệp admin/phan-mem.php và phan-mem/index.php được sửa từ gói công khai 2026.12.28.4. Bản 2026.12.28.5 chỉ đổi ảnh theo latest.json. Trước khi cài, chạy:
+
+    python3 docs/guide-center/verify_web_base.py /duong-dan/webroot
+
+Nếu có CONFLICT, dừng và ghép hai liên kết vào phiên bản đang chạy. Sao lưu theo quy trình quản trị. Gói CI chưa tự cài lên hosting.
