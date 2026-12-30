@@ -14,7 +14,9 @@ import '../services/chon_tep_service.dart';
 import '../services/qr_service.dart';
 
 class QrScannerScreen extends StatefulWidget {
-  const QrScannerScreen({super.key});
+  /// true: đọc được mã thì đóng màn và trả nội dung cho nơi gọi.
+  final bool traKetQua;
+  const QrScannerScreen({super.key, this.traKetQua = false});
   @override
   State<QrScannerScreen> createState() => _QrScannerScreenState();
 }
@@ -31,6 +33,11 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         value.trim().isEmpty ||
         ModalRoute.of(context)?.isCurrent != true)
       return;
+    if (widget.traKetQua) {
+      _result = value;
+      Navigator.pop(context, value);
+      return;
+    }
     setState(() {
       _result = value;
       _error = null;

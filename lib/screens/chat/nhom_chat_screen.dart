@@ -1,24 +1,27 @@
-import '../../widgets/studio_backdrop.dart';
-import '../../widgets/studio_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
+
 import '../../appearance.dart';
-import '../../config.dart';
 import '../../models/chat_models.dart';
-import '../../services/chat_service.dart';
 import '../../services/auth_service.dart';
-import 'chon_thanh_vien_screen.dart';
+import '../../services/chat_may_nay.dart';
+import '../../services/chat_service.dart';
+import '../../theme.dart';
+import '../../widgets/anh_dai_dien.dart';
+import '../../widgets/studio_backdrop.dart';
+import '../../widgets/studio_icon.dart';
 import 'chat_calls.dart';
-import 'chat_detail_screen.dart';
 import 'chat_media_screen.dart';
 import 'chat_search_screen.dart';
 import 'chon_nen_chat_screen.dart';
+import 'chon_thanh_vien_screen.dart';
+import 'ma_qr_screen.dart';
+import 'thanh_vien_screen.dart';
+import 'tuong_tac.dart';
 
-/// Màn Quản lý nhóm - xem danh sách thành viên kèm vai trò, thêm/xóa thành
-/// viên, bổ nhiệm/gỡ Phó nhóm, chuyển ngôi Trưởng nhóm, đổi tên/ảnh nhóm, rời
-/// nhóm hoặc giải tán nhóm. Trả về `true` qua Navigator.pop nếu có thay đổi
-/// (đổi tên/ảnh/rời/giải tán) để màn Chat phía trên tự làm mới lại.
+/// Thông tin cuộc trò chuyện (nhóm hoặc riêng), bố cục theo Tammi: nút gọi
+/// nhanh, công cụ tin nhắn, thành viên, thao tác hội thoại. Trả `true` nếu có
+/// thay đổi để màn Chat làm mới, `'roi'` nếu cuộc trò chuyện cần đóng lại.
 class NhomChatScreen extends StatefulWidget {
   final ChatConversation conversation;
   const NhomChatScreen({super.key, required this.conversation});
@@ -31,19 +34,35 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
   List<ChatGroupMember> _thanhVien = [];
   bool _dangTai = true;
   int _idCuaToi = 0;
-  bool _laQuanTriChatToanHeThong = false;
-  bool _coThayDoi = false; // đánh dấu để báo lại cho màn Chat phía trên khi pop
+  bool _quanTriChat = false;
+  bool _coThayDoi = false;
+  late String _ten = widget.conversation.ten;
+  late String? _anh = widget.conversation.anhDaiDien;
+  TuyChonCuoc? _tuyChon; // null: máy chủ chưa hỗ trợ
+  ChatMayNay? _mayNay;
 
-  String get _vaiTroCuaToi {
-    final toi = _thanhVien.where((m) => m.customerId == _idCuaToi);
-    return toi.isEmpty ? 'thanh_vien' : toi.first.vaiTro;
+  ChatConversation get _c => widget.conversation;
+  bool get _laNhom => _c.loai == 'nhom';
+
+  ChatGroupMember? get _toi {
+    for (final m in _thanhVien) {
+      if (m.customerId == _idCuaToi) return m;
+    }
+    return null;
   }
 
-  bool get _toiLaTruongNhom => _vaiTroCuaToi == 'truong_nhom';
-  bool get _toiCoQuyenQuanLy =>
-      _laQuanTriChatToanHeThong ||
-      _vaiTroCuaToi == 'truong_nhom' ||
-      _vaiTroCuaToi == 'pho_nhom';
+  ChatGroupMember? get _nguoiKia {
+    if (_laNhom) return null;
+    for (final m in _thanhVien) {
+      if (m.customerId != _idCuaToi) return m;
+    }
+    return null;
+  }
+
+  bool get _truongNhom => _toi?.laTruongNhom ?? false;
+  bool get _quanLy =>
+      _laNhom &&
+      (_quanTriChat || _truongNhom || (_toi?.laPhoNhom ?? false));
 
   @override
   void initState() {
@@ -52,510 +71,396 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
   }
 
   Future<void> _khoiTao() async {
-    final nguoiDung = await AuthService.getCurrentUser();
-    _idCuaToi = int.tryParse(nguoiDung['id'] ?? '0') ?? 0;
-    _laQuanTriChatToanHeThong = await AuthService.isChatAdmin();
-    await _taiThanhVien();
+    final nguoi = await AuthService.getCurrentUser();
+    _idCuaToi = int.tryParse(nguoi['id'] ?? '0') ?? 0;
+    _quanTriChat = await AuthService.isChatAdmin();
+    _mayNay = await ChatMayNay.mo();
+    if (mounted) await Future.wait([_taiThanhVien(), _taiTuyChon()]);
   }
 
   Future<void> _taiThanhVien() async {
-    setState(() => _dangTai = true);
-    final ds = await ChatService.layThanhVienNhom(widget.conversation.id);
-    if (!mounted) return;
-    setState(() {
-      _thanhVien = ds;
-      _dangTai = false;
-    });
+    try {
+      final ds = await ChatService.layThanhVienNhom(_c.id);
+      if (mounted) setState(() => _thanhVien = ds);
+    } catch (_) {
+      // Mất mạng: vẫn dùng được các công cụ còn lại.
+    } finally {
+      if (mounted) setState(() => _dangTai = false);
+    }
   }
 
+  Future<void> _taiTuyChon() async {
+    try {
+      final t = await ChatService.layTuyChon(_c.id);
+      if (mounted) setState(() => _tuyChon = t);
+    } catch (_) {}
+  }
+
+  void _mo(Widget man) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => man));
+
   Future<void> _themThanhVien() async {
-    final idDaCo = _thanhVien.map((m) => m.customerId).toSet();
     final chon = await Navigator.push<List<ChatLienHe>>(
       context,
       MaterialPageRoute(
-        builder:
-            (_) =>
-                ChonThanhVienScreen(idDaCo: idDaCo, tieuDe: 'Thêm thành viên'),
+        builder: (_) => ChonThanhVienScreen(
+          idDaCo: _thanhVien.map((m) => m.customerId).toSet(),
+          tieuDe: 'Thêm thành viên',
+        ),
       ),
     );
     if (chon == null || chon.isEmpty) return;
     final loi = await ChatService.themThanhVien(
-      conversationId: widget.conversation.id,
+      conversationId: _c.id,
       thanhVien: chon.map((e) => e.id).toList(),
     );
     if (!mounted) return;
+    baoChat(context, loi ?? 'Đã thêm ${chon.length} thành viên.');
     if (loi == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Đã thêm ${chon.length} thành viên.')),
-      );
       _coThayDoi = true;
-      _taiThanhVien();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
+      await _taiThanhVien();
     }
   }
 
-  Future<void> _xoaThanhVien(ChatGroupMember tv) async {
-    final xacNhan = await showDialog<bool>(
-      context: context,
-      builder:
-          (_) => AlertDialog(
-            title: const Text('Xóa thành viên'),
-            content: Text('Xóa "${tv.name}" khỏi nhóm?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Hủy'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Xóa', style: TextStyle(color: Colors.red)),
-              ),
-            ],
-          ),
+  Future<void> _xemThanhVien() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ThanhVienScreen(conversation: _c)),
     );
-    if (xacNhan != true) return;
-    final loi = await ChatService.xoaThanhVien(
-      conversationId: widget.conversation.id,
-      customerId: tv.customerId,
-    );
-    if (!mounted) return;
-    if (loi == null) {
-      _taiThanhVien();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
-    }
+    _coThayDoi = true;
+    if (mounted) await _taiThanhVien();
   }
 
-  Future<void> _doiVaiTro(
-    ChatGroupMember tv,
-    String vaiTroMoi,
-    String moTaXacNhan,
-  ) async {
-    final xacNhan = await showDialog<bool>(
-      context: context,
-      builder:
-          (_) => AlertDialog(
-            title: const Text('Xác nhận'),
-            content: Text(moTaXacNhan),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Hủy'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Đồng ý'),
-              ),
-            ],
-          ),
+  Future<void> _doiTen() async {
+    final moi = await nhapChu(
+      context,
+      tieuDe: 'Đổi tên nhóm',
+      banDau: _ten,
     );
-    if (xacNhan != true) return;
-    final loi = await ChatService.doiVaiTro(
-      conversationId: widget.conversation.id,
-      customerId: tv.customerId,
-      vaiTroMoi: vaiTroMoi,
-    );
-    if (!mounted) return;
-    if (loi == null) {
-      _taiThanhVien();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
-    }
-  }
-
-  /// Cuộc trò chuyện riêng ĐÃ CÓ với thành viên này. So tên trước rồi xác nhận
-  /// bằng mã khách hàng để không mở nhầm người trùng tên.
-  Future<ChatConversation?> _timChatRieng(ChatGroupMember tv) async {
-    try {
-      final ds = await ChatService.getConversations();
-      for (final c in ds) {
-        if (c.loai != 'ca_nhan' || c.ten.trim() != tv.name.trim()) continue;
-        final thanhVien = await ChatService.layThanhVienNhom(c.id);
-        if (thanhVien.any((m) => m.customerId == tv.customerId)) return c;
-      }
-    } catch (_) {
-      // Mất mạng: thẻ vẫn hiện, chỉ không có nút nhắn riêng.
-    }
-    return null;
-  }
-
-  Future<void> _goi(int conversationId, String mode) async {
-    final ok = await moCuocGoi(conversationId, mode, ChatService.callRequest);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.'),
-        ),
-      );
-    }
-  }
-
-  Widget _nutNhanh(IconData icon, String nhan, VoidCallback onTap) => InkWell(
-    borderRadius: BorderRadius.circular(14),
-    onTap: onTap,
-    child: SizedBox(
-      width: 76,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: Appearance.of(
-                context,
-              ).accent.withValues(alpha: .13),
-              child: StudioIcon(
-                icon,
-                size: 21,
-                color: Appearance.of(context).accent,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              nhan,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _hanhDongNhom() {
-    final c = widget.conversation;
-    void mo(Widget man) =>
-        Navigator.push(context, MaterialPageRoute(builder: (_) => man));
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 4,
-      runSpacing: 4,
-      children: [
-        _nutNhanh(
-          Icons.search_rounded,
-          'Tìm tin nhắn',
-          () => mo(ChatSearchScreen(conversationId: c.id)),
-        ),
-        _nutNhanh(
-          Icons.perm_media_outlined,
-          'Ảnh, tệp',
-          () => mo(ChatMediaScreen(conversationId: c.id)),
-        ),
-        if (canCall(c)) ...[
-          _nutNhanh(Icons.call_rounded, 'Gọi thoại', () => _goi(c.id, 'audio')),
-          _nutNhanh(
-            Icons.videocam_rounded,
-            'Gọi video',
-            () => _goi(c.id, 'video'),
-          ),
-          _nutNhanh(
-            Icons.event_available_rounded,
-            'Hẹn họp',
-            () => _goi(c.id, 'schedule'),
-          ),
-        ],
-        _nutNhanh(
-          Icons.wallpaper_rounded,
-          'Đổi hình nền',
-          () => mo(ChonNenChatScreen(conversationId: c.id)),
-        ),
-      ],
-    );
-  }
-
-  Widget _dauTheThanhVien(ChatGroupMember tv) => Column(
-    children: [
-      CircleAvatar(
-        radius: 34,
-        backgroundColor: Appearance.of(context).primary,
-        child: Text(
-          tv.name.trim().isEmpty
-              ? '?'
-              : tv.name.trim().split(RegExp(r'\s+')).last.characters.first
-                    .toUpperCase(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        tv.name,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-      ),
-      Text(
-        tv.dangOnline ? '${tv.tenVaiTro} · Đang hoạt động' : tv.tenVaiTro,
-        style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-      ),
-    ],
-  );
-
-  void _moTuyChonThanhVien(ChatGroupMember tv) {
-    if (tv.customerId == _idCuaToi)
-      return; // không tự thao tác với chính mình qua menu này
-    final chatRieng = _timChatRieng(tv);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder:
-          (_) => SafeArea(
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                const SizedBox(height: 16),
-                _dauTheThanhVien(tv),
-                FutureBuilder<ChatConversation?>(
-                  future: chatRieng,
-                  builder: (sheet, snap) {
-                    final c = snap.data;
-                    if (c == null) return const SizedBox(height: 12);
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 4,
-                        children: [
-                          _nutNhanh(Icons.chat_bubble_outline_rounded, 'Nhắn tin', () {
-                            Navigator.pop(sheet);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ChatDetailScreen(conversation: c),
-                              ),
-                            );
-                          }),
-                          _nutNhanh(Icons.call_rounded, 'Gọi thoại', () {
-                            Navigator.pop(sheet);
-                            _goi(c.id, 'audio');
-                          }),
-                          _nutNhanh(Icons.videocam_rounded, 'Gọi video', () {
-                            Navigator.pop(sheet);
-                            _goi(c.id, 'video');
-                          }),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                // Đặt/gỡ Phó nhóm - CHỈ Trưởng nhóm (hoặc Quản trị Chat) mới thấy
-                if (_toiLaTruongNhom || _laQuanTriChatToanHeThong) ...[
-                  if (!tv.laPhoNhom && !tv.laTruongNhom)
-                    ListTile(
-                      leading: const StudioIcon(
-                        Icons.shield_outlined,
-                        color: Colors.blue,
-                      ),
-                      title: const Text('Đặt làm Phó nhóm'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _doiVaiTro(
-                          tv,
-                          'pho_nhom',
-                          'Đặt "${tv.name}" làm Phó nhóm?',
-                        );
-                      },
-                    ),
-                  if (tv.laPhoNhom)
-                    ListTile(
-                      leading: const StudioIcon(
-                        Icons.remove_moderator_outlined,
-                        color: Colors.orange,
-                      ),
-                      title: const Text('Gỡ chức Phó nhóm'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _doiVaiTro(
-                          tv,
-                          'thanh_vien',
-                          'Gỡ chức Phó nhóm của "${tv.name}"?',
-                        );
-                      },
-                    ),
-                ],
-                // Chuyển ngôi Trưởng nhóm - CHỈ Trưởng nhóm hiện tại mới thấy
-                if (_toiLaTruongNhom && !tv.laTruongNhom)
-                  ListTile(
-                    leading: const StudioIcon(
-                      Icons.workspace_premium_outlined,
-                      color: Colors.amber,
-                    ),
-                    title: const Text('Chuyển ngôi Trưởng nhóm'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _doiVaiTro(
-                        tv,
-                        'truong_nhom',
-                        'Chuyển ngôi Trưởng nhóm cho "${tv.name}"? Bạn sẽ trở thành Phó nhóm.',
-                      );
-                    },
-                  ),
-                if (_toiCoQuyenQuanLy && !tv.laTruongNhom)
-                  ListTile(
-                    leading: const StudioIcon(
-                      Icons.person_remove_outlined,
-                      color: Colors.red,
-                    ),
-                    title: const Text(
-                      'Xóa khỏi nhóm',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _xoaThanhVien(tv);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-    );
-  }
-
-  Future<void> _doiTenNhom() async {
-    final ctrl = TextEditingController(text: widget.conversation.ten);
-    final tenMoi = await showDialog<String>(
-      context: context,
-      builder:
-          (_) => AlertDialog(
-            title: const Text('Đổi tên nhóm'),
-            content: TextField(
-              controller: ctrl,
-              autofocus: true,
-              decoration: const InputDecoration(border: OutlineInputBorder()),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Hủy'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-                child: const Text('Lưu'),
-              ),
-            ],
-          ),
-    );
-    if (tenMoi == null || tenMoi.isEmpty || tenMoi == widget.conversation.ten)
-      return;
+    if (moi == null || moi.isEmpty || moi == _ten) return;
     final loi = await ChatService.doiThongTinNhom(
-      conversationId: widget.conversation.id,
-      tenNhomMoi: tenMoi,
+      conversationId: _c.id,
+      tenNhomMoi: moi,
     );
     if (!mounted) return;
+    baoChat(context, loi ?? 'Đã đổi tên nhóm.');
     if (loi == null) {
       _coThayDoi = true;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã đổi tên nhóm.')));
-      setState(() {});
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
+      setState(() => _ten = moi);
     }
   }
 
-  Future<void> _doiAnhNhom() async {
-    final picker = ImagePicker();
-    final anh = await picker.pickImage(
+  Future<void> _doiAnh() async {
+    final anh = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       imageQuality: 80,
       maxWidth: 800,
     );
     if (anh == null) return;
     final loi = await ChatService.doiThongTinNhom(
-      conversationId: widget.conversation.id,
+      conversationId: _c.id,
       duongDanAnhMoi: anh.path,
     );
     if (!mounted) return;
-    if (loi == null) {
+    baoChat(context, loi ?? 'Đã đổi ảnh nhóm.');
+    if (loi != null) return;
+    _coThayDoi = true;
+    try {
+      for (final c in await ChatService.getConversations()) {
+        if (c.id == _c.id && mounted) setState(() => _anh = c.anhDaiDien);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _doiMoTa() async {
+    final moi = await nhapChu(
+      context,
+      tieuDe: 'Mô tả nhóm',
+      banDau: _tuyChon?.moTa ?? '',
+      goiY: 'Nhóm này dùng để làm gì?',
+      soDong: 4,
+      toiDa: 500,
+    );
+    if (moi == null) return;
+    try {
+      await ChatService.datMoTaNhom(_c.id, moi);
+      await _taiTuyChon();
+    } catch (e) {
+      if (mounted) baoChat(context, ChatService.loiChu(e));
+    }
+  }
+
+  Future<void> _batTatThongBao(bool batBao) async {
+    try {
+      await ChatService.datTatBao(_c.id, !batBao);
       _coThayDoi = true;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã đổi ảnh nhóm.')));
-      setState(() {});
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
+      await _taiTuyChon();
+    } catch (e) {
+      if (mounted) baoChat(context, ChatService.loiChu(e));
+    }
+  }
+
+  Future<void> _linkVaQr({bool doi = false}) async {
+    try {
+      var ma = _tuyChon?.ma;
+      if (_quanLy && (ma == null || doi)) {
+        if (ma == null &&
+            !await hoiLai(
+              context,
+              tieuDe: 'Bật mời bằng mã QR',
+              noiDung:
+                  'Ai có mã (đã đăng nhập) đều vào được nhóm. Bạn tắt hoặc '
+                  'đổi mã được bất cứ lúc nào.',
+              dongY: 'Bật',
+            )) {
+          return;
+        }
+        ma = await ChatService.datMaNhom(_c.id, bat: true, doi: doi);
+        await _taiTuyChon();
+      }
+      if (!mounted) return;
+      if (ma == null) {
+        baoChat(context, 'Trưởng hoặc Phó nhóm chưa bật mời bằng mã QR.');
+        return;
+      }
+      _mo(
+        MaQrScreen(
+          tieuDe: 'Link và QR nhóm',
+          ten: _ten,
+          anh: _anh,
+          noiDung: '$tienToQrNhom$ma',
+          huongDan: 'Vào Chat → nút ＋ → Quét mã để tham gia nhóm.',
+        ),
+      );
+    } catch (e) {
+      if (mounted) baoChat(context, ChatService.loiChu(e));
+    }
+  }
+
+  Future<void> _tatMaNhom() async {
+    try {
+      await ChatService.datMaNhom(_c.id, bat: false);
+      await _taiTuyChon();
+      if (mounted) baoChat(context, 'Đã tắt mời bằng mã. Mã cũ hết hiệu lực.');
+    } catch (e) {
+      if (mounted) baoChat(context, ChatService.loiChu(e));
+    }
+  }
+
+  Future<void> _saoChepNhom() async {
+    final ten = await nhapChu(
+      context,
+      tieuDe: 'Sao chép nhóm',
+      banDau: '$_ten (bản sao)',
+      dongY: 'Tạo nhóm',
+    );
+    if (ten == null || ten.isEmpty) return;
+    final id = await ChatService.taoNhom(
+      tenNhom: ten,
+      thanhVien: _thanhVien
+          .map((m) => m.customerId)
+          .where((m) => m != _idCuaToi)
+          .toList(),
+    );
+    if (!mounted) return;
+    _coThayDoi = _coThayDoi || id != null;
+    baoChat(
+      context,
+      id == null
+          ? 'Không tạo được nhóm. Thử lại sau.'
+          : 'Đã tạo nhóm "$ten" với cùng thành viên.',
+    );
+  }
+
+  Future<void> _anHoiThoai() async {
+    if (!await hoiLai(
+      context,
+      tieuDe: 'Ẩn hội thoại',
+      noiDung:
+          'Ẩn khỏi danh sách trên máy này. Khi có tin mới hoặc bấm "Hội thoại '
+          'đã ẩn" bạn sẽ thấy lại.',
+      dongY: 'Ẩn',
+    )) {
+      return;
+    }
+    await _mayNay?.datAn(_c.id, true);
+    if (mounted) Navigator.pop(context, 'roi');
+  }
+
+  Future<void> _xoaLichSu() async {
+    if (!await hoiLai(
+      context,
+      tieuDe: 'Xoá lịch sử trên máy này',
+      noiDung:
+          'Các tin đã có sẽ không hiện trên máy này nữa. Người khác vẫn thấy '
+          'bình thường.',
+      dongY: 'Xoá',
+    )) {
+      return;
+    }
+    try {
+      final ds = await ChatService.getMessages(_c.id);
+      var moiNhat = 0;
+      for (final t in ds) {
+        if (t.id > moiNhat) moiNhat = t.id;
+      }
+      await _mayNay?.xoaLichSu(_c.id, moiNhat);
+      if (mounted) baoChat(context, 'Đã xoá lịch sử trên máy này.');
+    } catch (_) {
+      if (mounted) baoChat(context, 'Cần có mạng để xoá lịch sử.');
     }
   }
 
   Future<void> _roiNhom() async {
-    final xacNhan = await showDialog<bool>(
-      context: context,
-      builder:
-          (_) => AlertDialog(
-            title: const Text('Rời nhóm'),
-            content: Text(
-              _toiLaTruongNhom
-                  ? 'Bạn là Trưởng nhóm - nếu rời, hệ thống sẽ tự động chuyển quyền Trưởng nhóm cho người khác. Tiếp tục?'
-                  : 'Bạn có chắc muốn rời khỏi nhóm này?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Hủy'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text(
-                  'Rời nhóm',
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-            ],
-          ),
-    );
-    if (xacNhan != true) return;
-    final loi = await ChatService.roiNhom(widget.conversation.id);
-    if (!mounted) return;
-    if (loi == null) {
-      Navigator.pop(context, true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
+    if (!await hoiLai(
+      context,
+      tieuDe: 'Rời nhóm',
+      noiDung: _truongNhom
+          ? 'Bạn là Trưởng nhóm. Nếu rời, quyền Trưởng nhóm sẽ tự chuyển cho người khác.'
+          : 'Bạn có chắc muốn rời khỏi nhóm này?',
+      dongY: 'Rời nhóm',
+    )) {
+      return;
     }
+    final loi = await ChatService.roiNhom(_c.id);
+    if (!mounted) return;
+    if (loi != null) return baoChat(context, loi);
+    Navigator.pop(context, 'roi');
   }
 
-  Future<void> _giaiTanNhom() async {
-    final xacNhan = await showDialog<bool>(
-      context: context,
-      builder:
-          (_) => AlertDialog(
-            title: const Text('Giải tán nhóm'),
-            content: const Text(
-              'Toàn bộ tin nhắn và dữ liệu của nhóm sẽ bị XÓA VĨNH VIỄN. Bạn chắc chắn chứ?',
+  Future<void> _giaiTan() async {
+    if (!await hoiLai(
+      context,
+      tieuDe: 'Giải tán nhóm',
+      noiDung:
+          'Toàn bộ tin nhắn và dữ liệu của nhóm sẽ bị XÓA VĨNH VIỄN. Bạn chắc chắn chứ?',
+      dongY: 'Giải tán',
+    )) {
+      return;
+    }
+    final loi = await ChatService.giaiTanNhom(_c.id);
+    if (!mounted) return;
+    if (loi != null) return baoChat(context, loi);
+    Navigator.pop(context, 'roi');
+  }
+
+  Widget _dauTrang() {
+    final kia = _nguoiKia;
+    final moTa = _tuyChon?.moTa ?? '';
+    return Column(
+      children: [
+        Stack(
+          children: [
+            AnhDaiDien(
+              ten: _ten,
+              url: _laNhom ? _anh : (kia?.avatarUrl ?? _anh),
+              banKinh: 44,
+              bieuTuong: _laNhom && (_anh ?? '').isEmpty ? Icons.groups : null,
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Hủy'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text(
-                  'Giải tán',
-                  style: TextStyle(color: Colors.red),
+            if (_quanLy)
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Semantics(
+                  button: true,
+                  label: 'Đổi ảnh nhóm',
+                  child: InkWell(
+                    onTap: _doiAnh,
+                    child: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Appearance.of(context).primary,
+                      child: const StudioIcon(
+                        Icons.camera_alt,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 ),
               ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: _quanLy ? _doiTen : null,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  _ten,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (_quanLy) ...[
+                const SizedBox(width: 6),
+                StudioIcon(Icons.edit, size: 16, color: context.mauChuPhu),
+              ],
             ],
           ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          _laNhom
+              ? 'Có ${_thanhVien.length} thành viên'
+              : (kia?.dangOnline ?? false)
+              ? 'Đang hoạt động'
+              : 'Trò chuyện riêng',
+          style: TextStyle(color: context.mauChuPhu, fontSize: 13),
+        ),
+        if (_laNhom && _tuyChon != null && (moTa.isNotEmpty || _quanLy))
+          TextButton(
+            onPressed: _quanLy ? _doiMoTa : null,
+            child: Text(
+              moTa.isEmpty ? 'Thêm mô tả nhóm' : moTa,
+              textAlign: TextAlign.center,
+              style: moTa.isEmpty
+                  ? null
+                  : TextStyle(color: context.mauChuChinh, fontSize: 14),
+            ),
+          ),
+      ],
     );
-    if (xacNhan != true) return;
-    final loi = await ChatService.giaiTanNhom(widget.conversation.id);
-    if (!mounted) return;
-    if (loi == null) {
-      Navigator.pop(context, true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(loi)));
-    }
+  }
+
+  Widget _nutGoi() {
+    if (!canCall(_c)) return const SizedBox.shrink();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        NutTron(
+          icon: Icons.chat_bubble_outline_rounded,
+          nhan: 'Nhắn tin',
+          onTap: () => Navigator.pop(context, _coThayDoi),
+        ),
+        NutTron(
+          icon: Icons.call_rounded,
+          nhan: 'Gọi điện',
+          onTap: () => goiCuoc(context, _c.id, 'audio'),
+        ),
+        NutTron(
+          icon: Icons.videocam_rounded,
+          nhan: 'Gọi video',
+          onTap: () => goiCuoc(context, _c.id, 'video'),
+        ),
+        NutTron(
+          icon: Icons.event_available_rounded,
+          nhan: 'Tạo họp',
+          onTap: () => goiCuoc(context, _c.id, 'schedule'),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = _tuyChon;
+    final kia = _nguoiKia;
+    final chiXem = _c.laOa || _c.laTroLy;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -567,211 +472,145 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
             compact: true,
             child: SizedBox.expand(),
           ),
-          title: const Text('Thông tin nhóm'),
+          title: Text(_laNhom ? 'Thông tin nhóm' : 'Thông tin trò chuyện'),
         ),
         body: SafeArea(
-          child:
-              _dangTai
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Center(
-                        child: Column(
-                          children: [
-                            Stack(
-                              children: [
-                                CircleAvatar(
-                                  radius: 44,
-                                  backgroundColor: Colors.grey.shade300,
-                                  backgroundImage:
-                                      widget.conversation.anhDaiDien != null &&
-                                              widget
-                                                  .conversation
-                                                  .anhDaiDien!
-                                                  .isNotEmpty
-                                          ? NetworkImage(
-                                            '${AppConfig.baseUrl}${widget.conversation.anhDaiDien}',
-                                          )
-                                          : null,
-                                  child:
-                                      (widget.conversation.anhDaiDien == null ||
-                                              widget
-                                                  .conversation
-                                                  .anhDaiDien!
-                                                  .isEmpty)
-                                          ? const StudioIcon(
-                                            Icons.groups,
-                                            size: 40,
-                                            color: Colors.white,
-                                          )
-                                          : null,
-                                ),
-                                if (_toiCoQuyenQuanLy)
-                                  Positioned(
-                                    bottom: 0,
-                                    right: 0,
-                                    child: InkWell(
-                                      onTap: _doiAnhNhom,
-                                      child: CircleAvatar(
-                                        radius: 14,
-                                        backgroundColor:
-                                            Appearance.of(context).primary,
-                                        child: StudioIcon(
-                                          Icons.camera_alt,
-                                          size: 14,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            InkWell(
-                              onTap: _toiCoQuyenQuanLy ? _doiTenNhom : null,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    widget.conversation.ten,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  if (_toiCoQuyenQuanLy) ...[
-                                    const SizedBox(width: 6),
-                                    const StudioIcon(
-                                      Icons.edit,
-                                      size: 16,
-                                      color: Colors.grey,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            Text(
-                              '${_thanhVien.length} thành viên',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
+          child: _dangTai
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    _dauTrang(),
+                    const SizedBox(height: 12),
+                    _nutGoi(),
+                    const SizedBox(height: 12),
+                    TheKhoi(
+                      children: [
+                        DongChucNang(
+                          icon: Icons.search_rounded,
+                          nhan: 'Tìm tin nhắn',
+                          onTap: () =>
+                              _mo(ChatSearchScreen(conversationId: _c.id)),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      _hanhDongNhom(),
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        DongChucNang(
+                          icon: Icons.push_pin_outlined,
+                          nhan: 'Tin đã ghim',
+                          onTap: () => Navigator.pop(context, 'ghim'),
+                        ),
+                        if (t != null)
+                          SwitchListTile(
+                            secondary: const StudioIcon(
+                              Icons.notifications_off_outlined,
+                              size: 23,
+                            ),
+                            title: const Text(
+                              'Thông báo tin mới',
+                              style: TextStyle(fontSize: 15),
+                            ),
+                            value: !t.tatBao,
+                            onChanged: _batTatThongBao,
+                          ),
+                        DongChucNang(
+                          icon: Icons.perm_media_outlined,
+                          nhan: 'Ảnh, liên kết và tài liệu',
+                          onTap: () =>
+                              _mo(ChatMediaScreen(conversationId: _c.id)),
+                        ),
+                        DongChucNang(
+                          icon: Icons.wallpaper_rounded,
+                          nhan: 'Đổi hình nền',
+                          onTap: () =>
+                              _mo(ChonNenChatScreen(conversationId: _c.id)),
+                        ),
+                        if (_laNhom && t != null) ...[
+                          DongChucNang(
+                            icon: Icons.qr_code_rounded,
+                            nhan: 'Link và QR nhóm',
+                            phu: t.choThamGia ? 'Đang bật' : 'Đang tắt',
+                            onTap: _linkVaQr,
+                          ),
+                          if (_quanLy && t.choThamGia)
+                            DongChucNang(
+                              icon: Icons.link_off_rounded,
+                              nhan: 'Tắt mời bằng mã QR',
+                              cuoi: const SizedBox.shrink(),
+                              onTap: _tatMaNhom,
+                            ),
+                        ],
+                      ],
+                    ),
+                    if (_laNhom)
+                      TheKhoi(
                         children: [
-                          const Text(
-                            'Thành viên',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                          if (_quanLy)
+                            DongChucNang(
+                              icon: Icons.person_add,
+                              nhan: 'Thêm thành viên mới',
+                              onTap: _themThanhVien,
+                            ),
+                          DongChucNang(
+                            icon: Icons.groups_outlined,
+                            nhan: 'Xem thành viên (${_thanhVien.length})',
+                            onTap: _xemThanhVien,
+                          ),
+                          DongChucNang(
+                            icon: Icons.copy_all_rounded,
+                            nhan: 'Sao chép nhóm',
+                            onTap: _saoChepNhom,
+                          ),
+                        ],
+                      )
+                    else if (kia != null && !chiXem)
+                      TheKhoi(
+                        children: [
+                          DongChucNang(
+                            icon: Icons.person_outline_rounded,
+                            nhan: 'Xem thẻ thành viên, kết bạn',
+                            onTap: () => moTheNguoi(
+                              context,
+                              id: kia.customerId,
+                              ten: kia.name,
+                              anh: kia.avatarUrl,
                             ),
                           ),
-                          if (_toiCoQuyenQuanLy)
-                            TextButton.icon(
-                              onPressed: _themThanhVien,
-                              icon: const StudioIcon(
-                                Icons.person_add,
-                                size: 18,
-                              ),
-                              label: const Text('Thêm'),
+                        ],
+                      ),
+                    TheKhoi(
+                      children: [
+                        DongChucNang(
+                          icon: Icons.visibility_off_outlined,
+                          nhan: 'Ẩn hội thoại',
+                          cuoi: const SizedBox.shrink(),
+                          onTap: _anHoiThoai,
+                        ),
+                        DongChucNang(
+                          icon: Icons.delete_sweep_outlined,
+                          nhan: 'Xoá lịch sử trên máy này',
+                          cuoi: const SizedBox.shrink(),
+                          onTap: _xoaLichSu,
+                        ),
+                      ],
+                    ),
+                    if (_laNhom)
+                      TheKhoi(
+                        children: [
+                          DongChucNang(
+                            icon: Icons.exit_to_app,
+                            nhan: 'Rời nhóm',
+                            nguyHiem: true,
+                            onTap: _roiNhom,
+                          ),
+                          if (_truongNhom || _quanTriChat)
+                            DongChucNang(
+                              icon: Icons.delete_forever,
+                              nhan: 'Giải tán nhóm',
+                              nguyHiem: true,
+                              onTap: _giaiTan,
                             ),
                         ],
                       ),
-                      const Divider(),
-                      ..._thanhVien.map(
-                        (tv) => ListTile(
-                          leading: Stack(
-                            children: [
-                              const CircleAvatar(
-                                child: StudioIcon(Icons.person),
-                              ),
-                              if (tv.dangOnline)
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    width: 13,
-                                    height: 13,
-                                    decoration: BoxDecoration(
-                                      color: Colors.green,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 2,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          title: Text(
-                            tv.name +
-                                (tv.customerId == _idCuaToi ? ' (Bạn)' : ''),
-                          ),
-                          subtitle: Text(
-                            tv.dangOnline
-                                ? '${tv.tenVaiTro} · 🟢 Đang hoạt động'
-                                : '${tv.tenVaiTro} · Vào nhóm ${DateFormat('dd/MM/yyyy').format(tv.joinedAt)}',
-                          ),
-                          trailing:
-                              tv.laTruongNhom
-                                  ? const StudioIcon(
-                                    Icons.workspace_premium,
-                                    color: Colors.amber,
-                                  )
-                                  : tv.laPhoNhom
-                                  ? const StudioIcon(
-                                    Icons.shield,
-                                    color: Colors.blue,
-                                  )
-                                  : null,
-                          onTap:
-                              tv.customerId != _idCuaToi
-                                  ? () => _moTuyChonThanhVien(tv)
-                                  : null,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      OutlinedButton.icon(
-                        onPressed: _roiNhom,
-                        icon: const StudioIcon(
-                          Icons.exit_to_app,
-                          color: Colors.red,
-                        ),
-                        label: const Text(
-                          'Rời nhóm',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.red),
-                          minimumSize: const Size(double.infinity, 46),
-                        ),
-                      ),
-                      if (_toiLaTruongNhom || _laQuanTriChatToanHeThong) ...[
-                        const SizedBox(height: 10),
-                        ElevatedButton.icon(
-                          onPressed: _giaiTanNhom,
-                          icon: const StudioIcon(
-                            Icons.delete_forever,
-                            color: Colors.white,
-                          ),
-                          label: const Text('Giải tán nhóm'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            minimumSize: const Size(double.infinity, 46),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
+                ),
         ),
       ),
     );

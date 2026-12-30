@@ -35,6 +35,8 @@ class AppConfig {
   static const String apiChatPin = '$baseUrl/api/chat/pin.php';
   static const String apiChatPinnedList = '$baseUrl/api/chat/pinned_list.php';
   static const String apiChatSearch = '$baseUrl/api/chat/search.php';
+  static const String apiChatBanBe = '$baseUrl/api/chat/ban_be.php';
+  static const String apiChatTuyChon = '$baseUrl/api/chat/tuy_chon.php';
   static const String apiChatPollCreate = '$baseUrl/api/chat/poll_create.php';
   static const String apiChatPollVote = '$baseUrl/api/chat/poll_vote.php';
   static const String apiChatForward = '$baseUrl/api/chat/forward.php';

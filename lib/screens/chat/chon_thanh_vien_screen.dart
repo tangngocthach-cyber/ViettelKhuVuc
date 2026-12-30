@@ -5,6 +5,7 @@ import '../../appearance.dart';
 import '../../models/chat_models.dart';
 import '../../services/chat_service.dart';
 import '../../theme.dart';
+import '../../widgets/anh_dai_dien.dart';
 
 /// Màn chọn nhiều thành viên từ danh sách nhân viên - dùng chung cho "Tạo
 /// nhóm mới" và "Thêm thành viên vào nhóm đã có". Trả về danh sách ID đã
@@ -148,8 +149,10 @@ class _ChonThanhVienScreenState extends State<ChonThanhVienScreen> {
                             lh.email,
                             style: const TextStyle(fontSize: 12),
                           ),
-                          secondary: const CircleAvatar(
-                            child: StudioIcon(Icons.person),
+                          secondary: AnhDaiDien(
+                            ten: lh.name,
+                            url: lh.avatarUrl,
+                            banKinh: 20,
                           ),
                           activeColor: Appearance.of(context).primary,
                         );

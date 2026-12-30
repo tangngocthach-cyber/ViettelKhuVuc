@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../appearance.dart';
+import 'anh_dai_dien.dart';
 import 'dart:io';
 import '../models/chat_models.dart';
 import '../models/sticker.dart';
@@ -36,6 +37,16 @@ class MessageBubble extends StatelessWidget {
   final void Function(ChatMessage)? onXemAiDaThich;
   /// Xóa tin khỏi máy này (không ảnh hưởng người khác).
   final void Function(ChatMessage)? onAn;
+  /// Nhóm: trả lời riêng người gửi. Chọn nhiều tin. Lưu vào Cloud của tôi.
+  final void Function(ChatMessage)? onTraLoiRieng, onChonNhieu, onLuuCloud;
+  /// Bấm vào ảnh đại diện người gửi.
+  final void Function(ChatMessage)? onChamNguoiGui;
+  /// Tham gia / gọi lại từ thẻ cuộc gọi ('join' | 'audio' | 'video' | 'lobby').
+  final void Function(ChatMessage, String mode)? onMoCuocGoi;
+  /// Nút bày tỏ cảm xúc cạnh giờ: màn chat chỉ bật ở tin mới nhất.
+  final bool hienNutCamXuc;
+  /// Giờ và dấu đã xem: màn chat chỉ bật ở tin cuối mỗi cụm.
+  final bool hienGio;
   // v3: thẻ Việc (đổi trạng thái), thẻ bài OA (mở trình đọc), người dùng hiện tại
   final Future<void> Function(ChatMessage, int viecId, String trangThai)?
   onCapNhatViec;
@@ -60,6 +71,13 @@ class MessageBubble extends StatelessWidget {
     this.onXemAiDaXem,
     this.onXemAiDaThich,
     this.onAn,
+    this.onTraLoiRieng,
+    this.onChonNhieu,
+    this.onLuuCloud,
+    this.onChamNguoiGui,
+    this.onMoCuocGoi,
+    this.hienNutCamXuc = true,
+    this.hienGio = true,
     this.onCapNhatViec,
     this.onMoBaiOa,
     this.userIdHienTai,
@@ -226,8 +244,10 @@ class MessageBubble extends StatelessWidget {
 
   void _hienMenuHanhDong(BuildContext context) {
     final coTheXoa = laCuaMinh || laQuanTriChat;
+    final manHinh = context;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (_) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -266,8 +286,42 @@ class MessageBubble extends StatelessWidget {
                   ],
                 ),
               ),
-            if (message.loai == 'text' &&
-                (message.noiDung?.trim().isNotEmpty ?? false))
+            ListTile(
+              leading: StudioIcon(
+                Icons.reply,
+                color: Appearance.of(context).accent,
+              ),
+              title: const Text('Trả lời'),
+              onTap: () {
+                Navigator.pop(context);
+                onTraLoi?.call(message);
+              },
+            ),
+            if (onForward != null && _chuyenDuoc)
+              ListTile(
+                leading: StudioIcon(
+                  Icons.forward,
+                  color: Appearance.of(context).accent,
+                ),
+                title: const Text('Chuyển tiếp'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onForward!(message);
+                },
+              ),
+            if (onTraLoiRieng != null && !laCuaMinh)
+              ListTile(
+                leading: StudioIcon(
+                  Icons.reply_all_rounded,
+                  color: Appearance.of(context).accent,
+                ),
+                title: const Text('Trả lời riêng'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onTraLoiRieng!(message);
+                },
+              ),
+            if (_coChu)
               ListTile(
                 leading: StudioIcon(
                   Icons.copy_rounded,
@@ -285,68 +339,16 @@ class MessageBubble extends StatelessWidget {
                     );
                 },
               ),
-            ListTile(
-              leading: StudioIcon(
-                Icons.reply,
-                color: Appearance.of(context).accent,
-              ),
-              title: const Text('Trả lời'),
-              onTap: () {
-                Navigator.pop(context);
-                onTraLoi?.call(message);
-              },
-            ),
-            ListTile(
-              leading: StudioIcon(
-                message.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                color: Appearance.of(context).accent,
-              ),
-              title: Text(message.isPinned ? 'Bỏ ghim' : 'Ghim tin nhắn'),
-              onTap: () {
-                Navigator.pop(context);
-                onPin?.call(message);
-              },
-            ),
-            if (!message.daThuHoi &&
-                message.loai != 'voice' &&
-                message.loai != 'poll')
+            if (onAn != null && message.id > 0)
               ListTile(
                 leading: StudioIcon(
-                  Icons.forward,
+                  Icons.visibility_off_outlined,
                   color: Appearance.of(context).accent,
                 ),
-                title: const Text('Chuyển tiếp'),
+                title: const Text('Xóa ở phía tôi'),
                 onTap: () {
                   Navigator.pop(context);
-                  onForward?.call(message);
-                },
-              ),
-            // Chỉ hiện khi tin nhắn ĐÃ CÓ người thả reaction - tránh hiện mục
-            // trống vô nghĩa cho tin chưa ai bấm thích.
-            if (message.tongSoReaction > 0)
-              ListTile(
-                leading: StudioIcon(
-                  Icons.favorite_border,
-                  color: Appearance.of(context).accent,
-                ),
-                title: const Text('Xem ai đã bày tỏ cảm xúc'),
-                onTap: () {
-                  Navigator.pop(context);
-                  onXemAiDaThich?.call(message);
-                },
-              ),
-            // "Ai đã xem" chỉ có ý nghĩa với tin nhắn CỦA CHÍNH MÌNH (giống
-            // Zalo - không hiện mục này cho tin của người khác gửi)
-            if (laCuaMinh && !message.daThuHoi)
-              ListTile(
-                leading: StudioIcon(
-                  Icons.visibility_outlined,
-                  color: Appearance.of(context).accent,
-                ),
-                title: const Text('Xem ai đã xem'),
-                onTap: () {
-                  Navigator.pop(context);
-                  onXemAiDaXem?.call(message);
+                  onAn!(message);
                 },
               ),
             if (coTheXoa && !message.daThuHoi)
@@ -364,7 +366,7 @@ class MessageBubble extends StatelessWidget {
                   Navigator.pop(context);
                   final xacNhan = await showDialog<bool>(
                     context: context,
-                    builder: (_) => AlertDialog(
+                    builder: (dialog) => AlertDialog(
                       title: const Text('Xác nhận'),
                       content: Text(
                         laCuaMinh
@@ -373,11 +375,11 @@ class MessageBubble extends StatelessWidget {
                       ),
                       actions: [
                         TextButton(
-                          onPressed: () => Navigator.pop(context, false),
+                          onPressed: () => Navigator.pop(dialog, false),
                           child: const Text('Hủy'),
                         ),
                         TextButton(
-                          onPressed: () => Navigator.pop(context, true),
+                          onPressed: () => Navigator.pop(dialog, true),
                           child: const Text(
                             'Xác nhận',
                             style: TextStyle(color: Colors.red),
@@ -389,21 +391,84 @@ class MessageBubble extends StatelessWidget {
                   if (xacNhan == true) onRecall?.call(message);
                 },
               ),
-            if (onAn != null && message.id > 0)
-              ListTile(
-                leading: StudioIcon(
-                  Icons.visibility_off_outlined,
-                  color: Appearance.of(context).accent,
-                ),
-                title: const Text('Xóa ở phía tôi'),
-                onTap: () {
-                  Navigator.pop(context);
-                  onAn!(message);
-                },
+            ListTile(
+              leading: StudioIcon(
+                Icons.more_horiz_rounded,
+                color: Appearance.of(context).accent,
               ),
+              title: const Text('Thêm…'),
+              onTap: () {
+                Navigator.pop(context);
+                _hienMenuThem(manHinh);
+              },
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  bool get _coChu =>
+      message.loai == 'text' &&
+      !message.daThuHoi &&
+      (message.noiDung?.trim().isNotEmpty ?? false);
+
+  bool get _chuyenDuoc =>
+      !message.daThuHoi && message.loai != 'voice' && message.loai != 'poll';
+
+  /// Các thao tác ít dùng hơn.
+  void _hienMenuThem(BuildContext context) {
+    final accent = Appearance.of(context).accent;
+    showModalBottomSheet(
+      context: context,
+      builder: (sheet) {
+        ListTile dong(IconData icon, String chu, VoidCallback lam) => ListTile(
+          leading: StudioIcon(icon, color: accent),
+          title: Text(chu),
+          onTap: () {
+            Navigator.pop(sheet);
+            lam();
+          },
+        );
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              if (onChonNhieu != null && message.id > 0)
+                dong(
+                  Icons.checklist_rounded,
+                  'Chọn nhiều',
+                  () => onChonNhieu!(message),
+                ),
+              if (onPin != null)
+                dong(
+                  message.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  message.isPinned ? 'Bỏ ghim' : 'Ghim tin nhắn',
+                  () => onPin!(message),
+                ),
+              if (onLuuCloud != null && _chuyenDuoc && message.id > 0)
+                dong(
+                  Icons.cloud_upload_outlined,
+                  'Lưu vào Cloud của tôi',
+                  () => onLuuCloud!(message),
+                ),
+              // "Ai đã xem" chỉ có ý nghĩa với tin của chính mình.
+              if (laCuaMinh && !message.daThuHoi && onXemAiDaXem != null)
+                dong(
+                  Icons.visibility_outlined,
+                  'Xem ai đã xem',
+                  () => onXemAiDaXem!(message),
+                ),
+              if (message.tongSoReaction > 0 && onXemAiDaThich != null)
+                dong(
+                  Icons.favorite_border,
+                  'Xem ai đã bày tỏ cảm xúc',
+                  () => onXemAiDaThich!(message),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -499,7 +564,7 @@ class MessageBubble extends StatelessWidget {
                 children: [
                   if (message.tongSoReaction > 0)
                     Text('${message.tongSoReaction}'),
-                  _reactionButton(),
+                  if (hienNutCamXuc) _reactionButton(),
                 ],
               ),
           ],
@@ -553,36 +618,7 @@ class MessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (!laCuaMinh) ...[
-                if (message.laTuTroLy)
-                  const AiAvatar(kichThuoc: 28)
-                else if (message.laTuOa)
-                  const OaAvatarChu(kichThuoc: 28, hienTich: false)
-                else if (message.senderAvatar != null)
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: Appearance.of(
-                      context,
-                    ).accent.withValues(alpha: .15),
-                    backgroundImage: CachedNetworkImageProvider(
-                      message.senderAvatar!,
-                    ),
-                  )
-                else
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: Appearance.of(
-                      context,
-                    ).accent.withValues(alpha: .15),
-                    child: Text(
-                      message.senderName.isNotEmpty
-                          ? message.senderName[0].toUpperCase()
-                          : '?',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Appearance.of(context).accent,
-                      ),
-                    ),
-                  ),
+                _anhNguoiGui(context),
                 const SizedBox(width: 6),
               ],
               Flexible(
@@ -646,6 +682,9 @@ class MessageBubble extends StatelessWidget {
               ),
             ],
           ),
+          if (hienGio ||
+              message.tongSoReaction > 0 ||
+              (hienNutCamXuc && _canReact))
           Padding(
             padding: EdgeInsets.only(
               top: message.tongSoReaction > 0 ? 14 : 3,
@@ -655,12 +694,13 @@ class MessageBubble extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  DateFormat('HH:mm').format(message.createdAt),
-                  style: TextStyle(fontSize: 11, color: context.mauChuPhu),
-                ),
-                if (_canReact) _reactionButton(),
-                if (laCuaMinh) ...[
+                if (hienGio)
+                  Text(
+                    DateFormat('HH:mm').format(message.createdAt),
+                    style: TextStyle(fontSize: 11, color: context.mauChuPhu),
+                  ),
+                if (hienNutCamXuc && _canReact) _reactionButton(),
+                if (hienGio && laCuaMinh) ...[
                   const SizedBox(width: 4),
                   StudioIcon(
                     daXem ? Icons.done_all : Icons.done,
@@ -672,6 +712,27 @@ class MessageBubble extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _anhNguoiGui(BuildContext context) {
+    if (message.laTuTroLy) return const AiAvatar(kichThuoc: 28);
+    if (message.laTuOa) return const OaAvatarChu(kichThuoc: 28, hienTich: false);
+    final anh = AnhDaiDien(
+      ten: message.senderName,
+      url: message.senderAvatar,
+      banKinh: 14,
+    );
+    if (onChamNguoiGui == null) return anh;
+    return Semantics(
+      button: true,
+      label: 'Xem ${message.senderName}',
+      child: InkResponse(
+        key: ValueKey('nguoi-gui-${message.id}'),
+        radius: 22,
+        onTap: () => onChamNguoiGui!(message),
+        child: anh,
       ),
     );
   }
@@ -723,7 +784,9 @@ class MessageBubble extends StatelessWidget {
       bottom: -8,
       right: laCuaMinh ? null : -4,
       left: laCuaMinh ? -4 : null,
-      child: Container(
+      child: GestureDetector(
+        onTap: onXemAiDaThich == null ? null : () => onXemAiDaThich!(message),
+        child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
         decoration: BoxDecoration(
           color: context.mauNenThe,
@@ -750,6 +813,7 @@ class MessageBubble extends StatelessWidget {
               style: TextStyle(fontSize: 10, color: context.mauChuChinh),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -893,6 +957,7 @@ class MessageBubble extends StatelessWidget {
     }
 
     // ---- v3: thẻ bài OA, thẻ Việc, từ chối an toàn, câu trả lời của Trợ lý
+    if (message.theMeta == 'call') return _theCuocGoi(context, bo);
     if (message.theMeta == 'tin') return _theBaiOa(context);
     if (message.theMeta == 'viec') return _theViec(context, toi);
     if (message.theMeta == 'tu_choi') {
@@ -963,6 +1028,102 @@ class MessageBubble extends StatelessWidget {
           height: 1.35,
           fontSize: (message.coChu ?? 16).clamp(10, 40).toDouble(),
         ),
+      ),
+    );
+  }
+
+  /// Lời mời gọi / họp: thẻ có nút thay cho đường link thô.
+  Widget _theCuocGoi(BuildContext context, BorderRadius bo) {
+    final dong = (message.noiDung ?? '')
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && !e.startsWith('http'))
+        .toList();
+    final video = message.meta?['mode'] == 'video';
+    final gio = int.tryParse('${message.meta?['scheduled_at']}') ?? 0;
+    final hen = gio > 0;
+    final chuaDenGio =
+        hen && DateTime.now().millisecondsSinceEpoch < gio * 1000;
+    // Lời mời còn mới hoặc lịch họp đã đến giờ thì "Tham gia"; cũ thì gọi lại.
+    final conMoi = DateTime.now().difference(message.createdAt).inMinutes < 60;
+    final mode = chuaDenGio
+        ? 'lobby'
+        : hen || conMoi
+        ? 'join'
+        : video
+        ? 'video'
+        : 'audio';
+    final nhan = chuaDenGio
+        ? 'Xem lịch'
+        : hen || conMoi
+        ? 'Tham gia'
+        : 'Gọi lại';
+    var tieuDe = dong.isEmpty
+        ? (video ? 'Cuộc gọi video' : 'Cuộc gọi thoại')
+        : dong.first.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
+    if (tieuDe.isEmpty) tieuDe = 'Cuộc gọi';
+    final accent = Appearance.of(context).accent;
+    return Container(
+      width: 232,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.mauNenThe,
+        borderRadius: bo,
+        border: Border.all(color: accent.withValues(alpha: .35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: accent.withValues(alpha: .14),
+                child: Icon(
+                  hen
+                      ? Icons.event_available_rounded
+                      : video
+                      ? Icons.videocam_rounded
+                      : Icons.call_rounded,
+                  size: 19,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tieuDe,
+                  style: TextStyle(
+                    color: context.mauChuChinh,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (dong.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                dong.skip(1).join('\n'),
+                style: TextStyle(fontSize: 12.5, color: context.mauChuPhu),
+              ),
+            ),
+          if (onMoCuocGoi != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  key: ValueKey('the-goi-${message.id}'),
+                  onPressed: () => onMoCuocGoi!(message, mode),
+                  child: Text(nhan),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

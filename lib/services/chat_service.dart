@@ -816,6 +816,176 @@ class ChatService {
     return Map<String, dynamic>.from(data);
   }
 
+  // ---------------------------------------------- Bạn bè, tuỳ chọn cuộc trò chuyện
+
+  static const mayChuCu = 'Tính năng này cần máy chủ bản mới.';
+
+  /// API mới: máy chủ chưa cập nhật trả trang 404 (không phải JSON).
+  static Future<Map<String, dynamic>> _moi(
+    Future<Map<String, dynamic>> Function() goi,
+  ) async {
+    try {
+      return await goi();
+    } on FormatException {
+      throw Exception(mayChuCu);
+    }
+  }
+
+  /// Câu báo lỗi để hiện cho người dùng.
+  static String loiChu(Object e) => e is Exception
+      ? e.toString().replaceFirst('Exception: ', '')
+      : 'Không kết nối được máy chủ.';
+
+  static List<NguoiBan> _dsNguoi(dynamic raw, String quanHe) => raw is List
+      ? raw
+            .whereType<Map>()
+            .map(
+              (e) => NguoiBan.fromJson(Map<String, dynamic>.from(e), quanHe),
+            )
+            .toList()
+      : <NguoiBan>[];
+
+  static Future<DanhBa> layDanhBa() async {
+    final d = await _moi(() => _getJson(AppConfig.apiChatBanBe));
+    return DanhBa(
+      ban: _dsNguoi(d['ban'], 'ban'),
+      den: _dsNguoi(d['den'], 'cho_toi_duyet'),
+      di: _dsNguoi(d['di'], 'da_gui'),
+    );
+  }
+
+  static Future<List<NguoiBan>> timBan(String q) async {
+    final d = await _moi(
+      () => _getJson(AppConfig.apiChatBanBe, {'hanh_dong': 'tim', 'q': q}),
+    );
+    return _dsNguoi(d['data'], 'la');
+  }
+
+  static Future<String> maKetBan({bool doi = false}) async {
+    final d = await _moi(
+      () => doi
+          ? _postJson(AppConfig.apiChatBanBe, {'hanh_dong': 'ma_moi'})
+          : _getJson(AppConfig.apiChatBanBe, {'hanh_dong': 'ma'}),
+    );
+    return '${d['ma'] ?? ''}';
+  }
+
+  static Future<NguoiBan> xemMaBan(String ma) async {
+    final d = await _moi(
+      () => _getJson(AppConfig.apiChatBanBe, {
+        'hanh_dong': 'xem_ma',
+        'ma': ma,
+      }),
+    );
+    final ds = _dsNguoi(d['data'], 'la');
+    if (ds.isEmpty) throw Exception('Mã không còn hiệu lực.');
+    return ds.first;
+  }
+
+  /// Gửi lời mời; trả quan hệ sau đó ('da_gui' hoặc 'ban').
+  static Future<String> moiKetBan({int? id, String? q, String? ma}) async {
+    final d = await _moi(
+      () => _postJson(AppConfig.apiChatBanBe, {
+        'hanh_dong': 'gui',
+        if (id != null) 'customer_id': id,
+        if (q != null) 'q': q,
+        if (ma != null) 'ma': ma,
+      }),
+    );
+    return '${d['quan_he'] ?? 'da_gui'}';
+  }
+
+  static Future<void> chapNhanBan(int id) => _moi(
+    () => _postJson(AppConfig.apiChatBanBe, {
+      'hanh_dong': 'chap_nhan',
+      'customer_id': id,
+    }),
+  );
+
+  /// Từ chối, thu hồi lời mời hoặc huỷ kết bạn.
+  static Future<void> goBan(int id) => _moi(
+    () => _postJson(AppConfig.apiChatBanBe, {
+      'hanh_dong': 'go',
+      'customer_id': id,
+    }),
+  );
+
+  static Future<int> moChatRieng(int customerId) async {
+    final d = await _moi(
+      () => _postJson(AppConfig.apiChatBanBe, {
+        'hanh_dong': 'mo_chat',
+        'customer_id': customerId,
+      }),
+    );
+    return int.tryParse('${d['conversation_id']}') ?? 0;
+  }
+
+  static Future<TuyChonCuoc> layTuyChon(int conversationId) async =>
+      TuyChonCuoc.fromJson(
+        await _moi(
+          () => _getJson(AppConfig.apiChatTuyChon, {
+            'conversation_id': '$conversationId',
+          }),
+        ),
+      );
+
+  static Future<void> datTatBao(int conversationId, bool tat) => _moi(
+    () => _postJson(AppConfig.apiChatTuyChon, {
+      'hanh_dong': 'tat_bao',
+      'conversation_id': conversationId,
+      'tat': tat,
+    }),
+  );
+
+  static Future<void> datMoTaNhom(int conversationId, String moTa) => _moi(
+    () => _postJson(AppConfig.apiChatTuyChon, {
+      'hanh_dong': 'mo_ta',
+      'conversation_id': conversationId,
+      'mo_ta': moTa,
+    }),
+  );
+
+  /// Bật/tắt/đổi mã mời nhóm; trả mã đang dùng (null nếu tắt).
+  static Future<String?> datMaNhom(
+    int conversationId, {
+    required bool bat,
+    bool doi = false,
+  }) async {
+    final d = await _moi(
+      () => _postJson(AppConfig.apiChatTuyChon, {
+        'hanh_dong': 'link',
+        'conversation_id': conversationId,
+        'bat': bat,
+        'doi': doi,
+      }),
+    );
+    return d['ma'] == null ? null : '${d['ma']}';
+  }
+
+  static Future<Map<String, dynamic>> xemMaNhom(String ma) => _moi(
+    () => _getJson(AppConfig.apiChatTuyChon, {
+      'hanh_dong': 'xem_ma_nhom',
+      'ma': ma,
+    }),
+  );
+
+  static Future<int> thamGiaNhom(String ma) async {
+    final d = await _moi(
+      () => _postJson(AppConfig.apiChatTuyChon, {
+        'hanh_dong': 'tham_gia',
+        'ma': ma,
+      }),
+    );
+    return int.tryParse('${d['conversation_id']}') ?? 0;
+  }
+
+  static Future<int> cloudCuaToi() async {
+    final d = await _moi(
+      () => _postJson(AppConfig.apiChatTuyChon, {'hanh_dong': 'cloud'}),
+    );
+    return int.tryParse('${d['conversation_id']}') ?? 0;
+  }
+
   /// Bảng tin OA Vĩnh Hưng: [beforeId] để tải trang sau; [danhDau] = đánh dấu đã xem bảng tin
   static Future<OaKetQua> layOa({
     int beforeId = 0,

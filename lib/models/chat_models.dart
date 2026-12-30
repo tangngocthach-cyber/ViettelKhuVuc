@@ -26,6 +26,7 @@ class ChatConversation {
   final String? trangThai; // hộp thư OA: mo | cho_nv | da_tra_loi | xong
   final int? oaHotroId; // dòng OA: id hộp thư "Nhắn tin" của chính mình
   final int soTinChuaDocHotro;
+  final bool tatBao; // tôi đã tắt thông báo cuộc này
 
   ChatConversation({
     required this.id,
@@ -43,8 +44,10 @@ class ChatConversation {
     this.trangThai,
     this.oaHotroId,
     this.soTinChuaDocHotro = 0,
+    this.tatBao = false,
   });
 
+  bool get laCloud => dacBiet == 'cloud';
   bool get laOa => loai == 'oa' || dacBiet == 'oa';
   bool get laTroLy => loai == 'tro_ly' || dacBiet == 'tro_ly';
   bool get laHopThuOa => loai == 'oa_hotro';
@@ -67,6 +70,7 @@ class ChatConversation {
     trangThai: j['trang_thai']?.toString(),
     oaHotroId: j['oa_hotro_id'] == null ? null : _docInt(j['oa_hotro_id']),
     soTinChuaDocHotro: _docInt(j['so_tin_chua_doc_hotro']),
+    tatBao: j['tat_bao'] == true,
   );
 }
 
@@ -335,6 +339,7 @@ class ChatGroupMember {
   final String vaiTro; // 'truong_nhom' | 'pho_nhom' | 'thanh_vien'
   final DateTime joinedAt;
   final bool dangOnline;
+  final String? avatarUrl;
 
   ChatGroupMember({
     required this.customerId,
@@ -343,6 +348,7 @@ class ChatGroupMember {
     required this.vaiTro,
     required this.joinedAt,
     this.dangOnline = false,
+    this.avatarUrl,
   });
 
   bool get laTruongNhom => vaiTro == 'truong_nhom';
@@ -369,6 +375,7 @@ class ChatGroupMember {
         j['dang_online'] == true ||
         j['dang_online'] == 1 ||
         j['dang_online'] == '1',
+    avatarUrl: _docChuoiNull(j['avatar_url']),
   );
 }
 
@@ -377,12 +384,75 @@ class ChatLienHe {
   final int id;
   final String name;
   final String email;
-  ChatLienHe({required this.id, required this.name, required this.email});
+  final String? avatarUrl;
+  ChatLienHe({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.avatarUrl,
+  });
 
   factory ChatLienHe.fromJson(Map<String, dynamic> j) => ChatLienHe(
     id: _docInt(j['id']),
     name: j['name'] ?? '',
     email: j['email'] ?? '',
+    avatarUrl: _docChuoiNull(j['avatar_url']),
+  );
+}
+
+/// Một người trong danh sách bạn bè / lời mời / kết quả tìm. Máy chủ không trả
+/// email hay số điện thoại của người khác.
+class NguoiBan {
+  final int id;
+  final String name;
+  final String? avatarUrl;
+  /// 'ban' | 'da_gui' | 'cho_toi_duyet' | 'la'
+  String quanHe;
+  NguoiBan({
+    required this.id,
+    required this.name,
+    this.avatarUrl,
+    this.quanHe = 'la',
+  });
+  factory NguoiBan.fromJson(Map<String, dynamic> j, [String macDinh = 'la']) =>
+      NguoiBan(
+        id: _docInt(j['id']),
+        name: _docChuoi(j['name']),
+        avatarUrl: _docChuoiNull(j['avatar_url']),
+        quanHe: _docChuoiNull(j['quan_he']) ?? macDinh,
+      );
+}
+
+class DanhBa {
+  final List<NguoiBan> ban, den, di;
+  const DanhBa({this.ban = const [], this.den = const [], this.di = const []});
+  String quanHeVoi(int id) => ban.any((n) => n.id == id)
+      ? 'ban'
+      : den.any((n) => n.id == id)
+      ? 'cho_toi_duyet'
+      : di.any((n) => n.id == id)
+      ? 'da_gui'
+      : 'la';
+}
+
+/// Tuỳ chọn của một cuộc trò chuyện: tắt thông báo, mô tả và mã mời nhóm.
+class TuyChonCuoc {
+  final bool tatBao, quanLy, choThamGia;
+  final String moTa;
+  final String? ma;
+  const TuyChonCuoc({
+    this.tatBao = false,
+    this.quanLy = false,
+    this.choThamGia = false,
+    this.moTa = '',
+    this.ma,
+  });
+  factory TuyChonCuoc.fromJson(Map<String, dynamic> j) => TuyChonCuoc(
+    tatBao: j['tat_bao'] == true,
+    quanLy: j['quan_ly'] == true,
+    choThamGia: j['cho_tham_gia'] == true,
+    moTa: _docChuoi(j['mo_ta']),
+    ma: _docChuoiNull(j['ma']),
   );
 }
 

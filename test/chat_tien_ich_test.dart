@@ -7,7 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinhhung_app/models/chat_models.dart';
+import 'package:vinhhung_app/screens/chat/ban_be_screen.dart';
 import 'package:vinhhung_app/screens/chat/chat_detail_screen.dart';
+import 'package:vinhhung_app/screens/chat/chat_list_screen.dart';
+import 'package:vinhhung_app/screens/chat/ma_qr_screen.dart';
 import 'package:vinhhung_app/screens/chat/nhom_chat_screen.dart';
 import 'package:vinhhung_app/services/auth_service.dart';
 import 'package:vinhhung_app/services/chat_service.dart';
@@ -72,6 +75,31 @@ void main() {
         ],
       });
     }
+    if (path.endsWith('/ban_be.php')) {
+      if (r.method == 'POST') {
+        return _json({'success': true, 'conversation_id': 21});
+      }
+      return _json({
+        'success': true,
+        'ban': [
+          {'id': 2, 'name': 'Đồng Nghiệp Mẫu'},
+        ],
+        'den': [
+          {'id': 3, 'name': 'Người Mời Mẫu'},
+        ],
+        'di': [],
+      });
+    }
+    if (path.endsWith('/tuy_chon.php')) {
+      return _json({
+        'success': true,
+        'tat_bao': false,
+        'mo_ta': 'Nhóm trao đổi công việc mẫu',
+        'quan_ly': false,
+        'cho_tham_gia': false,
+        'ma': null,
+      });
+    }
     if (path.endsWith('/thanh_vien.php')) {
       return _json({
         'success': true,
@@ -98,6 +126,16 @@ void main() {
             'sender_id': 2,
             'sender_name': 'Đồng Nghiệp Mẫu',
             'noi_dung': 'Tin cần ẩn',
+          },
+          {
+            'id': 4,
+            'conversation_id': 17,
+            'loai': 'text',
+            'sender_id': 2,
+            'sender_name': 'Đồng Nghiệp Mẫu',
+            'noi_dung':
+                '📞 Cuộc gọi thoại\nhttps://viettelkhuvuc.com/goi-nhom.php?cid=17',
+            'meta': {'the': 'call', 'mode': 'audio'},
           },
         ],
       });
@@ -187,6 +225,46 @@ void main() {
     soThanhVien: 3,
   );
 
+  /// Dựng một màn hình với phiên giả ở bề rộng cho trước.
+  Future<GlobalKey> dung(WidgetTester t, double rong, Widget man) async {
+    phienHopLe = 'phien-1';
+    FlutterSecureStorage.setMockInitialValues({
+      'auth_token': 'phien-1',
+      'user_id': '1',
+      'user_name': 'Người Mẫu',
+    });
+    SharedPreferences.setMockInitialValues({});
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = Size(rong, 760);
+    addTearDown(t.view.reset);
+    await napPhong(t);
+    final khung = GlobalKey();
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: khung,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          home: man,
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 100));
+    return khung;
+  }
+
+  /// Danh sách hội thoại có ghi bộ nhớ đệm ra đĩa (vào/ra thật) nên phải chờ.
+  Future<void> choDen(WidgetTester t, Finder f) async {
+    for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pump(const Duration(milliseconds: 400));
+    expect(f, findsWidgets);
+  }
+
   for (final rong in [320.0, 390.0, 1024.0]) {
     testWidgets('Nút @Chat nổi bật và Xóa ở phía tôi, rộng $rong', (t) async {
       phienHopLe = 'phien-1';
@@ -245,58 +323,153 @@ void main() {
       await t.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('Thông tin nhóm và thẻ thành viên, rộng $rong', (t) async {
-      phienHopLe = 'phien-1';
-      FlutterSecureStorage.setMockInitialValues({
-        'auth_token': 'phien-1',
-        'user_id': '1',
-        'user_name': 'Người Mẫu',
-      });
-      SharedPreferences.setMockInitialValues({});
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = Size(rong, 760);
-      addTearDown(t.view.reset);
-      await napPhong(t);
-      final khung = GlobalKey();
-      await t.pumpWidget(
-        RepaintBoundary(
-          key: khung,
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            home: NhomChatScreen(conversation: nhom()),
-          ),
-        ),
-      );
-      await t.pumpAndSettle();
+    testWidgets('Thông tin nhóm, thành viên và thẻ tương tác, rộng $rong', (
+      t,
+    ) async {
+      final khung = await dung(t, rong, NhomChatScreen(conversation: nhom()));
+      await choDen(t, find.text('Tìm tin nhắn'));
       for (final nhan in [
-        'Tìm tin nhắn',
-        'Ảnh, tệp',
-        'Gọi thoại',
+        'Nhắn tin',
+        'Gọi điện',
         'Gọi video',
-        'Hẹn họp',
+        'Tạo họp',
+        'Tìm tin nhắn',
+        'Tin đã ghim',
+        'Thông báo tin mới',
+        'Ảnh, liên kết và tài liệu',
         'Đổi hình nền',
       ]) {
-        expect(find.text(nhan), findsOneWidget);
+        expect(find.text(nhan), findsOneWidget, reason: nhan);
       }
       // Thành viên thường không thấy nút quản lý.
-      expect(find.text('Thêm'), findsNothing);
+      expect(find.text('Thêm thành viên mới'), findsNothing);
       await luuAnh(t, khung, 'chat-thong-tin-nhom-${rong.toInt()}');
 
-      await t.ensureVisible(find.text('Đồng Nghiệp Mẫu'));
+      final xem = find.text('Xem thành viên (2)');
+      await t.scrollUntilVisible(xem, 200);
+      await t.pumpAndSettle();
+      await luuAnh(t, khung, 'chat-thong-tin-nhom-duoi-${rong.toInt()}');
+      expect(find.text('Rời nhóm', skipOffstage: false), findsWidgets);
+      await t.tap(xem);
+      await t.pumpAndSettle();
+      await choDen(t, find.text('Đồng Nghiệp Mẫu'));
+      expect(find.byTooltip('Nhắn tin cho Đồng Nghiệp Mẫu'), findsOneWidget);
+      expect(find.byTooltip('Gọi cho Đồng Nghiệp Mẫu'), findsOneWidget);
+      await luuAnh(t, khung, 'chat-thanh-vien-${rong.toInt()}');
+
       await t.tap(find.text('Đồng Nghiệp Mẫu'));
       await t.pump();
-      // Danh sách hội thoại có ghi bộ nhớ đệm ra đĩa (vào/ra thật).
-      for (var i = 0; i < 10 && find.text('Nhắn tin').evaluate().isEmpty; i++) {
-        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
-        await t.pump(const Duration(milliseconds: 100));
-      }
-      await t.pumpAndSettle();
+      await choDen(t, find.text('Huỷ kết bạn'));
       expect(find.text('Nhắn tin'), findsOneWidget);
+      expect(find.text('Gọi điện'), findsOneWidget);
+      expect(find.text('Gọi video'), findsOneWidget);
       expect(find.text('Xóa khỏi nhóm'), findsNothing);
       await luuAnh(t, khung, 'chat-the-thanh-vien-${rong.toInt()}');
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
     });
+
+    testWidgets('Đầu khung gọn, thẻ cuộc gọi, nhắc tên, chọn nhiều $rong', (
+      t,
+    ) async {
+      final khung = await dung(t, rong, ChatDetailScreen(conversation: nhom()));
+      await choDen(t, find.text('Tin cần ẩn'));
+      // Một nút gọi và một nút thông tin, không còn hàng nút chồng lấn.
+      expect(find.byKey(const ValueKey('goi-nhom')), findsOneWidget);
+      expect(find.byTooltip('Thông tin cuộc trò chuyện'), findsOneWidget);
+      expect(find.byTooltip('Tìm tin nhắn'), findsNothing);
+      expect(find.text('Hẹn họp'), findsNothing);
+      // Tin cuộc gọi là thẻ có nút, không lộ đường link.
+      expect(find.byKey(const ValueKey('the-goi-4')), findsOneWidget);
+      expect(find.textContaining('goi-nhom.php'), findsNothing);
+      // Chỉ tin mới nhất có nút bày tỏ cảm xúc.
+      expect(find.byKey(const ValueKey('react-3')), findsNothing);
+      expect(find.byKey(const ValueKey('react-4')), findsOneWidget);
+      await luuAnh(t, khung, 'chat-man-hinh-nhom-${rong.toInt()}');
+
+      await t.enterText(find.byType(TextField), 'nhờ @');
+      await t.pump();
+      expect(find.text('@Chat – nhờ Trợ lý AI'), findsOneWidget);
+      await luuAnh(t, khung, 'chat-nhac-ten-${rong.toInt()}');
+      final ten = find.text('Đồng Nghiệp Mẫu').last;
+      await t.ensureVisible(ten);
+      await t.tap(ten);
+      await t.pump();
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'nhờ @Đồng Nghiệp Mẫu ',
+      );
+
+      await t.longPress(find.text('Tin cần ẩn'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Thêm…'));
+      await t.tap(find.text('Thêm…'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Chọn nhiều'));
+      await t.pumpAndSettle();
+      expect(find.text('Đã chọn 1'), findsOneWidget);
+      await luuAnh(t, khung, 'chat-chon-nhieu-${rong.toInt()}');
+      await t.tap(find.byTooltip('Bỏ chọn'));
+      await t.pumpAndSettle();
+      expect(find.text('Đã chọn 1'), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Danh bạ, mã QR của tôi và danh sách trò chuyện $rong', (
+      t,
+    ) async {
+      var khung = await dung(t, rong, const BanBeScreen());
+      await choDen(t, find.text('Bạn bè (1)'));
+      expect(find.text('Lời mời (1)'), findsOneWidget);
+      expect(find.byTooltip('Gọi video cho Đồng Nghiệp Mẫu'), findsOneWidget);
+      await luuAnh(t, khung, 'chat-danh-ba-${rong.toInt()}');
+      await t.tap(find.text('Lời mời (1)'));
+      await t.pumpAndSettle();
+      expect(find.text('Đồng ý'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+
+      khung = await dung(
+        t,
+        rong,
+        MaQrScreen(
+          tieuDe: 'Mã QR của tôi',
+          ten: 'Người Mẫu',
+          noiDung: '$tienToQrBan${'a' * 32}',
+          huongDan: 'Đưa mã này cho đồng nghiệp để kết bạn.',
+        ),
+      );
+      await t.pumpAndSettle();
+      await luuAnh(t, khung, 'chat-ma-qr-${rong.toInt()}');
+      await t.pumpWidget(const SizedBox.shrink());
+
+      khung = await dung(t, rong, const ChatListScreen());
+      await choDen(t, find.text('Nhóm mẫu'));
+      expect(find.byType(FloatingActionButton), findsNothing);
+      await t.tap(find.byKey(const ValueKey('chat-them')));
+      await t.pumpAndSettle();
+      for (final muc in [
+        'Thêm bạn',
+        'Tạo nhóm',
+        'Quét mã QR',
+        'Mã QR của tôi',
+        'Cloud của tôi',
+      ]) {
+        expect(find.text(muc), findsOneWidget, reason: muc);
+      }
+      await luuAnh(t, khung, 'chat-danh-sach-${rong.toInt()}');
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(seconds: 5));
+    });
   }
+
+  test('Mã QR Chat chỉ nhận đúng tiền tố và 32 ký tự', () {
+    final ma = 'ab12' * 8;
+    expect(tachMa(' $tienToQrBan$ma ', tienToQrBan), ma);
+    expect(tachMa('$tienToQrNhom$ma', tienToQrBan), isNull);
+    expect(tachMa('$tienToQrBan${ma}0', tienToQrBan), isNull);
+    expect(tachMa('https://viettelkhuvuc.com/', tienToQrNhom), isNull);
+  });
 }

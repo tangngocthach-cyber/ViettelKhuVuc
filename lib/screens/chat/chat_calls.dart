@@ -238,170 +238,206 @@ class _ChatCallsState extends State<ChatCalls> with WidgetsBindingObserver {
       ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Widget _choice(
+  Widget _nutPhong(
     String mode,
     IconData icon,
     String label,
-    String tooltip,
     Color color,
   ) {
-    return Expanded(
-      child: Tooltip(
-        message: tooltip,
-        child: TextButton(
-          key: ValueKey('call-$mode'),
-          style: TextButton.styleFrom(
-            foregroundColor: color,
-            backgroundColor: color.withValues(alpha: .09),
-            minimumSize: const Size(0, 44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-            ),
-          ),
-          onPressed: _opening == null ? () => _open(mode) : null,
-          child: _opening == mode
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 19),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
+    return TextButton.icon(
+      key: ValueKey('call-$mode'),
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        backgroundColor: color.withValues(alpha: .09),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      ),
+      onPressed: _opening == null ? () => _open(mode) : null,
+      icon: _opening == mode
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(icon, size: 18),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
       ),
     );
   }
 
+  /// Chỉ hiện khi phòng đang diễn ra hoặc đã hẹn; nút gọi nằm trên đầu khung.
   @override
   Widget build(BuildContext context) {
-    if (!canCall(widget.conversation) || widget.compact)
-      return const SizedBox.shrink();
     final room = _room;
+    if (room == null || !canCall(widget.conversation) || widget.compact)
+      return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final green = dark ? const Color(0xff83e8c1) : const Color(0xff006c4f);
-    final blue = dark ? const Color(0xff9dd7ff) : const Color(0xff125ca0);
     final rose = dark ? const Color(0xffffa4bc) : const Color(0xffbd1241);
     return Material(
       color: colors.surface,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.35,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: SizedBox(
-            height: room == null ? 44 : 52,
+            height: 52,
             child: Row(
-              children: room == null
-                  ? [
-                      _choice(
-                        'audio',
-                        Icons.call_rounded,
-                        'Gọi thoại',
-                        'Mở trang gọi thoại',
-                        green,
-                      ),
-                      const SizedBox(width: 6),
-                      _choice(
-                        'video',
-                        Icons.videocam_rounded,
-                        'Video',
-                        'Mở trang gọi video',
-                        blue,
-                      ),
-                      if (widget.conversation.loai == 'nhom') ...[
-                        const SizedBox(width: 6),
-                        _choice(
-                          'schedule',
-                          Icons.event_available_rounded,
-                          'Hẹn họp',
-                          'Lên lịch họp nhóm',
-                          rose,
-                        ),
-                      ],
-                    ]
-                  : [
-                      Icon(
-                        room.scheduled
-                            ? Icons.calendar_month_rounded
-                            : room.video
-                            ? Icons.videocam_rounded
-                            : Icons.ring_volume_rounded,
-                        color: room.scheduled ? rose : green,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                room.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  height: 1.22,
-                                  color: colors.onSurface,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                room.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  height: 1.22,
-                                  color: colors.onSurfaceVariant,
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                            ],
+              children: [
+                Icon(
+                  room.scheduled
+                      ? Icons.calendar_month_rounded
+                      : room.video
+                      ? Icons.videocam_rounded
+                      : Icons.ring_volume_rounded,
+                  color: room.scheduled ? rose : green,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          room.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            height: 1.22,
+                            color: colors.onSurface,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      if (room.ready)
-                        _choice(
-                          'join',
-                          Icons.login_rounded,
-                          'Tham gia',
-                          'Mở phòng để tham gia',
-                          green,
-                        )
-                      else
-                        _choice(
-                          'lobby',
-                          Icons.event_note_rounded,
-                          'Xem lịch',
-                          'Xem lịch họp nhóm',
-                          rose,
+                        const SizedBox(height: 2),
+                        Text(
+                          room.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            height: 1.22,
+                            color: colors.onSurfaceVariant,
+                            fontSize: 11.5,
+                          ),
                         ),
-                    ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (room.ready)
+                  _nutPhong('join', Icons.login_rounded, 'Tham gia', green)
+                else
+                  _nutPhong(
+                    'lobby',
+                    Icons.event_note_rounded,
+                    'Xem lịch',
+                    rose,
+                  ),
+              ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Nút gọi trên đầu khung chat: chat riêng có Gọi thoại và Gọi video; nhóm có
+/// một nút video mở danh sách Gọi thoại / Gọi video / Hẹn họp.
+class NutGoiTieuDe extends StatefulWidget {
+  final ChatConversation conversation;
+  final CallRequest request;
+  final Future<bool> Function(Uri) open;
+  final bool Function()? dangGhiAm;
+  const NutGoiTieuDe({
+    super.key,
+    required this.conversation,
+    required this.request,
+    this.open = _openExternal,
+    this.dangGhiAm,
+  });
+  @override
+  State<NutGoiTieuDe> createState() => _NutGoiTieuDeState();
+}
+
+class _NutGoiTieuDeState extends State<NutGoiTieuDe> {
+  bool _dangMo = false;
+
+  void _bao(String chu) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(chu)));
+    }
+  }
+
+  Future<void> _goi(String mode) async {
+    if (_dangMo) return;
+    if (widget.dangGhiAm?.call() ?? false) {
+      _bao('Hãy dừng ghi âm trước khi gọi.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _dangMo = true);
+    final ok = await moCuocGoi(
+      widget.conversation.id,
+      mode,
+      widget.request,
+      open: widget.open,
+    );
+    if (!ok) _bao('Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.');
+    if (mounted) setState(() => _dangMo = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!canCall(widget.conversation)) return const SizedBox.shrink();
+    if (widget.conversation.loai != 'nhom') {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('call-audio'),
+            tooltip: 'Gọi thoại',
+            onPressed: _dangMo ? null : () => _goi('audio'),
+            icon: const Icon(Icons.call_rounded),
+          ),
+          IconButton(
+            key: const ValueKey('call-video'),
+            tooltip: 'Gọi video',
+            onPressed: _dangMo ? null : () => _goi('video'),
+            icon: const Icon(Icons.videocam_rounded),
+          ),
+        ],
+      );
+    }
+    PopupMenuItem<String> muc(String mode, IconData icon, String chu) =>
+        PopupMenuItem(
+          key: ValueKey('call-$mode'),
+          value: mode,
+          child: Row(
+            children: [
+              Icon(icon, size: 22),
+              const SizedBox(width: 12),
+              Text(chu),
+            ],
+          ),
+        );
+    return PopupMenuButton<String>(
+      key: const ValueKey('goi-nhom'),
+      tooltip: 'Gọi và họp nhóm',
+      enabled: !_dangMo,
+      icon: const Icon(Icons.video_call_rounded, color: Colors.white),
+      onSelected: _goi,
+      itemBuilder: (_) => [
+        muc('audio', Icons.call_rounded, 'Gọi thoại'),
+        muc('video', Icons.videocam_rounded, 'Gọi video'),
+        muc('schedule', Icons.event_available_rounded, 'Hẹn họp'),
+      ],
     );
   }
 }

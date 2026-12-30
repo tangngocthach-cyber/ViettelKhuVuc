@@ -45,6 +45,9 @@ import '../../models/chat_background.dart';
 import '../../widgets/chat_ai_ui.dart';
 import 'oa_bai_screen.dart';
 import '../../services/chon_tep_service.dart';
+import '../../services/chat_may_nay.dart';
+import '../../widgets/anh_dai_dien.dart';
+import 'tuong_tac.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final ChatConversation conversation;
@@ -106,6 +109,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   String? _duongDanGhiAm;
   ChatBackground? _nenChat; // null giữ nền đồng bộ theo giao diện ứng dụng.
   bool _nguoiKiaDangOnline = false; // chỉ có ý nghĩa với chat 1-1
+  String? _anhNguoiKia;
+  late String _ten = widget.conversation.ten;
+  late String? _anh = widget.conversation.anhDaiDien;
+  List<ChatGroupMember> _thanhVienNhom = [];
+  ChatMayNay? _mayNay;
+  int _mocXoa = 0;
+  Set<int>? _dangChon; // khác null: đang chọn nhiều tin
+
+  bool get _coTrangThongTin {
+    final c = widget.conversation;
+    return (c.loai == 'nhom' || c.loai == 'ca_nhan') &&
+        !c.laTroLy &&
+        !c.laOa &&
+        !c.laHopThuOa &&
+        !c.laCloud;
+  }
 
   @override
   void initState() {
@@ -137,7 +156,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     // mình, _userIdHienTai đã có sẵn từ _khoiTao()) để biết họ có online không.
     final nguoiKia = ds.where((tv) => '${tv.customerId}' != _userIdHienTai);
     if (mounted && nguoiKia.isNotEmpty)
-      setState(() => _nguoiKiaDangOnline = nguoiKia.first.dangOnline);
+      setState(() {
+        _nguoiKiaDangOnline = nguoiKia.first.dangOnline;
+        _anhNguoiKia = nguoiKia.first.avatarUrl;
+      });
+  }
+
+  Future<void> _taiThanhVienNhom() async {
+    final ds = await ChatService.layThanhVienNhom(
+      widget.conversation.id,
+    ).catchError((_) => <ChatGroupMember>[]);
+    if (mounted && ds.isNotEmpty) setState(() => _thanhVienNhom = ds);
+  }
+
+  /// Mốc xoá lịch sử trên máy; mở lại cuộc đã ẩn thì hiện lại trong danh sách.
+  Future<void> _taiMayNay() async {
+    try {
+      final m = _mayNay ??= await ChatMayNay.mo();
+      final moc = m.mocXoa(widget.conversation.id);
+      if (m.an.contains(widget.conversation.id)) {
+        await m.datAn(widget.conversation.id, false);
+      }
+      if (mounted && moc != _mocXoa) setState(() => _mocXoa = moc);
+    } catch (_) {
+      // Không đọc được thì hiện đủ lịch sử.
+    }
   }
 
   Future<void> _taiNenChat() async {
@@ -185,7 +228,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         _dangTaiBanDau = false;
       });
       _taiTinDaAn(user['id']);
+      _taiMayNay();
       if (widget.conversation.loai == 'ca_nhan') _taiTrangThaiOnlineNguoiKia();
+      if (widget.conversation.loai == 'nhom') _taiThanhVienNhom();
       _danhDauDaDoc();
       _tuDatLichNhacHen(ds);
       _henKiemTra();
@@ -527,22 +572,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     }
   }
 
-  /// Mở dialog chọn cuộc trò chuyện đích để chuyển tiếp tin nhắn
-  Future<void> _xuLyChuyenTiep(ChatMessage tin) async {
-    final dsHoiThoai = await ChatService.getConversations();
-    if (!mounted) return;
+  /// Chọn cuộc trò chuyện đích để chuyển tiếp.
+  Future<ChatConversation?> _chonNoiChuyen() async {
+    final List<ChatConversation> dsHoiThoai;
+    try {
+      dsHoiThoai = await ChatService.getConversations();
+    } catch (_) {
+      _baoLoi('Chưa tải được danh sách. Kiểm tra kết nối rồi thử lại.');
+      return null;
+    }
+    if (!mounted) return null;
     final dsChon = dsHoiThoai
-        .where((c) => c.id != widget.conversation.id)
+        .where((c) => c.id != widget.conversation.id && !c.laOa)
         .toList();
     if (dsChon.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Chưa có cuộc trò chuyện nào khác để chuyển tiếp.'),
-        ),
-      );
-      return;
+      _baoLoi('Chưa có cuộc trò chuyện nào khác để chuyển tiếp.');
+      return null;
     }
-    final dichChon = await showModalBottomSheet<ChatConversation>(
+    return showModalBottomSheet<ChatConversation>(
       context: context,
       isScrollControlled: true,
       builder: (context) => DraggableScrollableSheet(
@@ -566,14 +613,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                 itemBuilder: (context, i) {
                   final c = dsChon[i];
                   return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Appearance.of(
-                        context,
-                      ).accent.withValues(alpha: .12),
-                      child: StudioIcon(
-                        c.loai == 'nhom' ? Icons.groups : Icons.person,
-                        color: Appearance.of(context).accent,
-                      ),
+                    leading: AnhDaiDien(
+                      ten: c.ten,
+                      url: c.anhDaiDien,
+                      bieuTuong: c.loai == 'nhom' &&
+                              (c.anhDaiDien ?? '').isEmpty
+                          ? Icons.groups
+                          : null,
                     ),
                     title: Text(c.ten),
                     onTap: () => Navigator.pop(context, c),
@@ -585,20 +631,173 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         ),
       ),
     );
-    if (dichChon == null) return;
-    final thanhCong = await ChatService.forwardMessage(
-      messageId: tin.id,
-      targetConversationId: dichChon.id,
-    ).catchError((_) => false);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          thanhCong
-              ? 'Đã chuyển tiếp đến "${dichChon.ten}".'
-              : 'Chuyển tiếp thất bại, thử lại sau.',
+  }
+
+  Future<int> _chuyenNhieu(List<ChatMessage> ds, int dich) async {
+    var dem = 0;
+    for (final tin in ds) {
+      final ok = await ChatService.forwardMessage(
+        messageId: tin.id,
+        targetConversationId: dich,
+      ).catchError((_) => false);
+      if (ok) dem++;
+    }
+    return dem;
+  }
+
+  Future<void> _xuLyChuyenTiep(ChatMessage tin) async {
+    final dich = await _chonNoiChuyen();
+    if (dich == null) return;
+    final ok = await _chuyenNhieu([tin], dich.id) == 1;
+    _baoLoi(
+      ok
+          ? 'Đã chuyển tiếp đến "${dich.ten}".'
+          : 'Chuyển tiếp thất bại, thử lại sau.',
+    );
+  }
+
+  Future<void> _luuVaoCloud(List<ChatMessage> ds) async {
+    try {
+      final cloud = await ChatService.cloudCuaToi();
+      final dem = await _chuyenNhieu(ds, cloud);
+      _baoLoi(
+        dem == ds.length
+            ? 'Đã lưu vào Cloud của tôi.'
+            : 'Chỉ lưu được $dem/${ds.length} tin.',
+      );
+    } catch (e) {
+      _baoLoi(ChatService.loiChu(e));
+    }
+  }
+
+  // ---------------------------------------------- Chọn nhiều tin
+  void _batDauChon(ChatMessage tin) {
+    _focusNode.unfocus();
+    setState(() {
+      _dangChon = {tin.id};
+      _hienEmoji = false;
+    });
+  }
+
+  void _doiChon(int id) => setState(() {
+    final ds = _dangChon!;
+    if (!ds.remove(id)) ds.add(id);
+  });
+
+  List<ChatMessage> get _tinDaChon => _tinNhan
+      .where((t) => _dangChon?.contains(t.id) ?? false)
+      .toList();
+
+  Future<void> _lamVoiTinChon(String viec) async {
+    final ds = _tinDaChon;
+    if (ds.isEmpty) return;
+    final chuyenDuoc = ds
+        .where((t) => !t.daThuHoi && t.loai != 'voice' && t.loai != 'poll')
+        .toList();
+    void xong() {
+      if (mounted) setState(() => _dangChon = null);
+    }
+
+    switch (viec) {
+      case 'chep':
+        final chu = ds
+            .where((t) => t.loai == 'text' && !t.daThuHoi)
+            .map((t) => t.noiDung ?? '')
+            .join('\n');
+        if (chu.isEmpty) return _baoLoi('Không có tin chữ để sao chép.');
+        await Clipboard.setData(ClipboardData(text: chu));
+        _baoLoi('Đã sao chép.');
+      case 'chuyen':
+        if (chuyenDuoc.isEmpty) {
+          return _baoLoi('Các tin đã chọn không chuyển tiếp được.');
+        }
+        final dich = await _chonNoiChuyen();
+        if (dich == null) return;
+        final dem = await _chuyenNhieu(chuyenDuoc, dich.id);
+        _baoLoi('Đã chuyển tiếp $dem/${ds.length} tin đến "${dich.ten}".');
+      case 'cloud':
+        if (chuyenDuoc.isEmpty) {
+          return _baoLoi('Các tin đã chọn không lưu được.');
+        }
+        await _luuVaoCloud(chuyenDuoc);
+      case 'an':
+        setState(() => _anTin = {..._anTin, ...ds.map((t) => t.id)});
+        _luuTinDaAn();
+        _baoLoi('Đã xóa ${ds.length} tin trên máy này.');
+    }
+    xong();
+  }
+
+  Widget _thanhChonNhieu() {
+    final co = _dangChon!.isNotEmpty;
+    Widget nut(String viec, IconData icon, String chu) => Expanded(
+      child: InkWell(
+        onTap: co ? () => _lamVoiTinChon(viec) : null,
+        child: Opacity(
+          opacity: co ? 1 : .4,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                StudioIcon(icon, color: context.mauChuChinh),
+                const SizedBox(height: 4),
+                Text(
+                  chu,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: context.mauChuChinh),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
+    );
+    return Row(
+      children: [
+        nut('chep', Icons.copy_rounded, 'Sao chép'),
+        nut('chuyen', Icons.forward, 'Chuyển tiếp'),
+        nut('cloud', Icons.cloud_upload_outlined, 'Lưu Cloud'),
+        nut('an', Icons.visibility_off_outlined, 'Xóa ở máy'),
+      ],
+    );
+  }
+
+  // ---------------------------------------------- Tương tác với thành viên
+  bool _laNguoiThat(ChatMessage tin) =>
+      !tin.laTuTroLy && !tin.laTuOa && tin.senderId > 0;
+
+  void _chamNguoiGui(ChatMessage tin) {
+    if (!_laNguoiThat(tin)) return;
+    ChatGroupMember? tv;
+    for (final m in _thanhVienNhom) {
+      if (m.customerId == tin.senderId) tv = m;
+    }
+    moTheNguoi(
+      context,
+      id: tin.senderId,
+      ten: tv?.name ?? tin.senderName,
+      anh: tv?.avatarUrl ?? tin.senderAvatar,
+      phuDe: tv == null
+          ? null
+          : tv.dangOnline
+          ? '${tv.tenVaiTro} · Đang hoạt động'
+          : tv.tenVaiTro,
+    );
+  }
+
+  void _traLoiRieng(ChatMessage tin) {
+    if (!_laNguoiThat(tin)) return;
+    var trich = (tin.loai == 'text' ? tin.noiDung ?? '' : '[Tệp đính kèm]')
+        .replaceAll('\n', ' ')
+        .trim();
+    if (trich.length > 80) trich = '${trich.substring(0, 80)}…';
+    nhanTin(
+      context,
+      tin.senderId,
+      tin.senderName,
+      vanBan: '↪ Về tin trong "$_ten": "$trich"\n',
     );
   }
 
@@ -1452,21 +1651,38 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     );
   }
 
-  Future<void> _moQuanLyNhom() async {
-    // Trả về true nếu có đổi tên/ảnh nhóm/rời-giải tán nhóm - lúc đó nên quay
-    // lại danh sách hội thoại để thấy đúng thông tin mới nhất thay vì đứng
-    // yên tại màn chat với tên/ảnh nhóm CŨ đã lưu sẵn trong widget.conversation.
-    final coThayDoi = await Navigator.push(
+  Future<void> _moThongTin() async {
+    final kq = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => NhomChatScreen(conversation: widget.conversation),
       ),
     );
     if (!mounted) return;
-    if (coThayDoi == true) {
+    // Đã rời, giải tán hoặc ẩn cuộc trò chuyện: quay về danh sách.
+    if (kq == 'roi') {
       Navigator.pop(context);
-    } else {
-      _taiNenChat(); // có thể vừa đổi hình nền trong màn thông tin nhóm
+      return;
+    }
+    _taiNenChat(); // có thể vừa đổi hình nền
+    await _taiMayNay();
+    if (kq != false) await _lamMoiTieuDe();
+    if (mounted && kq == 'ghim') _hienTinDaGhim();
+  }
+
+  Future<void> _lamMoiTieuDe() async {
+    try {
+      for (final c in await ChatService.getConversations()) {
+        if (c.id == widget.conversation.id && mounted) {
+          setState(() {
+            _ten = c.ten;
+            _anh = c.anhDaiDien;
+          });
+        }
+      }
+    } catch (_) {}
+    if (mounted && widget.conversation.loai == 'nhom') {
+      await _taiThanhVienNhom();
     }
   }
 
@@ -1562,8 +1778,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         (Icons.perm_media_outlined, 'Ảnh, tệp và liên kết', _moTep),
         (Icons.wallpaper_rounded, 'Đổi nền chat', _moChonNenChat),
       ],
-      if (widget.conversation.loai == 'nhom')
-        (Icons.groups_outlined, 'Quản lý nhóm', _moQuanLyNhom),
       if (_laNhanVienTrucOa) ...[
         if (!_dangGoiYAi) (Icons.auto_awesome, 'Gợi ý trả lời', _goiYAi),
         (
@@ -1616,10 +1830,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         ),
       );
     }
-    final tinHien = _anTin.isEmpty
+    final tinHien = _anTin.isEmpty && _mocXoa == 0
         ? _tinNhan
-        : _tinNhan.where((t) => !_anTin.contains(t.id)).toList();
-    if (tinHien.isEmpty && _outbox.pending.isEmpty && !_conCu) {
+        : _tinNhan
+              .where(
+                (t) =>
+                    !_anTin.contains(t.id) && (t.id <= 0 || t.id > _mocXoa),
+              )
+              .toList();
+    // Đã chạm mốc xoá lịch sử thì không còn gì cũ hơn để tải.
+    final conCu =
+        _conCu &&
+        !(_mocXoa > 0 &&
+            _tinNhan.isNotEmpty &&
+            _tinNhan.first.id <= _mocXoa);
+    if (tinHien.isEmpty && _outbox.pending.isEmpty && !conCu) {
       return Center(
         child: SingleChildScrollView(
           child: Column(
@@ -1654,7 +1879,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.symmetric(vertical: 10),
           itemCount:
-              tinHien.length + _outbox.pending.length + (_conCu ? 1 : 0),
+              tinHien.length + _outbox.pending.length + (conCu ? 1 : 0),
           findChildIndexCallback: (key) {
             if (key is ValueKey<String>) {
               final i = _outbox.pending.indexWhere(
@@ -1692,8 +1917,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                 ngayMoi ||
                 truoc.senderId != tin.senderId ||
                 truoc.senderHeThong != tin.senderHeThong;
-            return Column(
-              key: ValueKey<int>(tin.id),
+            final sau = i + 1 < tinHien.length ? tinHien[i + 1] : null;
+            // Cuối cụm (đổi người, đổi ngày hoặc cách quá 5 phút) mới hiện giờ.
+            final cuoiCum =
+                sau == null ||
+                sau.senderId != tin.senderId ||
+                sau.senderHeThong != tin.senderHeThong ||
+                !DateUtils.isSameDay(sau.createdAt, tin.createdAt) ||
+                sau.createdAt.difference(tin.createdAt).inMinutes >= 5;
+            final laNhom = widget.conversation.loai == 'nhom';
+            final dong = Column(
               children: [
                 if (ngayMoi)
                   Container(
@@ -1721,6 +1954,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   message: tin,
                   laCuaMinh: laCuaMinh,
                   hienThiTen: hienThiTen,
+                  hienGio: cuoiCum,
+                  hienNutCamXuc: sau == null,
+                  onTraLoiRieng: laNhom && _laNguoiThat(tin)
+                      ? _traLoiRieng
+                      : null,
+                  onChamNguoiGui: laNhom && _laNguoiThat(tin)
+                      ? _chamNguoiGui
+                      : null,
+                  onChonNhieu: _batDauChon,
+                  onLuuCloud: widget.conversation.laCloud
+                      ? null
+                      : (t) => _luuVaoCloud([t]),
+                  onMoCuocGoi: canCall(widget.conversation)
+                      ? (_, mode) =>
+                            goiCuoc(context, widget.conversation.id, mode)
+                      : null,
                   laQuanTriChat: _laQuanTriChat,
                   onReaction: _xuLyReaction,
                   onRecall: _xuLyThuHoi,
@@ -1738,6 +1987,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   tenHienTai: _tenHienTai,
                 ),
               ],
+            );
+            if (_dangChon == null || tin.id <= 0) {
+              return KeyedSubtree(key: ValueKey<int>(tin.id), child: dong);
+            }
+            final chon = _dangChon!.contains(tin.id);
+            return InkWell(
+              key: ValueKey<int>(tin.id),
+              onTap: () => _doiChon(tin.id),
+              child: ColoredBox(
+                color: chon
+                    ? Appearance.of(context).accent.withValues(alpha: .12)
+                    : Colors.transparent,
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: chon,
+                      onChanged: (_) => _doiChon(tin.id),
+                    ),
+                    Expanded(child: IgnorePointer(child: dong)),
+                  ],
+                ),
+              ),
             );
           },
         ),
@@ -1774,7 +2045,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   @override
   Widget build(BuildContext context) {
     final rong = MediaQuery.sizeOf(context).width >= 720;
-    return Scaffold(
+    return PopScope(
+      canPop: _dangChon == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted) setState(() => _dangChon = null);
+      },
+      child: Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
         flexibleSpace: const StudioBackdrop(
@@ -1790,8 +2066,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         toolbarHeight: MediaQuery.textScalerOf(context).scale(16) > 22
             ? 82
             : 62,
-        title: InkWell(
-          onTap: widget.conversation.loai == 'nhom' ? _moQuanLyNhom : null,
+        leading: _dangChon == null
+            ? null
+            : IconButton(
+                tooltip: 'Bỏ chọn',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => setState(() => _dangChon = null),
+              ),
+        title: _dangChon != null
+            ? Text(
+                'Đã chọn ${_dangChon!.length}',
+                style: const TextStyle(fontSize: 17, color: Colors.white),
+              )
+            : InkWell(
+          onTap: _coTrangThongTin ? _moThongTin : null,
           child: Row(
             children: [
               if (widget.conversation.laTroLy)
@@ -1799,26 +2087,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               else if (widget.conversation.laHopThuOa && !_laNhanVienTrucOa)
                 const OaAvatarChu(kichThuoc: 32)
               else
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: Colors.white24,
-                  backgroundImage:
-                      widget.conversation.anhDaiDien != null &&
-                          widget.conversation.anhDaiDien!.isNotEmpty
-                      ? NetworkImage(
-                          '${AppConfig.baseUrl}${widget.conversation.anhDaiDien}',
-                        )
-                      : null,
-                  child:
-                      (widget.conversation.anhDaiDien == null ||
-                          widget.conversation.anhDaiDien!.isEmpty)
-                      ? StudioIcon(
-                          widget.conversation.loai == 'nhom'
-                              ? Icons.groups
-                              : Icons.person,
-                          color: Colors.white,
-                          size: 16,
-                        )
+                AnhDaiDien(
+                  ten: _ten,
+                  url: widget.conversation.loai == 'ca_nhan'
+                      ? _anhNguoiKia ?? _anh
+                      : _anh,
+                  banKinh: 18,
+                  bieuTuong: widget.conversation.laCloud
+                      ? Icons.cloud_rounded
+                      : widget.conversation.loai == 'nhom' &&
+                            (_anh ?? '').isEmpty
+                      ? Icons.groups
                       : null,
                 ),
               const SizedBox(width: 10),
@@ -1828,7 +2107,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      widget.conversation.ten,
+                      _ten,
                       style: const TextStyle(
                         fontFamily: 'Roboto',
                         fontSize: 16,
@@ -1876,6 +2155,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                       const Text(
                         'Đang hoạt động',
                         style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                      )
+                    else if (widget.conversation.loai == 'nhom')
+                      Text(
+                        '${_thanhVienNhom.isEmpty ? widget.conversation.soThanhVien : _thanhVienNhom.length} thành viên',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.white70,
+                        ),
+                      )
+                    else if (widget.conversation.laCloud)
+                      const Text(
+                        'Chỉ mình bạn thấy',
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 11.5, color: Colors.white70),
                       ),
                   ],
                 ),
@@ -1883,8 +2177,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
             ],
           ),
         ),
-        actions: [
-          if (rong) ...[
+        actions: _dangChon != null ? const [] : [
+          if (rong && !_coTrangThongTin) ...[
             IconButton(
               icon: const StudioIcon(Icons.push_pin_outlined),
               tooltip: 'Tin đã ghim',
@@ -1912,12 +2206,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                       onPressed: _dangGhiAm ? null : _docCauHoi,
                     ),
             ),
-          IconButton(
-            icon: const StudioIcon(Icons.search_rounded),
-            tooltip: 'Tìm tin nhắn',
-            onPressed: _moTimKiem,
-          ),
-          _menu(rong),
+          if (!_dangTaiBanDau && !_loiTaiBanDau)
+            NutGoiTieuDe(
+              conversation: widget.conversation,
+              request: ChatService.callRequest,
+              dangGhiAm: () => _dangGhiAm || _dangXuLyAm,
+            ),
+          if (_coTrangThongTin)
+            IconButton(
+              icon: const Icon(Icons.info_outline_rounded),
+              tooltip: 'Thông tin cuộc trò chuyện',
+              onPressed: _moThongTin,
+            )
+          else ...[
+            IconButton(
+              icon: const StudioIcon(Icons.search_rounded),
+              tooltip: 'Tìm tin nhắn',
+              onPressed: _moTimKiem,
+            ),
+            _menu(rong),
+          ],
         ],
       ),
       body: Stack(
@@ -1973,13 +2281,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    if (_dangTraLoi != null) _khungDangTraLoi(),
-                                    if (!compact && !_hienEmoji)
+                                    if (_dangTraLoi != null &&
+                                        _dangChon == null)
+                                      _khungDangTraLoi(),
+                                    if (!compact &&
+                                        !_hienEmoji &&
+                                        _dangChon == null)
                                       ValueListenableBuilder<TextEditingValue>(
                                         valueListenable: _tinNhanCtrl,
                                         builder: (_, __, ___) => _thanhGoiYAi(),
                                       ),
-                                    if (_dangGhiAm)
+                                    if (_dangChon != null)
+                                      _thanhChonNhieu()
+                                    else if (_dangGhiAm)
                                       _thanhDangGhiAm()
                                     else if (!_loiTaiBanDau && !_dangTaiBanDau)
                                       ChatComposer(
@@ -2078,6 +2392,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
             ),
         ],
       ),
+      ),
     );
   }
 
@@ -2119,7 +2434,39 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       return const SizedBox.shrink();
     final t = _tinNhanCtrl.text;
     final List<Widget> chips = [];
-    if (widget.conversation.laTroLy) {
+    final nhac = widget.conversation.loai == 'nhom'
+        ? RegExp(r'(^|\s)@([^\s@]*)$').firstMatch(t)
+        : null;
+    if (nhac != null) {
+      // Gõ "@" trong nhóm: @Chat đứng đầu, sau đó là từng thành viên.
+      final khoa = chatSearchKey(nhac.group(2)!);
+      final truoc = t.substring(0, t.length - nhac.group(2)!.length - 1);
+      final daGoiChat = RegExp(
+        r'(^|\s)@chat\s',
+        caseSensitive: false,
+      ).hasMatch(t);
+      if (!daGoiChat && 'chat'.startsWith(khoa)) {
+        chips.add(
+          _chipAi(
+            '@Chat – nhờ Trợ lý AI',
+            Icons.auto_awesome,
+            () => _datVanBan('$truoc@Chat '),
+          ),
+        );
+      }
+      for (final m in _thanhVienNhom) {
+        if ('${m.customerId}' == _userIdHienTai) continue;
+        if (khoa.isNotEmpty && !chatSearchKey(m.name).contains(khoa)) continue;
+        chips.add(
+          _chipAi(
+            m.name,
+            Icons.alternate_email_rounded,
+            () => _datVanBan('$truoc@${m.name} '),
+          ),
+        );
+      }
+      if (chips.isEmpty) return const SizedBox.shrink();
+    } else if (widget.conversation.laTroLy) {
       if (t.trim().isNotEmpty || _outbox.waiting || _tinNhan.length > 3)
         return const SizedBox.shrink();
       for (final g in _goiYTroLy) {

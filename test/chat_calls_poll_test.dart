@@ -240,8 +240,55 @@ void main() {
     expect(canCall(conv('nhom')), isTrue);
     expect(canCall(conv('ca_nhan')), isTrue);
   });
+  testWidgets('Nút gọi trên đầu khung: nhóm mở danh sách, chat riêng hai nút', (
+    tester,
+  ) async {
+    small(tester);
+    final actions = <String>[], links = <Uri>[];
+    Future<Map<String, dynamic>> request(int id, String action) async {
+      actions.add(action);
+      return {'success': true, 'ticket': ticket};
+    }
+
+    Future<bool> open(Uri url) async {
+      links.add(url);
+      return true;
+    }
+
+    await tester.pumpWidget(
+      app(
+        NutGoiTieuDe(
+          conversation: conv('nhom'),
+          request: request,
+          open: open,
+        ),
+      ),
+    );
+    expect(actions, isEmpty);
+    for (final mode in ['audio', 'video', 'schedule']) {
+      await tester.tap(find.byKey(const ValueKey('goi-nhom')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('call-$mode')));
+      await tester.pumpAndSettle();
+      expect(links.last.queryParameters['mode'], mode);
+    }
+    await tester.pumpWidget(
+      app(
+        NutGoiTieuDe(
+          conversation: conv('ca_nhan'),
+          request: request,
+          open: open,
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('goi-nhom')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('call-video')));
+    await tester.pumpAndSettle();
+    expect(links.last.queryParameters['mode'], 'video');
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
-    'Phòng nhóm chỉ xin vé khi người dùng bấm, hiển thị lịch và cuộc gọi đến',
+    'Thanh phòng chỉ hiện khi có cuộc gọi hoặc lịch, chỉ xin vé khi bấm',
     (tester) async {
       small(tester);
       final actions = <String>[], links = <Uri>[];
@@ -271,11 +318,7 @@ void main() {
       await tester.pump();
       expect(actions, ['status']);
       expect(links, isEmpty);
-      for (final mode in ['audio', 'video', 'schedule']) {
-        await tester.tap(find.byKey(ValueKey('call-$mode')));
-        await tester.pumpAndSettle();
-        expect(links.last.queryParameters['mode'], mode);
-      }
+      expect(find.byType(TextButton), findsNothing);
       room = {
         'state': 'scheduled',
         'mode': 'audio',
@@ -289,7 +332,7 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
       await tester.pump();
       expect(find.text('Tham gia'), findsOneWidget);
-      expect(links, hasLength(3));
+      expect(links, isEmpty);
       await tester.tap(find.text('Tham gia'));
       await tester.pumpAndSettle();
       expect(links.last.queryParameters['mode'], 'join');
