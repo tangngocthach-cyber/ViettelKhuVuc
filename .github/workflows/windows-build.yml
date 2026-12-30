@@ -94,7 +94,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: pubspec.yaml
+          sparse-checkout: |
+            /pubspec.yaml
+            /ghi-chu-phien-ban.txt
+            /windows/danh_muc.py
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
@@ -120,3 +123,16 @@ jobs:
           fi
           # Đường dẫn cố định cạnh APK: releases/download/app-moi-nhat/Viettelkhuvuc-Setup.exe
           gh release upload app-moi-nhat "dist/$file" "dist/$file.sha256" --clobber
+          # Danh mục cho Trung tâm phần mềm: nút "Lấy bản mới nhất từ GitHub" trong trang quản trị đọc tệp này.
+          # Chờ tối đa 25 phút cho quy trình Android phát hành APK cùng phiên bản.
+          apk=''
+          for _ in $(seq 50); do
+            if gh release download "v$name-build$code" --pattern Viettelkhuvuc.apk --dir apk 2>/dev/null; then
+              apk=apk/Viettelkhuvuc.apk
+              break
+            fi
+            sleep 30
+          done
+          [[ -n "$apk" ]] || echo "::warning::Chưa thấy APK $name+$code, danh mục chỉ có bản Windows."
+          python3 windows/danh_muc.py "$name" "$code" "dist/$file" $apk > danh-muc.json
+          gh release upload app-moi-nhat danh-muc.json --clobber
