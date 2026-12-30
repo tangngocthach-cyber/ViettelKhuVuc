@@ -91,3 +91,17 @@ jobs:
           name: signatures-${{ matrix.os }}
           path: signatures.json
           if-no-files-found: error
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Kiểm tra lối vào trong ứng dụng
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/screens/trangchu_tab.dart
