@@ -1,3 +1,4 @@
+import '../widgets/site_map_list.dart';
 import '../widgets/studio_icon.dart';
 import 'qr_scanner_screen.dart';
 
@@ -54,6 +55,16 @@ class TrangChuTab extends StatelessWidget {
     ];
     final thongTinChung = [
       const GridModuleItem(
+        icon: Icons.menu_book_outlined,
+        label: 'Trung tâm Hướng dẫn',
+        url: AppConfig.urlTrungTamHuongDan,
+      ),
+      const GridModuleItem(
+        icon: Icons.widgets_outlined,
+        label: 'Trung tâm phần mềm',
+        url: AppConfig.urlTrungTamPhanMem,
+      ),
+      const GridModuleItem(
         icon: Icons.article_outlined,
         label: 'Tin tức',
         url: AppConfig.urlTinTuc,
@@ -97,6 +108,19 @@ class TrangChuTab extends StatelessWidget {
       ),
     ];
 
+    const muaSam = <GridModuleItem>[
+                    GridModuleItem(
+                      icon: Icons.shopping_cart_outlined,
+                      label: 'Giỏ hàng',
+                      url: '${AppConfig.baseUrl}/gio-hang.php',
+                    ),
+                    GridModuleItem(
+                      icon: Icons.shopping_bag_outlined,
+                      label: 'Đơn hàng & yêu thích',
+                      url: '${AppConfig.baseUrl}/tai-khoan.php',
+                    ),
+                      ];
+
     return Scaffold(
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -110,6 +134,35 @@ class TrangChuTab extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 children: [
                   const _DauTrangChu(),
+                  Card(
+                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: ExpansionTile(
+                      leading: const Icon(Icons.account_tree_outlined),
+                      title: const Text('Sơ đồ trang chủ'),
+                      subtitle: const Text('Xem chức năng theo nhóm'),
+                      children: [
+                        SiteMapSection(title: 'Sản phẩm & Dịch vụ', items: products),
+                        SiteMapSection(title: 'Thông tin chung', items: thongTinChung),
+                        SiteMapSection(title: 'Mua sắm', items: muaSam),
+                        SiteMapSection(title: 'Cộng đồng & Ưu đãi', items: congDong),
+                        ListTile(
+                          leading: const Icon(Icons.menu_book_outlined),
+                          title: const Text('Hướng dẫn sơ đồ trang'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => const WebViewScreen(
+                              url: '${AppConfig.baseUrl}/huong-dan/so-do-trang/index.html?app=1',
+                              title: 'Hướng dẫn sơ đồ trang',
+                            ),
+                          )),
+                        ),
+                        const ListTile(
+                          leading: Icon(Icons.info_outline),
+                          title: Text('Cộng đồng, Chat và Tài khoản nằm ở thanh điều hướng chính.'),
+                        ),
+                      ],
+                    ),
+                  ),
                   if (hienBangTin)
                     LoiVaoBangTin(openNews: openNews)
                   else if (onRetryNews != null)
@@ -122,7 +175,7 @@ class TrangChuTab extends StatelessWidget {
                     ),
                   if (products.isNotEmpty) ...[
                     const TieuDeNhom('Sản phẩm & Dịch vụ'),
-                    IconGridView(items: products, cuonRieng: false),
+                    IconGridView(homeLayout: true, items: products, cuonRieng: false),
                   ],
                   if (catalog == null && onRetryCatalog != null)
                     const LinearProgressIndicator()
@@ -135,22 +188,11 @@ class TrangChuTab extends StatelessWidget {
                       onTap: onRetryCatalog,
                     ),
                   const TieuDeNhom('Mua sắm'),
-                  const IconGridView(cuonRieng: false, items: [
-                    GridModuleItem(
-                      icon: Icons.shopping_cart_outlined,
-                      label: 'Giỏ hàng',
-                      url: '${AppConfig.baseUrl}/gio-hang.php',
-                    ),
-                    GridModuleItem(
-                      icon: Icons.shopping_bag_outlined,
-                      label: 'Đơn hàng & yêu thích',
-                      url: '${AppConfig.baseUrl}/tai-khoan.php',
-                    ),
-                  ]),
+                  const IconGridView(homeLayout: true, cuonRieng: false, items: muaSam),
                   const TieuDeNhom('Cộng đồng & Ưu đãi'),
-                  IconGridView(items: congDong, cuonRieng: false),
+                  IconGridView(homeLayout: true, items: congDong, cuonRieng: false),
                   const TieuDeNhom('Thông tin chung'),
-                  IconGridView(items: thongTinChung, cuonRieng: false),
+                  IconGridView(homeLayout: true, items: thongTinChung, cuonRieng: false),
                   const SizedBox(
                     height: 88,
                   ), // chừa chỗ cho nút nổi "Hỏi đáp", không che ô cuối
@@ -267,8 +309,13 @@ class _DauTrangChuState extends State<_DauTrangChu> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Image(
-                      image: AssetImage('assets/images/logo-vinhhung.png'),
+                    child: Image.asset(
+                      'assets/images/logo-vinhhung.png',
+                      semanticLabel: 'Viettel Khu Vực',
+                      frameBuilder: (context, child, frame, sync) =>
+                          sync || frame != null ? child : StudioIcon(Icons.cell_tower_rounded, color: a.primary),
+                      errorBuilder: (context, error, trace) =>
+                          StudioIcon(Icons.cell_tower_rounded, color: a.primary),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -343,22 +390,17 @@ class _DauTrangChuState extends State<_DauTrangChu> {
                                         .09,
                                       ),
                                       alignment: Alignment.center,
-                                      child: Text(
-                                        _ten.isEmpty
-                                            ? ''
-                                            : _ten
-                                                .trim()
-                                                .split(RegExp(r'\s+'))
-                                                .last
-                                                .characters
-                                                .first
-                                                .toUpperCase(),
-                                        style: TextStyle(
-                                          color: a.primary,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 18,
-                                        ),
-                                      ),
+                                      child: _ten.isEmpty
+                                          ? StudioIcon(Icons.person_rounded,
+                                              color: a.primary, semanticLabel: 'Tài khoản')
+                                          : Text(
+                                              _ten.split(RegExp(r'\s+')).last.characters.first.toUpperCase(),
+                                              style: TextStyle(
+                                                color: a.primary,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 18,
+                                              ),
+                                            ),
                                     ),
                           ),
                         ),

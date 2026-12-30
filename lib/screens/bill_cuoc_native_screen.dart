@@ -1,3 +1,4 @@
+import '../widgets/bill_subscriber_detail.dart';
 import 'dart:io' show Platform;
 import 'package:path_provider/path_provider.dart';
 import '../services/bill_print_queue.dart';
@@ -1571,7 +1572,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
           TextField(
             controller: _oTimKiem,
             decoration: InputDecoration(
-              hintText: 'Tìm theo tên khách hàng, số thuê bao, SĐT...',
+              hintText: 'Tên, số thuê bao, SĐT, số hoặc mã HĐ...',
               isDense: true,
               border: const OutlineInputBorder(),
               prefixIcon: const StudioIcon(Icons.search),
@@ -1791,7 +1792,14 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
         itemBuilder: (_, i) {
           final kh = _dsKhachHang[i];
           final daChon = _idDaChon.contains(kh.id);
-          return CheckboxListTile(
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: daChon ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor),
+            ),
+            child: CheckboxListTile(
             value: daChon,
             onChanged:
                 (v) => setState(() {
@@ -1809,7 +1817,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
                 Text(
                   kh.tenKhachHang,
                   style: const TextStyle(fontWeight: FontWeight.w600),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 3),
@@ -1892,6 +1900,12 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
                   '${kh.soTb} · ${kh.tenTvv}\n${_dinhDangTien(kh.tongCuoc)}đ'
                   '${kh.noTruoc > 0 ? ' · Nợ trước: ${_dinhDangTien(kh.noTruoc)}đ' : ''}',
                 ),
+                TextButton.icon(
+                  onPressed: () => showBillSubscriberDetail(context, kh),
+                  icon: const Icon(Icons.badge_outlined, size: 18),
+                  label: const Text('Thông tin thuê bao'),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                ),
                 // Badge lý do chưa thu + màu theo mức độ rủi ro - ĐỒNG BỘ với
                 // bản web (chỉ hiện khi khách CHƯA thu và ĐÃ có lý do).
                 if (!kh.daThu && kh.tenLyDo != null && kh.tenLyDo!.isNotEmpty)
@@ -1928,6 +1942,9 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
               icon: const StudioIcon(Icons.more_vert),
               onSelected: (chon) {
                 switch (chon) {
+                  case 'chi_tiet':
+                    showBillSubscriberDetail(context, kh);
+                    break;
                   case 'sua':
                     _suaThongTinLienHe(kh);
                     break;
@@ -1948,6 +1965,15 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
               },
               itemBuilder:
                   (_) => [
+                    const PopupMenuItem(
+                      value: 'chi_tiet',
+                      child: ListTile(
+                        leading: Icon(Icons.badge_outlined),
+                        title: Text('Thông tin thuê bao'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
                     const PopupMenuItem(
                       value: 'sua',
                       child: ListTile(
@@ -1986,7 +2012,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
                     ),
                   ],
             ),
-          );
+          ));
         },
       ),
     );

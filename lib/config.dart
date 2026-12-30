@@ -97,6 +97,9 @@ class AppConfig {
   static const String urlQuanLyGame = '$baseUrl/quan-ly-game.php';
   /// Bộ công cụ xử lý File: xóa logo ảnh/video, chuyển đổi định dạng, nén PDF, chỉnh ảnh hàng loạt
   static const String urlCongCuFile = '$baseUrl/cong-cu-file.php';
+  /// Trung tâm phần mềm gồm ThachLink Pro, ThachMedia Pro và Android Thạch.
+  static const String urlTrungTamHuongDan = '$baseUrl/huong-dan/index.php';
+  static const String urlTrungTamPhanMem = '$baseUrl/phan-mem/index.php';
   static const String urlKhoaHoc = '$baseUrl/khoa-hoc.php';
   static const String urlLichSuHocTap = '$baseUrl/lich-su-hoc-tap.php';
   static const String urlChungChiCuaToi = '$baseUrl/chung-chi-cua-toi.php';

@@ -1,4 +1,4 @@
-import 'android_thach_download.dart';
+import '../widgets/site_map_list.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
 import 'ghi_chu_screen.dart';
@@ -109,6 +109,11 @@ class _CongDongTabState extends State<CongDongTab> {
     }
   }
 
+  bool _showSiteMap = false;
+  bool _mapAccessFresh = false;
+  bool _mapToolsFresh = false;
+  bool _expandMap = true;
+  int _mapRevision = 0;
   String _filter = '';
   String? _section;
   @override
@@ -159,6 +164,9 @@ class _CongDongTabState extends State<CongDongTab> {
 
   void _refresh() {
     final epoch = ++_epoch;
+    _mapAccessFresh = false;
+    _mapToolsFresh = false;
+    if (_showSiteMap && mounted) setState(() {});
     if (!widget.active) {
       _access = null;
       return;
@@ -174,6 +182,7 @@ class _CongDongTabState extends State<CongDongTab> {
     setState(() {
       _congCu = tools ?? const [];
       _toolError = moi == null;
+      _mapToolsFresh = moi != null;
       _toolLoading = false;
     });
   }
@@ -191,7 +200,7 @@ class _CongDongTabState extends State<CongDongTab> {
   Future<void> _kiemTraQuyen(int epoch) async {
     final result = await WorkspaceAccess.load();
     if (!mounted || epoch != _epoch) return;
-    setState(() => _access = result);
+    setState(() { _access = result; _mapAccessFresh = result.status == AccessStatus.ok; });
   }
 
   @override
@@ -381,17 +390,17 @@ class _CongDongTabState extends State<CongDongTab> {
     ];
     // Respect a server-side shutdown of the tools list, including the cached empty state.
     final ungDungCongCu = [
-      if (_congCu.isNotEmpty)
-        GridModuleItem(
-          moduleId: AndroidThachDownload.module,
-          icon: Icons.android_rounded,
-          iconAsset: AndroidThachDownload.icon,
-          label: AndroidThachDownload.title,
-          mau: const [Color(0xFFDE0C37), Color(0xFFA30024)],
-          nhan: 'Tải',
-          onTap: () => AndroidThachDownload.show(context),
+      if (_congCu.any((a) => a.ma == 'trung-tam-phan-mem'))
+        const GridModuleItem(
+          moduleId: 'tool:trung-tam-phan-mem',
+          icon: Icons.widgets_outlined,
+          label: 'Trung tâm phần mềm',
+          mau: [Color(0xFFDE0C37), Color(0xFFA30024)],
+          nhan: 'Mới',
+          url: AppConfig.urlTrungTamPhanMem,
         ),
-      for (final a in _congCu.where((a) => a.ma != 'android-thach'))
+      for (final a in _congCu.where((a) => a.ma != 'android-thach' && a.ma != 'trung-tam-phan-mem' &&
+          a.ten.trim().toLowerCase() != 'android thạch'))
         GridModuleItem(
           moduleId: 'tool:${a.ma}',
           icon: a.icon,
@@ -402,6 +411,11 @@ class _CongDongTabState extends State<CongDongTab> {
         ),
     ];
     final tienIch = [
+      const GridModuleItem(
+        icon: Icons.menu_book_outlined,
+        label: 'Trung tâm Hướng dẫn',
+        url: AppConfig.urlTrungTamHuongDan,
+      ),
       GridModuleItem(
         icon: Icons.qr_code_scanner_rounded,
         label: 'Quét mã QR',
@@ -485,8 +499,13 @@ class _CongDongTabState extends State<CongDongTab> {
       'Ứng dụng công cụ': ungDungCongCu,
       'Thi đua & Quà tặng': thiDua,
     };
+    final visibleGroups = !_showSiteMap ? groups : <String, List<GridModuleItem>>{
+      for (final entry in groups.entries)
+        if (entry.key == 'Tiện ích nhanh' || (entry.key == 'Ứng dụng công cụ' ? _mapToolsFresh && _mapAccessFresh : _mapAccessFresh))
+          entry.key: entry.value,
+    };
     final index = <String, GridModuleItem>{
-      for (final list in groups.values)
+      for (final list in visibleGroups.values)
         for (final item in list) item.shortcutKey: item,
     };
     final shortcuts = {
@@ -498,7 +517,7 @@ class _CongDongTabState extends State<CongDongTab> {
       final hits = shortcuts[_section]!;
       if (hits.isNotEmpty) found[_section!] = hits;
     }
-    for (final g in groups.entries) {
+    for (final g in visibleGroups.entries) {
       if (_section != null && _section != g.key) continue;
       final hits =
           g.value
@@ -522,6 +541,11 @@ class _CongDongTabState extends State<CongDongTab> {
         title: const Text('Cộng đồng'),
         centerTitle: false,
         actions: [
+          IconButton(
+            tooltip: _showSiteMap ? 'Hiển thị dạng lưới' : 'Sơ đồ ứng dụng',
+            icon: Icon(_showSiteMap ? Icons.grid_view_rounded : Icons.account_tree_outlined),
+            onPressed: () => setState(() { _showSiteMap = !_showSiteMap; _section = null; }),
+          ),
           IconButton(
             tooltip: 'Mở máy quét QR',
             icon: const StudioIcon(Icons.qr_code_scanner_rounded),
@@ -572,7 +596,7 @@ class _CongDongTabState extends State<CongDongTab> {
                         null,
                         for (final item in shortcuts.entries)
                           if (item.value.isNotEmpty || item.key == _section) item.key,
-                        ...groups.keys,
+                        ...visibleGroups.keys,
                       ])
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
@@ -610,6 +634,20 @@ class _CongDongTabState extends State<CongDongTab> {
                     ],
                   ),
                 ),
+                if (_showSiteMap)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Wrap(spacing: 8, runSpacing: 4, children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.account_tree_outlined),
+                        label: Text('${found.values.fold<int>(0, (n, items) => n + items.length)} chức năng'),
+                        onPressed: _clear,
+                      ),
+                      TextButton(onPressed: () => setState(() { _expandMap = true; _mapRevision++; }), child: const Text('Mở tất cả')),
+                      TextButton(onPressed: () => setState(() { _expandMap = false; _mapRevision++; }), child: const Text('Thu gọn')),
+                      TextButton.icon(icon: const Icon(Icons.menu_book_outlined), label: const Text('Hướng dẫn'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WebViewScreen(url: '${AppConfig.baseUrl}/huong-dan/so-do-trang/index.html?app=1', title: 'Hướng dẫn sơ đồ trang')))),
+                    ]),
+                  ),
                 Expanded(
                   child: ListView(
                     key: ValueKey((_filter, _section)),
@@ -652,14 +690,22 @@ class _CongDongTabState extends State<CongDongTab> {
                           ),
                         ),
                       for (final group in found.entries) ...[
-                        TieuDeNhom(
-                          group.key,
-                          moTa: group.value.length.toString(),
-                        ),
-                        IconGridView(items: group.value, cuonRieng: false,
-                          onOpen: (item) => _remember(item),
-                          onPin: _owner == null ? null : (item) => _remember(item, pin: true),
-                        ),
+                        if (_showSiteMap)
+                          SiteMapSection(
+                            key: ValueKey((group.key, _mapRevision, _filter)),
+                            title: group.key,
+                            items: group.value,
+                            open: _filter.isNotEmpty || _expandMap,
+                            onOpen: (item) => _remember(item),
+                            onPin: _owner == null ? null : (item) => _remember(item, pin: true),
+                          )
+                        else ...[
+                          TieuDeNhom(group.key, moTa: group.value.length.toString()),
+                          IconGridView(items: group.value, cuonRieng: false,
+                            onOpen: (item) => _remember(item),
+                            onPin: _owner == null ? null : (item) => _remember(item, pin: true),
+                          ),
+                        ],
                       ],
                       if (_filter.isEmpty && !_toolLoading &&
                           (_section == null || _section == 'Ứng dụng công cụ') &&

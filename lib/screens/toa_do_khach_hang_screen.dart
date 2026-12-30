@@ -488,7 +488,11 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
                         final kh = _dsKhachHang[i];
                         final dangXuLy = _dangLuu.contains(kh.soTb);
                         final daChon = _soTbDaChon.contains(kh.soTb);
-                        return ListTile(
+                        return Card(
+                          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: daChon ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor)),
+                          child: ListTile(
                           title: Text(
                             kh.tenKhachHang,
                             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -595,7 +599,7 @@ class _ToaDoKhachHangScreenState extends State<ToaDoKhachHangScreen> {
                                           ),
                                     ],
                                   ),
-                        );
+                        ));
                       },
                     ),
           ),

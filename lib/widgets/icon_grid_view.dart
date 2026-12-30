@@ -150,6 +150,7 @@ class ModuleGlyph extends StatelessWidget {
 /// sẽ mở đúng trang thật tương ứng trên website qua WebView.
 class IconGridView extends StatelessWidget {
   final List<GridModuleItem> items;
+  final bool homeLayout;
   final bool
   cuonRieng; // true = tự cuộn độc lập (dùng khi là body duy nhất của trang);
   // false = KHÔNG tự cuộn, để trang cha (ListView/SingleChildScrollView) cuộn thay -
@@ -158,7 +159,7 @@ class IconGridView extends StatelessWidget {
   // (lỗi thật đã gặp trước đây ở tab Trang chủ).
   final ValueChanged<GridModuleItem>? onOpen;
   final ValueChanged<GridModuleItem>? onPin;
-  const IconGridView({super.key, required this.items, this.cuonRieng = true,
+  const IconGridView({super.key, required this.items, this.cuonRieng = true, this.homeLayout = false,
     this.onOpen, this.onPin});
 
   @override
@@ -168,9 +169,13 @@ class IconGridView extends StatelessWidget {
       builder: (context, box) {
         final available = box.maxWidth - 32;
         final cols = (available / (size * 6.65)).floor().clamp(2, 8);
-        final count = available > 600
+        final standardCount = available > 600
             ? (available / 148).floor().clamp(4, 8)
             : cols.clamp(2, 5);
+        // Các nhóm ngắn như Giỏ hàng và Thông tin chung dùng hết chiều ngang.
+        final widthCount = ((available + 9) / (size * 8.6 + 9)).floor().clamp(2, 6);
+        final count = !homeLayout ? standardCount :
+            (items.length < widthCount && items.length > 1 ? items.length : widthCount);
         return GridView.builder(
           primary: false,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -180,7 +185,7 @@ class IconGridView extends StatelessWidget {
             crossAxisCount: count,
             mainAxisSpacing: 9,
             crossAxisSpacing: 9,
-            mainAxisExtent: 66 + size * 3.7,
+            mainAxisExtent: 66 + size * (homeLayout ? 4.1 : 3.7),
           ),
           itemCount: items.length,
           itemBuilder: (context, i) =>
