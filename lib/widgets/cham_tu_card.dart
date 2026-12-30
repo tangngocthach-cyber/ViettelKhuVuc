@@ -154,7 +154,10 @@ class ChamTuCard extends StatelessWidget {
                 if (onApprove != null || onReject != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, right: 4),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    // Wrap: cỡ chữ lớn trên máy hẹp thì nút xuống dòng thay vì tràn.
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(alignment: WrapAlignment.end, spacing: 6, children: [
                       if (onReject != null)
                         TextButton.icon(
                           style: TextButton.styleFrom(foregroundColor: scheme.error, visualDensity: VisualDensity.compact),
@@ -170,7 +173,8 @@ class ChamTuCard extends StatelessWidget {
                           icon: const Icon(Icons.check, size: 16),
                           label: const Text('Duyệt'),
                         ),
-                    ]),
+                      ]),
+                    ),
                   ),
               ],
             ),
