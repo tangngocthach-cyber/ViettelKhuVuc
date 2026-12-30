@@ -46,8 +46,18 @@ $pmV = static function (string $p): string { $f = __DIR__ . '/..' . $p; return $
 <?php if (!$pmMo): ?><p class="pm-xem-truoc" role="status"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> Chỉ quản trị viên thấy trang này. Bật công khai ở <a href="/admin/phan-mem.php">Admin, Trung tâm phần mềm</a>.</p><?php endif; ?>
 <?php if (!$pmA): // ---- danh sách ?>
   <header class="pm-dau"><h1>Trung tâm phần mềm</h1><p>Chọn phần mềm để xem hướng dẫn và kiểm tra mã SHA-256 của bộ cài.</p><a class="pm-nut" style="margin-top:12px" href="#lien-ket-tai"><i class="fa-solid fa-download" aria-hidden="true"></i>Liên kết tải</a><a class="pm-nut pm-nhat" style="margin:12px 0 0 8px" href="/huong-dan/index.php<?= $pmDuoi ?>"><i class="fa-solid fa-book-open" aria-hidden="true"></i>Trung tâm Hướng dẫn</a></header>
-  <?php if (!$pmDs): ?><p class="pm-ghi">Chưa có phần mềm nào được phát hành.</p><?php endif; ?>
+  <?php if (!$pmDs): ?><p class="pm-ghi">Chưa có phần mềm nào khác trong danh mục.</p><?php endif; ?>
   <div class="pm-ke">
+    <article class="pm-muc pm-vkv" id="vkv-ung-dung">
+      <span class="pm-icon" style="display:grid;place-items:center;width:clamp(64px,11vw,96px);aspect-ratio:1;background:linear-gradient(135deg,#ed154c,#ae0732);color:#fff;border-radius:24%;font-size:2rem"><i class="fa-brands fa-windows" aria-hidden="true"></i></span>
+      <div class="pm-chu"><h2><a href="#lien-ket-vkv">Viettel Khu Vực</a></h2>
+        <p class="pm-cau">Ứng dụng cho máy tính và điện thoại</p>
+        <p class="pm-mota">Bộ cài tiếng Việt cho Windows 10 (từ 1809) và Windows 11, bản 64 bit.</p>
+        <ul class="pm-he" aria-label="Chạy trên"><li><i class="fa-brands fa-windows" aria-hidden="true"></i> Windows</li><li><i class="fa-brands fa-android" aria-hidden="true"></i> Android</li></ul>
+      </div>
+      <div class="pm-lam"><a class="pm-nut" href="/tai-app-windows.php"><i class="fa-brands fa-windows" aria-hidden="true"></i> Tải cho Windows</a>
+        <a class="pm-nut pm-nhat" href="/tai-app.php"><i class="fa-brands fa-android" aria-hidden="true"></i> Tải cho Android</a></div>
+    </article>
   <?php foreach ($pmDs as $id => $a): $r = pm_hien_hanh($id); $rieng = $pmRieng($a); ?>
     <article class="pm-muc pm-<?= h($id) ?>" data-pm="<?= h($id) ?>">
       <img class="pm-icon" src="<?= $pmV("/phan-mem/anh/$id.png") ?>" alt="" width="96" height="96">
@@ -79,6 +89,23 @@ $pmV = static function (string $p): string { $f = __DIR__ . '/..' . $p; return $
     @media(max-width:680px){.pm-dl li{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.pm-dl li div{grid-column:1/-1}.pm-dl .pm-nut{padding:.5rem;font-size:.89rem}}
     </style>
     <h2 id="pm-dl-title">Liên kết tải</h2>
+      <div class="pm-dl" id="lien-ket-vkv" style="scroll-margin-top:6rem">
+        <h3><i class="fa-solid fa-laptop-mobile" aria-hidden="true"></i>Viettel Khu Vực</h3>
+        <ul>
+          <li>
+            <div><b><i class="fa-brands fa-windows" aria-hidden="true"></i>Windows</b><small>Windows 10 (1809 trở lên) hoặc Windows 11 · 64 bit · Bộ cài tiếng Việt</small></div>
+            <a class="pm-nut" href="/tai-app-windows.php" aria-label="Mở trang tải Viettel Khu Vực cho Windows"><i class="fa-solid fa-download" aria-hidden="true"></i>Trang tải</a>
+            <button type="button" class="pm-nut pm-nhat pm-chep-link" aria-label="Sao chép liên kết Viettel Khu Vực cho Windows"><i class="fa-solid fa-link" aria-hidden="true"></i><span aria-live="polite">Sao chép</span></button>
+            <input type="text" aria-label="Liên kết tải Viettel Khu Vực cho Windows" readonly hidden value="https://viettelkhuvuc.com/tai-app-windows.php">
+          </li>
+          <li>
+            <div><b><i class="fa-brands fa-android" aria-hidden="true"></i>Android</b><small>Điện thoại và máy tính bảng Android · Tệp APK</small></div>
+            <a class="pm-nut" href="/tai-app.php" aria-label="Mở trang tải Viettel Khu Vực cho Android"><i class="fa-solid fa-download" aria-hidden="true"></i>Trang tải</a>
+            <button type="button" class="pm-nut pm-nhat pm-chep-link" aria-label="Sao chép liên kết Viettel Khu Vực cho Android"><i class="fa-solid fa-link" aria-hidden="true"></i><span aria-live="polite">Sao chép</span></button>
+            <input type="text" aria-label="Liên kết tải Viettel Khu Vực cho Android" readonly hidden value="https://viettelkhuvuc.com/tai-app.php">
+          </li>
+        </ul>
+      </div>
     <?php $pmCoTep = false; foreach ($pmDs as $ma => $pmSP):
         $banTai = pm_hien_hanh($ma);
         if (!$banTai || ($pmSP['xem'] ?? '') === 'an') continue;
@@ -106,7 +133,7 @@ $pmV = static function (string $p): string { $f = __DIR__ . '/..' . $p; return $
         </ul>
       </div>
     <?php endforeach; ?>
-    <?php if (!$pmCoTep): ?><p class="pm-ghi">Chưa có bộ cài được phát hành.</p><?php endif; ?>
+    <?php if (!$pmCoTep): ?><p class="pm-ghi">Chưa có bộ cài khác trong danh mục.</p><?php endif; ?>
     <script>
     (function(){
       var root=document.getElementById('lien-ket-tai');

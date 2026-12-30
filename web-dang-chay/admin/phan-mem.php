@@ -246,7 +246,13 @@ $href=pm_link_tai($ma,$ban['version'],$f['name']); ?>
 <div class="buttons"><a class="primary" href="<?= h($href) ?>" rel="noreferrer" aria-label="Tải <?= h($sp['ten'].' '.$he.' '.$chip.' '.pm_loai($f)) ?>">Tải về</a><button type="button" data-copy>Sao chép link</button></div></div>
 <?php endforeach; ?></section>
 <?php endforeach; ?>
-<div class="vbox" id="tai-vkv"><div class="vrow"><div><h2>Viettel Khu Vực</h2><small>Android · Bản đang phát hành trên website</small></div><div class="buttons"><a class="primary" href="/tai-app.php">Mở trang tải APK</a><button type="button" data-copy>Sao chép link</button></div></div></div>
+<section class="vbox" id="tai-vkv">
+  <h2>Viettel Khu Vực</h2>
+  <div class="vrow"><div><h3><i class="fa-brands fa-windows" aria-hidden="true"></i> Windows</h3><small>Windows 10 (1809 trở lên) hoặc Windows 11 · 64 bit · Bộ cài tiếng Việt</small></div>
+    <div class="buttons"><a class="primary" href="/tai-app-windows.php">Mở trang tải Windows</a><button type="button" data-copy aria-live="polite" aria-label="Sao chép link Viettel Khu Vực cho Windows">Sao chép link</button></div></div>
+  <div class="vrow"><div><h3><i class="fa-brands fa-android" aria-hidden="true"></i> Android</h3><small>Điện thoại và máy tính bảng Android · Tệp APK</small></div>
+    <div class="buttons"><a class="primary" href="/tai-app.php">Mở trang tải APK</a><button type="button" data-copy aria-live="polite" aria-label="Sao chép link Viettel Khu Vực cho Android">Sao chép link</button></div></div>
+</section>
 <script>
 document.querySelectorAll('.vcp [data-copy]').forEach(function(b){b.addEventListener('click',async function(){
 const link=b.parentElement.querySelector('a').href;
