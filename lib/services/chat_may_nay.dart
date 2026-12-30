@@ -29,6 +29,8 @@ class ChatMayNay {
   }
 
   Set<int> get an => _ds('chat_an');
+  Set<int> get yeuThich => _ds('chat_yeu_thich');
+  Future<void> datYeuThich(int id, bool bat) => _bat('chat_yeu_thich', id, bat);
   Set<int> get ghim => _ds('chat_ghim');
   Future<void> datAn(int id, bool bat) => _bat('chat_an', id, bat);
   Future<void> datGhim(int id, bool bat) => _bat('chat_ghim', id, bat);
