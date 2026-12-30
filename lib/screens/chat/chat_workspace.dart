@@ -68,7 +68,7 @@ class ChatFilters extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 13),
                 minimumSize: const Size(40, 36),
                 shape: const StadiumBorder(),
-                textStyle: TextStyle(fontWeight: selected == i ? FontWeight.w800 : FontWeight.w600, fontSize: 13),
+                textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: selected == i ? FontWeight.w800 : FontWeight.w600, fontSize: 13),
               ), child: Text(labels[i]),
             ))),
       ]),

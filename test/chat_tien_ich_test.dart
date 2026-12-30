@@ -387,6 +387,15 @@ void main() {
       expect(find.byKey(const ValueKey('react-4')), findsOneWidget);
       await luuAnh(t, khung, 'chat-man-hinh-nhom-${rong.toInt()}');
 
+      await t.tap(find.byKey(const ValueKey('goi-nhom')));
+      await t.pumpAndSettle();
+      for (final label in ['Gọi thoại', 'Gọi video', 'Hẹn họp']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      await luuAnh(t, khung, 'chat-chon-cuoc-goi-${rong.toInt()}');
+      Navigator.of(t.element(find.text('Hẹn họp'))).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Hẹn họp'), findsNothing);
       await t.enterText(find.byType(TextField), 'nhờ @');
       await t.pump();
       expect(find.text('@Chat – nhờ Trợ lý AI'), findsOneWidget);
@@ -447,6 +456,7 @@ void main() {
       khung = await dung(t, rong, const ChatListScreen());
       await choDen(t, find.text('Nhóm mẫu'));
       expect(find.byType(FloatingActionButton), findsNothing);
+      await luuAnh(t, khung, 'chat-hop-thu-${rong.toInt()}');
       await t.tap(find.byKey(const ValueKey('chat-them')));
       await t.pumpAndSettle();
       for (final muc in [

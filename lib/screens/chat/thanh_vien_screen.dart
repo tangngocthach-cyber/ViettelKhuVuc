@@ -237,7 +237,8 @@ class _ThanhVienScreenState extends State<ThanhVienScreen> {
                     leading: AnhDaiDien(ten: tv.name,url: tv.avatarUrl,online: tv.dangOnline,banKinh: 20),
                     title: Text(self ? '${tv.name} (Bạn)' : tv.name, maxLines: 1,overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700,fontSize: 15)),
-                    subtitle: Text(tv.dangOnline ? '${tv.tenVaiTro} · Đang hoạt động' : tv.tenVaiTro,
+                    subtitle: Text(tv.dangOnline && wide ? '${tv.tenVaiTro} · Đang hoạt động' : tv.tenVaiTro,
+                      semanticsLabel: tv.dangOnline ? '${tv.tenVaiTro}, đang hoạt động' : tv.tenVaiTro,
                       maxLines: 2,overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: manager ? colors.primary : context.mauChuPhu, fontSize: 12)),
                     trailing: self ? null : Row(mainAxisSize: MainAxisSize.min, children: [
