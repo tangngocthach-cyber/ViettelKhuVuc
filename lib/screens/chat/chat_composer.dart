@@ -162,7 +162,7 @@ class ChatComposer extends StatelessWidget {
                       foregroundColor: Colors.white,
                     ),
                     onPressed: submit,
-                    icon: const StudioIcon(Icons.send_rounded),
+                    icon: const StudioIcon(Icons.arrow_upward_rounded),
                   ),
                 );
               },
