@@ -1,15 +1,11 @@
 {
-  "phien_ban": "2026.12.30.1",
+  "phien_ban": "2026.12.30.2",
   "ngay": "2026-12-30",
-  "ghi_chu": "Giao diện đăng nhập/tài khoản mới cho điện thoại, máy tính bảng, máy tính và nhãn chủ quyền Hoàng Sa - Trường Sa trên bản đồ. Chỉ thêm 5 tệp mới, không ghi đè tệp cũ. Bật hoặc tắt tại /admin/vkv-bat-giao-dien.php.",
-  "goi": "goi/vkv-2026.12.30.1.zip",
-  "sha256": "b6742fd50312d5bb814f709776bbf1ff55d4ee478a56a1b6bdca8b17b0bfcfba",
-  "kich_thuoc": 9516,
+  "ghi_chu": "Bật lớp chủ quyền Hoàng Sa - Trường Sa cho cả các trang bản đồ. Vào /admin/vkv-bat-giao-dien.php bấm Bật giao diện mới.",
+  "goi": "goi/vkv-2026.12.30.2.zip",
+  "sha256": "9aac81ca1b16847f7dc7a26f6d7fb4eb1da5657be1490c47385285c108598055",
+  "kich_thuoc": 2897,
   "tep": {
-    "assets/js/vkv-them.js": "da6bd43c2456038d63accd34c6940a91f7e9b803de06e60febb0322f6dd88955",
-    "assets/js/vkv-tai-khoan.js": "c76fa9c576dd6b064ba6355e8dc5e546a8f0a1c7c378e59a781f5e86bb22d6e7",
-    "assets/js/vkv-chu-quyen.js": "164bc44f424ebbdc8eeb1e4457f19bcbea04116cd47e1d4c53ce22a95fb190c3",
-    "assets/css/vkv-tai-khoan.css": "d54dff17dfb05902af689ef7c4dac480d42934ea9c1d375da5f9351087f9a167",
-    "admin/vkv-bat-giao-dien.php": "48e200504d9d6c2be10fcc5224b95b5778c42bf6baa24f6e6aae8ebe9779aeb9"
+    "admin/vkv-bat-giao-dien.php": "898b4cc99ec675e63f61ed22e656343190b2555b1dc84a8d84da3f2da1f5d838"
   }
 }
