@@ -1572,7 +1572,7 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
           TextField(
             controller: _oTimKiem,
             decoration: InputDecoration(
-              hintText: 'Tìm theo tên khách hàng, số thuê bao, SĐT...',
+              hintText: 'Tên, số thuê bao, SĐT, số hoặc mã HĐ...',
               isDense: true,
               border: const OutlineInputBorder(),
               prefixIcon: const StudioIcon(Icons.search),
