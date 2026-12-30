@@ -1,0 +1,66 @@
+# Tạm thời: chụp các trang của bộ cài trên máy Windows để xem giao diện trước khi phát hành.
+name: Xem bộ cài Windows
+on:
+  push:
+    branches: [claude/thu-bo-cai]
+permissions:
+  contents: write
+jobs:
+  chup:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter config --enable-windows-desktop
+      - run: ./windows/prepare.ps1
+      - run: flutter pub get
+      - env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+          CL: '/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS'
+        run: flutter build windows --release --no-pub
+      - run: ./windows/package.ps1
+      - name: Chạy bộ cài và chụp từng trang
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory anh | Out-Null
+          function chup($ten) {
+            $b = [Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+            $g = [Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$pwd\anh\$ten.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
+          $sh = New-Object -ComObject WScript.Shell
+          $null = Start-Process installer_output\Viettelkhuvuc-Setup.exe -PassThru
+          Start-Sleep 8
+          $i = 0
+          foreach ($ten in '1-chao-mung', '2-noi-cai', '3-tuy-chon', '4-san-sang') {
+            $null = $sh.AppActivate('Cài đặt - Viettel Khu Vực'); Start-Sleep 1
+            chup $ten
+            $sh.SendKeys('{ENTER}'); Start-Sleep 3
+          }
+          Start-Sleep 25
+          chup '5-hoan-tat'
+          $sh.SendKeys('{ENTER}'); Start-Sleep 30
+          chup '6-ung-dung-mo'
+          Get-Process vinhhung_app -ErrorAction SilentlyContinue | Select-Object Id, Responding
+      - name: Đẩy ảnh lên nhánh tạm
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Set-Location anh
+          git init -q
+          git config user.name 'github-actions'
+          git config user.email 'github-actions@users.noreply.github.com'
+          git add .
+          git commit -q -m 'Anh bo cai'
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY" HEAD:refs/heads/claude/anh-bo-cai
