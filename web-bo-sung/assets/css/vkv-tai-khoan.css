@@ -1,0 +1,95 @@
+/* Viettel Khu Vực · Đăng nhập và Tài khoản. Chỉ tác động 2 trang này. */
+body[data-vh-page^="tai-khoan"]{--tk-do:#d0021b;--tk-do2:#8f0016;--tk-nen:#f5f6f8;--tk-the:#fff;--tk-vien:#e7e9ee;--tk-chu:#171a21;--tk-mo:#5d6472;--tk-bong:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06);background:var(--tk-nen)}
+html[data-theme="dark"] body[data-vh-page^="tai-khoan"]{--tk-nen:#0f1115;--tk-the:#181b22;--tk-vien:#2a2f3a;--tk-chu:#eef0f4;--tk-mo:#a3abbb;--tk-bong:none}
+.vkv-mk{position:relative}
+.vkv-mk>input{padding-right:44px!important}
+.vkv-mk-nut{position:absolute;top:50%;right:2px;transform:translateY(-50%);width:40px;height:36px;border:0;background:transparent;color:var(--tk-mo);cursor:pointer}
+body[data-vh-page^="tai-khoan"] .card{background:var(--tk-the);color:var(--tk-chu);border:1px solid var(--tk-vien)!important;border-radius:18px;box-shadow:var(--tk-bong);transform:none}
+body[data-vh-page^="tai-khoan"] .form-control,body[data-vh-page^="tai-khoan"] .form-select{min-height:44px;border-radius:12px;font-size:16px;border-color:var(--tk-vien)}
+body[data-vh-page^="tai-khoan"] .form-control:focus,body[data-vh-page^="tai-khoan"] .form-select:focus{border-color:var(--tk-do);box-shadow:0 0 0 3px rgba(208,2,27,.14)}
+body[data-vh-page^="tai-khoan"] .btn{border-radius:12px;font-weight:600}
+body[data-vh-page^="tai-khoan"] .text-muted{color:var(--tk-mo)!important}
+
+/* ===== Đăng nhập ===== */
+body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:460px;padding-top:20px!important;padding-bottom:32px!important}
+body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn>h1{order:-1;margin:0;font-size:1.45rem;border:0;padding:0;color:var(--tk-chu)}
+body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn>form{max-width:none!important;width:100%;margin:0!important;padding:22px!important}
+body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn .btn-lg{width:100%;min-height:48px;font-size:1.02rem}
+body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn form a{min-height:32px;display:inline-flex;align-items:center}
+body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn>.alert{margin:0}
+.vkv-dn-gioi-thieu{border-radius:20px;padding:18px 20px;color:#fff;background:radial-gradient(120% 140% at 100% 0,rgba(255,255,255,.18),transparent 55%),linear-gradient(135deg,var(--tk-do),var(--tk-do2))}
+.vkv-dn-gioi-thieu p{margin:0}
+.vkv-dn-nhan{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.vkv-dn-tieu-de{font-size:1.15rem;font-weight:700;line-height:1.35;margin-top:4px!important}
+.vkv-dn-gioi-thieu ul{display:none;list-style:none;margin:22px 0 0;padding:0}
+.vkv-dn-gioi-thieu li{display:flex;gap:12px;align-items:center;margin-top:14px}
+.vkv-dn-gioi-thieu li i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.16)}
+@media (min-width:992px){
+  body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn{max-width:920px;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;column-gap:32px;padding-top:56px!important;padding-bottom:64px!important}
+  .vkv-dn-gioi-thieu{grid-column:1;grid-row:1/span 2;align-self:stretch;padding:34px}
+  .vkv-dn-gioi-thieu ul{display:block}
+  .vkv-dn-tieu-de{font-size:1.7rem}
+  body[data-vh-page="tai-khoan-dang-nhap"] .vkv-dn>:not(aside){grid-column:2}
+}
+
+/* ===== Tài khoản: điện thoại trước ===== */
+body[data-vh-page="tai-khoan"] .vkv-tk{display:grid;grid-template-columns:minmax(0,1fr);row-gap:14px;padding-top:14px!important;align-content:start}
+body[data-vh-page="tai-khoan"] .vkv-tk>*{margin-top:0!important;margin-bottom:0!important;min-width:0}
+body[data-vh-page="tai-khoan"] .vkv-tk>h1{display:flex;flex-direction:column;align-items:center!important;text-align:center;gap:8px;margin:0!important;padding:20px 16px!important;border:0!important;border-radius:22px;color:#fff;font-size:1.3rem;background:radial-gradient(110% 160% at 100% 0,rgba(255,255,255,.2),transparent 55%),linear-gradient(135deg,var(--tk-do),var(--tk-do2))}
+body[data-vh-page="tai-khoan"] .vkv-tk>h1::before,body[data-vh-page="tai-khoan"] .vkv-tk>h1::after{display:none}
+body[data-vh-page="tai-khoan"] .vkv-tk>h1 .tk-avatar{margin:0}
+body[data-vh-page="tai-khoan"] .vkv-tk>h1 .tk-ring img{width:88px;height:88px;object-fit:cover}
+body[data-vh-page="tai-khoan"] .vkv-tk>h1 .tk-greeting{color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+body[data-vh-page="tai-khoan"] .vkv-tk>h1 .badge{font-size:.72rem;border-radius:999px;padding:6px 12px;background:linear-gradient(135deg,#ffe08a,#f5b301)!important;color:#4a3000!important}
+body[data-vh-page="tai-khoan"] .vkv-tk>form{text-align:center}
+.vkv-tk-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.vkv-tk-nav::-webkit-scrollbar{display:none}
+.vkv-tk-nav a{flex:0 0 auto;min-width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:14px;background:var(--tk-the);border:1px solid var(--tk-vien);color:var(--tk-chu);text-decoration:none;font-size:.76rem;font-weight:600;transition:transform .12s ease,border-color .12s ease}
+.vkv-tk-nav a i{font-size:1.05rem;color:var(--tk-do)}
+.vkv-tk-nav a:active{transform:scale(.95)}
+.vkv-tk-nav a:hover,.vkv-tk-nav a:focus-visible{border-color:var(--tk-do)}
+.vkv-neo{scroll-margin-top:84px}
+body[data-vh-page="tai-khoan"] .vkv-tk .row.g-4{--bs-gutter-y:14px}
+body[data-vh-page="tai-khoan"] .vkv-tk .card.p-4{padding:18px!important;height:100%}
+body[data-vh-page="tai-khoan"] .vkv-tk .card h6,body[data-vh-page="tai-khoan"] .vkv-tk h2{font-size:1.02rem}
+body[data-vh-page="tai-khoan"] .vkv-tk .card form .btn{width:100%;min-height:44px}
+body[data-vh-page="tai-khoan"] .vkv-tk a[href*="dang-xuat"].btn{width:100%;min-height:40px}
+body[data-vh-page="tai-khoan"] .vkv-tk h5{margin-top:8px!important}
+body[data-vh-page="tai-khoan"] .vkv-tk .tk-suggest .card{padding:12px!important}
+@media (prefers-reduced-motion:reduce){.vkv-tk-nav a{transition:none}}
+
+/* Đơn hàng dạng thẻ trên điện thoại */
+@media (max-width:767.98px){
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders{background:transparent;border:0!important;box-shadow:none}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders table,body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders tbody{display:block}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders thead{display:none}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:14px;margin-bottom:10px;border:1px solid var(--tk-vien);border-radius:16px;background:var(--tk-the)}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td{display:block;border:0;padding:0;background:transparent;color:var(--tk-chu);text-align:left!important}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-code{grid-column:1}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-state{grid-column:2;grid-row:1;justify-self:end}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-time,body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-money{grid-column:1/-1;display:flex;justify-content:space-between}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-money{font-weight:700}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-action{grid-column:1/-1;margin-top:6px}
+  body[data-vh-page="tai-khoan"] .vkv-tk .tk-orders td.tk-action .btn{width:100%;min-height:40px}
+}
+
+/* ===== Máy tính bảng ===== */
+@media (min-width:768px){
+  body[data-vh-page="tai-khoan"] .vkv-tk>h1{flex-direction:row;text-align:left;justify-content:flex-start;gap:20px;padding:22px 26px!important;font-size:1.55rem}
+  body[data-vh-page="tai-khoan"] .vkv-tk>h1 .tk-greeting{justify-content:flex-start}
+  body[data-vh-page="tai-khoan"] .vkv-tk>form{text-align:left}
+  .vkv-tk-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));overflow:visible}
+  body[data-vh-page="tai-khoan"] .vkv-tk .card form .btn{width:auto;min-width:180px}
+}
+
+/* ===== Máy tính: thanh bên cố định ===== */
+@media (min-width:1200px){
+  body[data-vh-page="tai-khoan"] .vkv-tk{grid-template-columns:232px minmax(0,1fr);column-gap:24px}
+  body[data-vh-page="tai-khoan"] .vkv-tk>*{grid-column:2}
+  body[data-vh-page="tai-khoan"] .vkv-tk>h1{grid-column:1/-1}
+  body[data-vh-page="tai-khoan"] .vkv-tk>.vkv-tk-nav{grid-column:1;grid-row:2/span 12;position:sticky;top:92px;align-self:start;display:flex;flex-direction:column;gap:6px;background:var(--tk-the);border:1px solid var(--tk-vien);border-radius:18px;padding:10px;box-shadow:var(--tk-bong)}
+  body[data-vh-page="tai-khoan"] .vkv-tk-nav a{flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 14px;border-color:transparent;font-size:.92rem}
+  body[data-vh-page="tai-khoan"] .vkv-tk-nav a i{width:22px;text-align:center}
+  body[data-vh-page="tai-khoan"] .vkv-tk-nav a:hover{background:rgba(208,2,27,.07)}
+  body[data-vh-page="tai-khoan"] .vkv-tk-nav a.vkv-thoat{margin-top:8px;border-top:1px solid var(--tk-vien);border-radius:0 0 12px 12px}
+}
