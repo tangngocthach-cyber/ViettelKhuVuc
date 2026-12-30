@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -51,6 +51,22 @@ jobs:
         run: flutter build windows --release --no-pub
       - name: Kiểm tra phiên bản và đóng gói bộ cài
         run: ./windows/package.ps1
+      - name: Thử cài mới, cài đè và gỡ bộ cài
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path installer_output\Viettelkhuvuc-Setup.exe).Path
+          $thuMuc = "$env:ProgramFiles\Viettel Khu Vuc"
+          $im = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          foreach ($lan in 'cài mới', 'cài đè') {
+            $p = Start-Process $setup -ArgumentList $im -Wait -PassThru
+            if ($p.ExitCode) { throw "$lan lỗi $($p.ExitCode)" }
+            if (!(Test-Path "$thuMuc\vinhhung_app.exe")) { throw "$lan thiếu vinhhung_app.exe" }
+          }
+          $p = Start-Process "$thuMuc\unins000.exe" -ArgumentList $im -Wait -PassThru
+          if ($p.ExitCode) { throw "gỡ lỗi $($p.ExitCode)" }
+          Start-Sleep 5
+          if (Test-Path "$thuMuc\vinhhung_app.exe") { throw 'gỡ chưa sạch' }
+          Write-Output 'Cài mới, cài đè, gỡ: đạt'
       - uses: actions/upload-artifact@v4
         with:
           name: Viettelkhuvuc-Setup-Windows
@@ -66,3 +82,41 @@ jobs:
             !build/windows/x64/runner/Release/**/*.pdb
           if-no-files-found: error
           retention-days: 30
+
+  # Đưa bộ cài lên GitHub Releases để web có đường dẫn tải cố định.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: pubspec.yaml
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Viettelkhuvuc-Setup-Windows
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          file=Viettelkhuvuc-Setup.exe
+          version=$(sed -nE 's/^version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\1 \2/p' pubspec.yaml)
+          read -r name code <<< "$version"
+          (cd dist && tr -d '\r' < "$file.sha256" | sha256sum -c -)
+          sha=$(sha256sum "dist/$file" | cut -d' ' -f1)
+          tag="windows-v$name-build$code"
+          title="Viettel Khu Vực Windows $name+$code"
+          notes="Windows x64 $name+$code · commit $GITHUB_SHA · SHA-256 $sha"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            gh release upload "$tag" "dist/$file" "dist/$file.sha256" --clobber
+          else
+            gh release create "$tag" "dist/$file" "dist/$file.sha256" --target "$GITHUB_SHA" --title "$title" --notes "$notes" --latest=false
+          fi
+          # Đường dẫn cố định cạnh APK: releases/download/app-moi-nhat/Viettelkhuvuc-Setup.exe
+          gh release upload app-moi-nhat "dist/$file" "dist/$file.sha256" --clobber

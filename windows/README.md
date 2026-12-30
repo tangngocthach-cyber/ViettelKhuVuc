@@ -2,7 +2,7 @@
 
 ## Cài và nâng cấp
 
-Giải nén artifact `Viettelkhuvuc-Setup-Windows`. So sánh SHA-256 của `Viettelkhuvuc-Setup.exe` với tệp `.sha256` cùng thư mục trước khi chạy. Thoát ứng dụng cũ và cài vào đúng thư mục trước đó. Bộ cài dùng lại AppId, thư mục và tên chương trình `vinhhung_app.exe`. Không cần xóa dữ liệu tài khoản.
+Tải `Viettelkhuvuc-Setup.exe` tại https://github.com/tangngocthach-cyber/ViettelKhuVuc/releases/download/app-moi-nhat/Viettelkhuvuc-Setup.exe (tệp `.sha256` nằm cùng chỗ để đối chiếu). Bộ cài tiếng Việt, dùng lại AppId, thư mục và tên chương trình `vinhhung_app.exe` nên cài đè lên bản cũ, không cần xóa dữ liệu tài khoản. Bộ cài chưa ký số: nếu Windows SmartScreen cảnh báo, chỉ tiếp tục khi tệp được tải từ đường dẫn trên và đúng mã SHA-256.
 
 Mục tiêu là Windows 10 từ bản 1809 và Windows 11 có hỗ trợ ứng dụng x64. Các màn hình web cần [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Khi thiếu Runtime, bấm nút dẫn đến Microsoft, cài Runtime và quay lại bấm **Thử lại**. Chất lượng định vị phụ thuộc phần cứng và quyền vị trí của Windows.
 
@@ -20,7 +20,7 @@ flutter build windows --release --no-pub
 ./windows/package.ps1
 ```
 
-Script tạo phần khung Windows trong thư mục tạm và chỉ bổ sung file còn thiếu. Giữ các file tùy biến khi cập nhật Flutter. Bộ cài và mã SHA-256 nằm trong `installer_output`. Quy trình Actions chỉ tạo artifact, không ký số hoặc phát hành tự động.
+Script tạo phần khung Windows trong thư mục tạm và chỉ bổ sung file còn thiếu. Giữ các file tùy biến khi cập nhật Flutter. Bộ cài và mã SHA-256 nằm trong `installer_output`. Trên nhánh `main`, GitHub Actions thử cài, cài đè, gỡ rồi đưa bộ cài lên Releases; chưa ký số. Ảnh trang trí bộ cài nằm trong `windows/branding` (vẽ lại bằng `tao_anh.py`), câu chữ tiếng Việt trong `windows/Vietnamese.isl`.
 
 ## Nghiệm thu trên thiết bị
 

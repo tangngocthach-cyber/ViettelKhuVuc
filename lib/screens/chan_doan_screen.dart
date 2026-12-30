@@ -152,7 +152,9 @@ List<MucKiemTra> cacMucMacDinh() => [
         (ten: 'Định vị GPS', chay: _gps),
       ],
       (ten: 'Tọa độ chờ gửi', chay: _toaDoCho),
-      (ten: 'Tệp tạm', chay: _tepTam),
+      // Chỉ Android: thư mục tạm là của riêng ứng dụng. Trên Windows đó là %TEMP% dùng chung,
+      // dọn ở đấy sẽ xóa nhầm tệp của phần mềm khác.
+      if (Platform.isAndroid) (ten: 'Tệp tạm', chay: _tepTam),
     ];
 
 class ChanDoanScreen extends StatefulWidget {

@@ -26,6 +26,12 @@ UninstallDisplayName={#AppTitle}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Giao diện: trang chào mừng có ảnh thương hiệu, hoàn toàn tiếng Việt.
+DisableWelcomePage=no
+WizardImageFile=branding\ben-164.bmp,branding\ben-328.bmp
+WizardSmallImageFile=branding\dau-55.bmp,branding\dau-110.bmp
+WizardSizePercent=110
+ShowLanguageDialog=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -34,7 +40,7 @@ RestartApplications=no
 ChangesAssociations=no
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "vietnamese"; MessagesFile: "compiler:Default.isl,Vietnamese.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Tạo biểu tượng trên màn hình nền"; GroupDescription: "Lối tắt"
