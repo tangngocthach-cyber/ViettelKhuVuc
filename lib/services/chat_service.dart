@@ -9,6 +9,24 @@ import '../config.dart';
 import '../models/chat_models.dart';
 import 'auth_service.dart';
 
+/// Máy chủ báo phiên hết hạn (401) thì đăng nhập lại ngầm, lượt hỏi tin kế tiếp dùng phiên mới.
+class _GiuPhienClient extends http.BaseClient {
+  _GiuPhienClient(this._trong);
+  final http.Client _trong;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final res = await _trong.send(request);
+    if (res.statusCode == 401 && request.headers.containsKey('Authorization')) {
+      unawaited(AuthService.lamMoiPhien());
+    }
+    return res;
+  }
+
+  @override
+  void close() => _trong.close();
+}
+
 class ChatService {
   // FCM chỉ đánh thức luồng đọc đã xác thực, không đưa payload vào lịch sử.
   static final _updates = StreamController<int>.broadcast();
@@ -26,7 +44,7 @@ class ChatService {
 
   // Tái sử dụng kết nối HTTP. Token luôn đọc tại thời điểm gửi, không gắn
   // trực tiếp lên client hoặc ghi vào cache hội thoại.
-  static final http.Client _client = http.Client();
+  static final http.Client _client = _GiuPhienClient(http.Client());
   static Map<String, dynamic> thongTinDs = {};
   static bool danhSachOffline = false;
   static String? _owner;
@@ -63,7 +81,10 @@ class ChatService {
     }
   }
 
-  static Future<List<ChatConversation>> _taiHoiThoai(String token) async {
+  static Future<List<ChatConversation>> _taiHoiThoai(
+    String token, [
+    bool daThuLai = false,
+  ]) async {
     final id =
         int.tryParse((await AuthService.getCurrentUser())['id'] ?? '') ?? 0;
     if (_inFlightToken != token) return [];
@@ -82,6 +103,13 @@ class ChatService {
           .timeout(const Duration(seconds: 12));
       if (_inFlightToken != token || await AuthService.getToken() != token)
         return [];
+      if (res.statusCode == 401 && !daThuLai && await AuthService.lamMoiPhien()) {
+        final moi = await AuthService.getToken();
+        if (moi != null) {
+          _inFlightToken = moi;
+          return _taiHoiThoai(moi, true);
+        }
+      }
       if (res.statusCode == 401 || res.statusCode == 403) {
         thongTinDs = {};
         danhSachOffline = false;
@@ -165,28 +193,36 @@ class ChatService {
     int? durationGiay,
     String? clientMessageId,
   }) async {
-    final token = await AuthService.getToken();
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse(AppConfig.apiChatSend),
-    );
-    request.headers['Authorization'] = 'Bearer $token';
-    request.fields['conversation_id'] = '$conversationId';
-    if (clientMessageId != null)
-      request.fields['client_message_id'] = clientMessageId;
-    if (noiDung != null && noiDung.isNotEmpty)
-      request.fields['noi_dung'] = noiDung;
-    if (replyToMessageId != null)
-      request.fields['reply_to_message_id'] = '$replyToMessageId';
-    if (coChu != null) request.fields['co_chu'] = '$coChu';
-    if (durationGiay != null) request.fields['duration_giay'] = '$durationGiay';
-    if (filePath != null)
-      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    Future<http.Response> gui() async {
+      final token = await AuthService.getToken();
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse(AppConfig.apiChatSend),
+      );
+      request.headers['Authorization'] = 'Bearer $token';
+      request.fields['conversation_id'] = '$conversationId';
+      if (clientMessageId != null)
+        request.fields['client_message_id'] = clientMessageId;
+      if (noiDung != null && noiDung.isNotEmpty)
+        request.fields['noi_dung'] = noiDung;
+      if (replyToMessageId != null)
+        request.fields['reply_to_message_id'] = '$replyToMessageId';
+      if (coChu != null) request.fields['co_chu'] = '$coChu';
+      if (durationGiay != null)
+        request.fields['duration_giay'] = '$durationGiay';
+      if (filePath != null)
+        request.files.add(await http.MultipartFile.fromPath('file', filePath));
+      return _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(Duration(seconds: filePath == null ? 18 : 60));
+    }
 
-    final res = await _client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(Duration(seconds: filePath == null ? 18 : 60));
+    var res = await gui();
+    // 401 nghĩa là máy chủ chưa nhận tin, nên gửi lại một lần không bị trùng.
+    if (res.statusCode == 401 && await AuthService.lamMoiPhien()) {
+      res = await gui();
+    }
     final data = jsonDecode(utf8.decode(res.bodyBytes));
     if (data['success'] == false && res.statusCode < 500) return null;
     if (data['success'] != true) throw const FormatException('Thiếu xác nhận');

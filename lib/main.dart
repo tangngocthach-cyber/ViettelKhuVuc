@@ -11,6 +11,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'theme.dart';
 import 'screens/splash_screen.dart';
 import 'services/reminder_notification_service.dart';
+import 'services/auth_service.dart';
 import 'services/fcm_service.dart';
 import 'services/connectivity_service.dart';
 import 'services/chon_tep_service.dart';
@@ -33,6 +34,8 @@ Future<void> main() async {
   );
   unawaited(hoiDapBubbleController.khoiTao());
   connectivityService.khoiTao();
+  // Đăng nhập lại ngầm sau khi phiên hết hạn: đăng ký lại thông báo đẩy.
+  AuthService.khiLamMoiPhien = () => unawaited(FcmService.khoiTaoSauDangNhap());
   runApp(const VinhHungApp());
 }
 

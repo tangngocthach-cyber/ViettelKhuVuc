@@ -187,6 +187,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _capNhatSoTinChuaDoc();
       _batDemChuaDoc();
       _theoDoiBangTin();
+      AuthService.kiemTraPhien();
       if (luc != null && !_dangKhoa) _sauKhiTroLai(luc);
     }
   }

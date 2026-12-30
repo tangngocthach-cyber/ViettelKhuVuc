@@ -184,6 +184,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         _conCu = ds.length >= 30;
         _dangTaiBanDau = false;
       });
+      _taiTinDaAn(user['id']);
       if (widget.conversation.loai == 'ca_nhan') _taiTrangThaiOnlineNguoiKia();
       _danhDauDaDoc();
       _tuDatLichNhacHen(ds);
@@ -465,6 +466,52 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         const SnackBar(content: Text('Không thể thu hồi tin nhắn này.')),
       );
     }
+  }
+
+  // ---------------------------------------------- Xóa ở phía tôi (chỉ trên máy này)
+  Set<int> _anTin = {};
+  String? _khoaAnTin;
+
+  Future<void> _taiTinDaAn(String? userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _khoaAnTin = 'an_tin_${userId ?? 0}_${widget.conversation.id}';
+      final ds = prefs.getStringList(_khoaAnTin!) ?? const [];
+      if (mounted && ds.isNotEmpty) {
+        setState(() => _anTin = ds.map(int.tryParse).whereType<int>().toSet());
+      }
+    } catch (_) {
+      // Không đọc được thì hiện đủ tin.
+    }
+  }
+
+  Future<void> _luuTinDaAn() async {
+    final khoa = _khoaAnTin;
+    if (khoa == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(khoa, _anTin.map((e) => '$e').toList());
+    } catch (_) {
+      // Không lưu được: tin chỉ ẩn tới khi đóng màn chat.
+    }
+  }
+
+  void _xoaOPhiaToi(ChatMessage tin) {
+    setState(() => _anTin = {..._anTin, tin.id});
+    _luuTinDaAn();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Đã xóa tin trên máy này.'),
+        action: SnackBarAction(
+          label: 'Hoàn tác',
+          onPressed: () {
+            if (!mounted) return;
+            setState(() => _anTin = {..._anTin}..remove(tin.id));
+            _luuTinDaAn();
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _xuLyGhim(ChatMessage tin) async {
@@ -1415,7 +1462,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         builder: (_) => NhomChatScreen(conversation: widget.conversation),
       ),
     );
-    if (coThayDoi == true && mounted) Navigator.pop(context);
+    if (!mounted) return;
+    if (coThayDoi == true) {
+      Navigator.pop(context);
+    } else {
+      _taiNenChat(); // có thể vừa đổi hình nền trong màn thông tin nhóm
+    }
   }
 
   Future<void> _hienTinDaGhim() async {
@@ -1564,7 +1616,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         ),
       );
     }
-    if (_tinNhan.isEmpty && _outbox.pending.isEmpty) {
+    final tinHien = _anTin.isEmpty
+        ? _tinNhan
+        : _tinNhan.where((t) => !_anTin.contains(t.id)).toList();
+    if (tinHien.isEmpty && _outbox.pending.isEmpty && !_conCu) {
       return Center(
         child: SingleChildScrollView(
           child: Column(
@@ -1599,7 +1654,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.symmetric(vertical: 10),
           itemCount:
-              _tinNhan.length + _outbox.pending.length + (_conCu ? 1 : 0),
+              tinHien.length + _outbox.pending.length + (_conCu ? 1 : 0),
           findChildIndexCallback: (key) {
             if (key is ValueKey<String>) {
               final i = _outbox.pending.indexWhere(
@@ -1608,16 +1663,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               return i < 0 ? null : _outbox.pending.length - 1 - i;
             }
             if (key is! ValueKey<int>) return null;
-            final i = _tinNhan.indexWhere((tin) => tin.id == key.value);
+            final i = tinHien.indexWhere((tin) => tin.id == key.value);
             return i < 0
                 ? null
-                : _outbox.pending.length + _tinNhan.length - 1 - i;
+                : _outbox.pending.length + tinHien.length - 1 - i;
           },
           itemBuilder: (context, pos) {
             final waiting = _outbox.pending.length;
             if (pos < waiting)
               return _tinDangGui(_outbox.pending[waiting - 1 - pos]);
-            final i = _tinNhan.length + waiting - pos - 1;
+            final i = tinHien.length + waiting - pos - 1;
             if (i < 0) {
               return Center(
                 child: TextButton.icon(
@@ -1627,9 +1682,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                 ),
               );
             }
-            final tin = _tinNhan[i];
+            final tin = tinHien[i];
             final laCuaMinh = tin.laCuaNguoi(_userIdHienTai);
-            final truoc = i > 0 ? _tinNhan[i - 1] : null;
+            final truoc = i > 0 ? tinHien[i - 1] : null;
             final ngayMoi =
                 truoc == null ||
                 !DateUtils.isSameDay(truoc.createdAt, tin.createdAt);
@@ -1676,6 +1731,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   onForward: _xuLyChuyenTiep,
                   onXemAiDaXem: _xemAiDaXem,
                   onXemAiDaThich: _xemAiDaThich,
+                  onAn: _xoaOPhiaToi,
                   onCapNhatViec: _capNhatViec,
                   onMoBaiOa: _moBaiOa,
                   userIdHienTai: _userIdHienTai,
@@ -2071,6 +2127,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           _chipAi(g, Icons.auto_awesome, () => _guiTinNhan(noiDung: g)),
         );
       }
+    } else if (t.trim().isEmpty) {
+      // Ô soạn trống: nút @Chat nổi bật luôn ở ngay trên bàn phím.
+      chips.add(_nutGoiTroLy());
+      for (final l in _lenhAi) {
+        if (l[0].endsWith('@')) continue;
+        chips.add(_chipAi(l[1], Icons.bolt, () => _datVanBan('@Chat ${l[0]}')));
+      }
     } else if (RegExp(r'(^|\s)@[cC]?[hH]?[aA]?[tT]?$').hasMatch(t) &&
         !RegExp(r'(^|\s)@chat\s', caseSensitive: false).hasMatch(t)) {
       chips.add(
@@ -2099,6 +2162,46 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       ),
     );
   }
+
+  Widget _nutGoiTroLy() => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: Semantics(
+      button: true,
+      label: 'Gọi trợ lý @Chat',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: const LinearGradient(colors: [mauAiTim, Color(0xFFDB2777)]),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('goi-tro-ly'),
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _datVanBan('@Chat '),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome, size: 16, color: Colors.white),
+                  SizedBox(width: 6),
+                  Text(
+                    '@Chat',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _chipAi(String chu, IconData icon, VoidCallback onTap) => Padding(
     padding: const EdgeInsets.only(right: 6),

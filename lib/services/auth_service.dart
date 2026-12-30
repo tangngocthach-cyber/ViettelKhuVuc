@@ -164,7 +164,10 @@ class AuthService {
 
   /// Đăng nhập - gọi ĐÚNG API dùng chung tài khoản web, KHÔNG tự tạo tài khoản
   /// riêng cho app. Trả về null nếu thành công, hoặc chuỗi lỗi để hiển thị.
+  static const _loiMang = 'Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.';
+
   static Future<String?> login(String email, String password, {bool ghiNho = true}) async {
+    _biTuChoi = false;
     try {
       final res = await http
           .post(
@@ -176,6 +179,7 @@ class AuthService {
 
       final data = jsonDecode(res.body);
       if (res.statusCode == 200 && data['success'] == true) {
+        _khongTuDangNhap = false;
         await _luuGhiNho(email, password, ghiNho);
         await _storage.write(key: _keyToken, value: data['token']);
         await _storage.write(key: _keyUserId, value: '${data['user']['id']}');
@@ -190,9 +194,62 @@ class AuthService {
         await _dongBoQuyenTuServer(data['token']);
         return null;
       }
+      // Lỗi máy chủ hoặc giới hạn tần suất là tạm thời, không coi là sai mật khẩu.
+      _biTuChoi = res.statusCode < 500 && res.statusCode != 429;
       return data['message'] ?? 'Đăng nhập thất bại, vui lòng thử lại.';
     } catch (e) {
-      return 'Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.';
+      return _loiMang;
+    }
+  }
+
+  // ------------------------------------------------------------ Giữ đăng nhập lâu dài
+  static Future<bool>? _dangLamMoi;
+  static int _luotDangXuat = 0;
+  /// Máy chủ đã từ chối mật khẩu ghi nhớ: không thử lại cho tới khi người dùng tự đăng nhập.
+  static bool _khongTuDangNhap = false;
+  /// Lần gọi login gần nhất bị máy chủ từ chối (khác với mất mạng).
+  static bool _biTuChoi = false;
+
+  /// Gọi sau khi đăng nhập lại thành công (để đăng ký lại thông báo đẩy).
+  static void Function()? khiLamMoiPhien;
+
+  /// Phiên hết hạn giữa chừng: đăng nhập lại thầm lặng bằng thông tin "Ghi nhớ đăng nhập".
+  /// Nhiều nơi gọi cùng lúc chỉ đăng nhập một lần.
+  static Future<bool> lamMoiPhien() =>
+      _dangLamMoi ??= _lamMoi().whenComplete(() => _dangLamMoi = null);
+
+  static Future<bool> _lamMoi() async {
+    try {
+      if (_khongTuDangNhap || await getToken() == null) return false;
+      final nho = await thongTinGhiNho();
+      if (!nho.bat || nho.email.isEmpty || nho.matKhau.isEmpty) return false;
+      final luot = _luotDangXuat;
+      final loi = await login(nho.email, nho.matKhau);
+      // Người dùng bấm Đăng xuất trong lúc đang chờ: không được tự đăng nhập lại.
+      if (luot != _luotDangXuat) {
+        if (loi == null) await logout();
+        return false;
+      }
+      if (loi != null) {
+        if (_biTuChoi) _khongTuDangNhap = true;
+        return false;
+      }
+      khiLamMoiPhien?.call();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Mở lại app sau một thời gian: nếu phiên đã hết hạn thì đăng nhập lại ngầm. Không bao giờ tự đăng xuất.
+  static Future<void> kiemTraPhien() async {
+    try {
+      final token = await getToken();
+      if (token == null) return;
+      final res = await http.get(Uri.parse(AppConfig.apiMe), headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 401) await lamMoiPhien();
+    } catch (_) {
+      // Mất mạng: giữ nguyên phiên.
     }
   }
 
@@ -219,6 +276,7 @@ class AuthService {
   }
 
   static Future<void> logout({bool forgetPassword = false}) async {
+    _luotDangXuat++;
     final token = await getToken();
     if (token != null) {
       try {
@@ -287,7 +345,9 @@ class AuthService {
         // v1.3.1: phiên hết hạn/bị thu hồi (VD đổi mật khẩu ở máy khác) -> nếu có "Ghi nhớ đăng nhập" thì tự đăng nhập lại, không bắt gõ lại
         final nho = await thongTinGhiNho();
         if (res.statusCode == 401 && nho.bat && nho.email.isNotEmpty && nho.matKhau.isNotEmpty) {
-          if (await login(nho.email, nho.matKhau) == null) return true;
+          final loi = await login(nho.email, nho.matKhau);
+          // Mạng chập chờn đúng lúc đăng nhập lại: giữ phiên, lần gọi sau thử tiếp.
+          if (loi == null || !_biTuChoi) return true;
         }
         await logout();
         return false;

@@ -2,7 +2,7 @@ name: Viettel Khu Vực • Kiểm thử Android
 on:
   workflow_dispatch:
   push:
-    branches: [upgrade-vkv-20261222, upgrade-vkv-tools-20261223]
+    branches: [upgrade-vkv-20261222, upgrade-vkv-tools-20261223, claude/chat-20261231]
     paths:
       - 'lib/**'
       - 'test/**'
@@ -66,7 +66,7 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test --no-pub --reporter expanded
       - name: Lưu giao diện từ Flutter với dữ liệu kiểm thử
-        run: flutter test --no-pub --reporter expanded --dart-define=VKV_PREVIEW=true test/utility_preview_test.dart test/giao_dien_preview_test.dart test/kich_thuoc_ly_do_test.dart
+        run: flutter test --no-pub --reporter expanded --dart-define=VKV_PREVIEW=true test/utility_preview_test.dart test/giao_dien_preview_test.dart test/kich_thuoc_ly_do_test.dart test/chat_tien_ich_test.dart
       - uses: actions/upload-artifact@v4
         with:
           name: ViettelKV-GiaoDien

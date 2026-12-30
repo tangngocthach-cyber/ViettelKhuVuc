@@ -9,6 +9,11 @@ import '../../models/chat_models.dart';
 import '../../services/chat_service.dart';
 import '../../services/auth_service.dart';
 import 'chon_thanh_vien_screen.dart';
+import 'chat_calls.dart';
+import 'chat_detail_screen.dart';
+import 'chat_media_screen.dart';
+import 'chat_search_screen.dart';
+import 'chon_nen_chat_screen.dart';
 
 /// Màn Quản lý nhóm - xem danh sách thành viên kèm vai trò, thêm/xóa thành
 /// viên, bổ nhiệm/gỡ Phó nhóm, chuyển ngôi Trưởng nhóm, đổi tên/ảnh nhóm, rời
@@ -159,22 +164,184 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
     }
   }
 
+  /// Cuộc trò chuyện riêng ĐÃ CÓ với thành viên này. So tên trước rồi xác nhận
+  /// bằng mã khách hàng để không mở nhầm người trùng tên.
+  Future<ChatConversation?> _timChatRieng(ChatGroupMember tv) async {
+    try {
+      final ds = await ChatService.getConversations();
+      for (final c in ds) {
+        if (c.loai != 'ca_nhan' || c.ten.trim() != tv.name.trim()) continue;
+        final thanhVien = await ChatService.layThanhVienNhom(c.id);
+        if (thanhVien.any((m) => m.customerId == tv.customerId)) return c;
+      }
+    } catch (_) {
+      // Mất mạng: thẻ vẫn hiện, chỉ không có nút nhắn riêng.
+    }
+    return null;
+  }
+
+  Future<void> _goi(int conversationId, String mode) async {
+    final ok = await moCuocGoi(conversationId, mode, ChatService.callRequest);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.'),
+        ),
+      );
+    }
+  }
+
+  Widget _nutNhanh(IconData icon, String nhan, VoidCallback onTap) => InkWell(
+    borderRadius: BorderRadius.circular(14),
+    onTap: onTap,
+    child: SizedBox(
+      width: 76,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: Appearance.of(
+                context,
+              ).accent.withValues(alpha: .13),
+              child: StudioIcon(
+                icon,
+                size: 21,
+                color: Appearance.of(context).accent,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              nhan,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _hanhDongNhom() {
+    final c = widget.conversation;
+    void mo(Widget man) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => man));
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        _nutNhanh(
+          Icons.search_rounded,
+          'Tìm tin nhắn',
+          () => mo(ChatSearchScreen(conversationId: c.id)),
+        ),
+        _nutNhanh(
+          Icons.perm_media_outlined,
+          'Ảnh, tệp',
+          () => mo(ChatMediaScreen(conversationId: c.id)),
+        ),
+        if (canCall(c)) ...[
+          _nutNhanh(Icons.call_rounded, 'Gọi thoại', () => _goi(c.id, 'audio')),
+          _nutNhanh(
+            Icons.videocam_rounded,
+            'Gọi video',
+            () => _goi(c.id, 'video'),
+          ),
+          _nutNhanh(
+            Icons.event_available_rounded,
+            'Hẹn họp',
+            () => _goi(c.id, 'schedule'),
+          ),
+        ],
+        _nutNhanh(
+          Icons.wallpaper_rounded,
+          'Đổi hình nền',
+          () => mo(ChonNenChatScreen(conversationId: c.id)),
+        ),
+      ],
+    );
+  }
+
+  Widget _dauTheThanhVien(ChatGroupMember tv) => Column(
+    children: [
+      CircleAvatar(
+        radius: 34,
+        backgroundColor: Appearance.of(context).primary,
+        child: Text(
+          tv.name.trim().isEmpty
+              ? '?'
+              : tv.name.trim().split(RegExp(r'\s+')).last.characters.first
+                    .toUpperCase(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tv.name,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+      ),
+      Text(
+        tv.dangOnline ? '${tv.tenVaiTro} · Đang hoạt động' : tv.tenVaiTro,
+        style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+      ),
+    ],
+  );
+
   void _moTuyChonThanhVien(ChatGroupMember tv) {
     if (tv.customerId == _idCuaToi)
       return; // không tự thao tác với chính mình qua menu này
+    final chatRieng = _timChatRieng(tv);
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder:
           (_) => SafeArea(
-            child: Wrap(
-              children: [
-                ListTile(
-                  leading: const CircleAvatar(child: StudioIcon(Icons.person)),
-                  title: Text(
-                    tv.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Text(tv.tenVaiTro),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                const SizedBox(height: 16),
+                _dauTheThanhVien(tv),
+                FutureBuilder<ChatConversation?>(
+                  future: chatRieng,
+                  builder: (sheet, snap) {
+                    final c = snap.data;
+                    if (c == null) return const SizedBox(height: 12);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 4,
+                        children: [
+                          _nutNhanh(Icons.chat_bubble_outline_rounded, 'Nhắn tin', () {
+                            Navigator.pop(sheet);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ChatDetailScreen(conversation: c),
+                              ),
+                            );
+                          }),
+                          _nutNhanh(Icons.call_rounded, 'Gọi thoại', () {
+                            Navigator.pop(sheet);
+                            _goi(c.id, 'audio');
+                          }),
+                          _nutNhanh(Icons.videocam_rounded, 'Gọi video', () {
+                            Navigator.pop(sheet);
+                            _goi(c.id, 'video');
+                          }),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const Divider(height: 1),
                 // Đặt/gỡ Phó nhóm - CHỈ Trưởng nhóm (hoặc Quản trị Chat) mới thấy
@@ -244,7 +411,8 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
                       _xoaThanhVien(tv);
                     },
                   ),
-              ],
+                ],
+              ),
             ),
           ),
     );
@@ -493,7 +661,9 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 14),
+                      _hanhDongNhom(),
+                      const SizedBox(height: 14),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -564,7 +734,7 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
                                   )
                                   : null,
                           onTap:
-                              (_toiCoQuyenQuanLy && tv.customerId != _idCuaToi)
+                              tv.customerId != _idCuaToi
                                   ? () => _moTuyChonThanhVien(tv)
                                   : null,
                         ),

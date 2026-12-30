@@ -100,6 +100,24 @@ class CallRoom {
 Future<bool> _openExternal(Uri uri) =>
     launchUrl(uri, mode: LaunchMode.externalApplication);
 
+/// Mở cuộc gọi từ nơi khác ngoài màn chat (thông tin nhóm, thẻ thành viên).
+/// Vẫn xin vé một lần từ máy chủ như thanh gọi. Trả về false nếu không mở được.
+Future<bool> moCuocGoi(
+  int id,
+  String mode,
+  CallRequest request, {
+  Future<bool> Function(Uri) open = _openExternal,
+}) async {
+  try {
+    final data = await request(id, 'ticket');
+    final ticket = data['ticket'];
+    if (data['success'] != true || ticket is! String) return false;
+    return await open(callLink(id, mode, ticket));
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Không khởi động micro hoặc camera trong ứng dụng. Trình duyệt riêng
 /// tiếp tục hỏi người dùng trước khi tạo hoặc tham gia một cuộc gọi.
 class ChatCalls extends StatefulWidget {

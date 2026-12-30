@@ -34,6 +34,8 @@ class MessageBubble extends StatelessWidget {
   final void Function(ChatMessage)? onForward;
   final void Function(ChatMessage)? onXemAiDaXem;
   final void Function(ChatMessage)? onXemAiDaThich;
+  /// Xóa tin khỏi máy này (không ảnh hưởng người khác).
+  final void Function(ChatMessage)? onAn;
   // v3: thẻ Việc (đổi trạng thái), thẻ bài OA (mở trình đọc), người dùng hiện tại
   final Future<void> Function(ChatMessage, int viecId, String trangThai)?
   onCapNhatViec;
@@ -57,6 +59,7 @@ class MessageBubble extends StatelessWidget {
     this.onForward,
     this.onXemAiDaXem,
     this.onXemAiDaThich,
+    this.onAn,
     this.onCapNhatViec,
     this.onMoBaiOa,
     this.userIdHienTai,
@@ -229,6 +232,40 @@ class MessageBubble extends StatelessWidget {
         child: ListView(
           shrinkWrap: true,
           children: [
+            if (_canReact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final e in ChatReactions.emojiTheoLoai.entries)
+                      Semantics(
+                        button: true,
+                        label: 'Bày tỏ cảm xúc ${e.value}',
+                        child: InkResponse(
+                          key: ValueKey('menu-reaction-${e.key}'),
+                          radius: 28,
+                          onTap: () {
+                            Navigator.pop(context);
+                            onReaction!(message, e.key);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: message.reactionCuaToi == e.key
+                                  ? Appearance.of(context)
+                                      .accent
+                                      .withValues(alpha: .18)
+                                  : null,
+                            ),
+                            child: Text(e.value, style: const TextStyle(fontSize: 28)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             if (message.loai == 'text' &&
                 (message.noiDung?.trim().isNotEmpty ?? false))
               ListTile(
@@ -246,18 +283,6 @@ class MessageBubble extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Đã sao chép tin nhắn.')),
                     );
-                },
-              ),
-            if (_canReact)
-              ListTile(
-                leading: StudioIcon(
-                  Icons.emoji_emotions_outlined,
-                  color: Appearance.of(context).accent,
-                ),
-                title: const Text('Bày tỏ cảm xúc'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _hienThanhReactionNhanh(context);
                 },
               ),
             ListTile(
@@ -362,6 +387,18 @@ class MessageBubble extends StatelessWidget {
                     ),
                   );
                   if (xacNhan == true) onRecall?.call(message);
+                },
+              ),
+            if (onAn != null && message.id > 0)
+              ListTile(
+                leading: StudioIcon(
+                  Icons.visibility_off_outlined,
+                  color: Appearance.of(context).accent,
+                ),
+                title: const Text('Xóa ở phía tôi'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onAn!(message);
                 },
               ),
           ],
