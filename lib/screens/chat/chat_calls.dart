@@ -63,6 +63,7 @@ class CallRoom {
     final video = room['mode'] == 'video';
     final time = _num(room['scheduled_at']);
     final now = _num(data['now']);
+    if (scheduled && (time <= 0 || time > 253402271999)) throw const FormatException('Giờ họp không hợp lệ.');
     final ready = !scheduled || (time > 0 && now >= time);
     final host = (room['host_name'] ?? '').toString().trim();
     final topic = (room['title'] ?? '').toString().trim();
@@ -100,6 +101,10 @@ class CallRoom {
 Future<bool> _openExternal(Uri uri) =>
     launchUrl(uri, mode: LaunchMode.externalApplication);
 
+// One handoff at a time for the same conversation, even if two buttons
+// (room banner, toolbar, member card) are tapped in rapid succession.
+final Set<int> _handoffs = {};
+
 /// Mở cuộc gọi từ nơi khác ngoài màn chat (thông tin nhóm, thẻ thành viên).
 /// Vẫn xin vé một lần từ máy chủ như thanh gọi. Trả về false nếu không mở được.
 Future<bool> moCuocGoi(
@@ -108,6 +113,7 @@ Future<bool> moCuocGoi(
   CallRequest request, {
   Future<bool> Function(Uri) open = _openExternal,
 }) async {
+  if (id <= 0 || !const {'audio','video','join','schedule','lobby'}.contains(mode) || !_handoffs.add(id)) return false;
   try {
     final data = await request(id, 'ticket');
     final ticket = data['ticket'];
@@ -115,6 +121,8 @@ Future<bool> moCuocGoi(
     return await open(callLink(id, mode, ticket));
   } catch (_) {
     return false;
+  } finally {
+    _handoffs.remove(id);
   }
 }
 
@@ -175,24 +183,42 @@ class _ChatCallsState extends State<ChatCalls> with WidgetsBindingObserver {
     if (_visible) _check();
   }
 
+  int _generation = 0;
+  @override
+  void didUpdateWidget(covariant ChatCalls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversation.id == _id &&
+        canCall(oldWidget.conversation) == canCall(widget.conversation)) return;
+    _generation++;
+    _refresh?.cancel();
+    _errors = 0;
+    _room = null;
+    _reading = false;
+    _opening = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _check(); });
+  }
+
   Future<void> _check() async {
     if (_reading || !mounted || !_visible || !canCall(widget.conversation))
       return;
     _refresh?.cancel();
     _reading = true;
+    final gen = _generation;
+    final id = _id;
     try {
       if (!_current) return;
-      final room = CallRoom.read(await widget.request(_id, 'status'), _id);
-      if (!_current) return;
+      final room = CallRoom.read(await widget.request(id, 'status'), id);
+      if (!_current || gen != _generation) return;
       _errors = 0;
       if (_room != null || room != null) setState(() => _room = room);
     } catch (_) {
+      if (gen != _generation) return;
       _errors++;
       if (_errors >= 2 && mounted && _room != null)
         setState(() => _room = null);
     } finally {
-      _reading = false;
-      if (mounted && _visible) {
+      if (gen == _generation) _reading = false;
+      if (gen == _generation && mounted && _visible) {
         _refresh = Timer(
           Duration(
             seconds: _errors > 2
@@ -215,20 +241,14 @@ class _ChatCallsState extends State<ChatCalls> with WidgetsBindingObserver {
     }
     FocusScope.of(context).unfocus();
     setState(() => _opening = mode);
-    try {
-      final data = await widget.request(_id, 'ticket');
-      if (!_current || widget.recording) return;
-      final ticket = data['ticket'];
-      if (data['success'] != true || ticket is! String)
-        throw const FormatException();
-      final target = callLink(_id, mode, ticket);
-      if (!await widget.open(target))
-        _notice('Chưa mở được trình duyệt. Hãy thử lại.');
-    } catch (_) {
-      _notice('Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.');
-    } finally {
-      if (mounted) setState(() => _opening = null);
-    }
+    final gen = _generation;
+    final ok = await moCuocGoi(_id, mode, widget.request, open: (target) async {
+      if (!_current || gen != _generation || widget.recording) return false;
+      return widget.open(target);
+    });
+    if (!mounted || gen != _generation) return;
+    setState(() => _opening = null);
+    if (!ok) _notice('Chưa mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.');
   }
 
   void _notice(String message) {
@@ -278,7 +298,7 @@ class _ChatCallsState extends State<ChatCalls> with WidgetsBindingObserver {
     final green = dark ? const Color(0xff83e8c1) : const Color(0xff006c4f);
     final rose = dark ? const Color(0xffffa4bc) : const Color(0xffbd1241);
     return Material(
-      color: colors.surface,
+      color: Color.alphaBlend((room.scheduled ? rose : green).withValues(alpha: .08), colors.surface),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.35,
         child: Padding(
@@ -383,13 +403,18 @@ class _NutGoiTieuDeState extends State<NutGoiTieuDe> {
     }
     FocusScope.of(context).unfocus();
     setState(() => _dangMo = true);
+    final id = widget.conversation.id;
     final ok = await moCuocGoi(
-      widget.conversation.id,
+      id,
       mode,
       widget.request,
-      open: widget.open,
+      open: (uri) async {
+        if (!mounted || id != widget.conversation.id || !canCall(widget.conversation) ||
+            !(ModalRoute.of(context)?.isCurrent ?? true) || (widget.dangGhiAm?.call() ?? false)) return false;
+        return widget.open(uri);
+      },
     );
-    if (!ok) _bao('Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.');
+    if (mounted && id == widget.conversation.id && !ok) _bao('Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.');
     if (mounted) setState(() => _dangMo = false);
   }
 
@@ -415,29 +440,51 @@ class _NutGoiTieuDeState extends State<NutGoiTieuDe> {
         ],
       );
     }
-    PopupMenuItem<String> muc(String mode, IconData icon, String chu) =>
-        PopupMenuItem(
-          key: ValueKey('call-$mode'),
-          value: mode,
-          child: Row(
-            children: [
-              Icon(icon, size: 22),
-              const SizedBox(width: 12),
-              Text(chu),
-            ],
-          ),
-        );
-    return PopupMenuButton<String>(
+    return IconButton(
       key: const ValueKey('goi-nhom'),
       tooltip: 'Gọi và họp nhóm',
-      enabled: !_dangMo,
-      icon: const Icon(Icons.video_call_rounded, color: Colors.white),
-      onSelected: _goi,
-      itemBuilder: (_) => [
-        muc('audio', Icons.call_rounded, 'Gọi thoại'),
-        muc('video', Icons.videocam_rounded, 'Gọi video'),
-        muc('schedule', Icons.event_available_rounded, 'Hẹn họp'),
-      ],
+      onPressed: _dangMo ? null : _choose,
+      icon: _dangMo
+        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+        : const Icon(Icons.video_call_rounded, color: Colors.white, size: 27),
     );
+  }
+
+  Future<void> _choose() async {
+    final c = widget.conversation;
+    final action = await showModalBottomSheet<String>(
+      context: context, useSafeArea: true, isScrollControlled: true, showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (sheet) {
+        final colors = Theme.of(sheet).colorScheme;
+        Widget option(String mode, String label, String hint, IconData icon, Color tint) =>
+          ListTile(
+            key: ValueKey('call-$mode'), contentPadding: const EdgeInsets.symmetric(horizontal: 18,vertical: 3),
+            leading: CircleAvatar(radius: 22, backgroundColor: tint.withValues(alpha: .13), child: Icon(icon,color: tint)),
+            title: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(hint, style: const TextStyle(fontSize: 12)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.pop(sheet, mode),
+          );
+        return SafeArea(top: false,child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20,0,20,10),child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.ten,maxLines: 2,overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 20,fontWeight: FontWeight.w800)),
+                Text('${c.soThanhVien} thành viên', style: TextStyle(color: colors.onSurfaceVariant)),
+              ])),
+            option('audio','Gọi thoại','Chỉ dùng âm thanh',Icons.call_rounded, colors.brightness == Brightness.dark ? const Color(0xff5bd6c3) : const Color(0xff00796b)),
+            option('video','Gọi video','Kiểm tra mic và camera trước khi vào',Icons.videocam_rounded, colors.primary),
+            option('schedule','Hẹn họp','Đặt tên và giờ họp theo giờ Việt Nam',Icons.event_available_rounded,colors.secondary),
+            const Divider(),
+            Padding(padding: const EdgeInsets.fromLTRB(20,10,20,22),child: Text(
+              'Phòng gọi mở trong trình duyệt. Bạn chọn thiết bị và xác nhận tại phòng chờ.',
+              style: TextStyle(color: colors.onSurfaceVariant,fontSize: 12))),
+          ])));
+      },
+    );
+    if (mounted && action != null && c.id == widget.conversation.id && canCall(widget.conversation)) await _goi(action);
   }
 }

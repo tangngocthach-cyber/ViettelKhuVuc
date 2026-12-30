@@ -38,6 +38,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../appearance.dart';
 
 import 'nhom_chat_screen.dart';
+import 'thanh_vien_screen.dart';
 import 'chat_media_screen.dart';
 import 'chon_nen_chat_screen.dart';
 import 'chon_sticker_sheet.dart';
@@ -1966,7 +1967,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   onLuuCloud: widget.conversation.laCloud
                       ? null
                       : (t) => _luuVaoCloud([t]),
-                  onMoCuocGoi: canCall(widget.conversation)
+                  onMoCuocGoi: !_dangGhiAm && !_dangXuLyAm && canCall(widget.conversation)
                       ? (_, mode) =>
                             goiCuoc(context, widget.conversation.id, mode)
                       : null,
@@ -2042,9 +2043,62 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     );
   }
 
+  Future<void> _openMembers() async {
+    if (widget.conversation.loai != 'nhom' || _dangGhiAm || _dangXuLyAm) return;
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => ThanhVienScreen(conversation: widget.conversation)));
+    if (mounted) await _lamMoiTieuDe();
+  }
+
+  Widget _shortcuts() {
+    final actions = <(IconData, String, VoidCallback)>[
+      (Icons.image_outlined, 'Chọn ảnh', () => _chonAnh(ImageSource.gallery)),
+      (Icons.attach_file_rounded, 'Chọn tệp', _chonFile),
+      (Icons.emoji_emotions_outlined, 'Chọn nhãn dán', _moGuiSticker),
+      (Icons.poll_outlined, 'Tạo bình chọn', _moDialogTaoBinhChon),
+      (Icons.alarm_add_rounded, 'Tạo nhắc hẹn', _moDialogTaoNhacHen),
+      if (Platform.isAndroid || Platform.isIOS)
+        (Icons.photo_camera_outlined, 'Chụp ảnh', () => _chonAnh(ImageSource.camera)),
+    ];
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(children: [
+        for (final (icon, label, onTap) in actions)
+          IconButton(tooltip: label, icon: Icon(icon, size: 21),
+            color: context.mauChuPhu, onPressed: _dangXuLyAm ? null : onTap),
+      ]));
+  }
+
+  Widget _toolsPanel() {
+    final group = widget.conversation.loai == 'nhom';
+    return Material(color: context.mauNenThe, child: SafeArea(top: false, child: SizedBox(width: 272, child:
+      ListView(padding: const EdgeInsets.symmetric(vertical: 20,horizontal: 10),children: [
+        Center(child: AnhDaiDien(ten: _ten, url: _anhNguoiKia ?? _anh, banKinh: 36,
+          bieuTuong: group && (_anh ?? '').isEmpty ? Icons.groups_rounded : null)),
+        const SizedBox(height: 10),
+        Text(_ten, maxLines: 2,overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 18,fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        DongChucNang(icon: Icons.search_rounded,nhan: 'Tìm trong cuộc trò chuyện', onTap: _moTimKiem),
+        DongChucNang(icon: Icons.push_pin_outlined,nhan: 'Tin ghim', onTap: _hienTinDaGhim),
+        DongChucNang(icon: Icons.perm_media_outlined,nhan: 'Ảnh và tài liệu',onTap: _moTep),
+        DongChucNang(icon: Icons.wallpaper_outlined,nhan: 'Hình nền',onTap: _moChonNenChat),
+        if (group) ...[
+          const Divider(height: 26),
+          DongChucNang(icon: Icons.groups_outlined, nhan: 'Thành viên',onTap: _openMembers),
+          for (final tv in _thanhVienNhom.take(6))
+            ListTile(leading: AnhDaiDien(ten: tv.name,url: tv.avatarUrl,online: tv.dangOnline,banKinh: 17),
+              title: Text('${tv.name} · ${tv.tenVaiTro}',overflow: TextOverflow.ellipsis,maxLines: 1),
+              subtitle: Text(tv.dangOnline ? 'Đang hoạt động' : 'Xem thông tin'),onTap: '${tv.customerId}' == _userIdHienTai ? null :
+                () => moTheNguoi(context,id: tv.customerId,ten: tv.name,anh: tv.avatarUrl,phuDe: tv.tenVaiTro)),
+        ],
+      ]))));
+  }
+
   @override
   Widget build(BuildContext context) {
     final rong = MediaQuery.sizeOf(context).width >= 720;
+    final panel = MediaQuery.sizeOf(context).width >= 960 && _coTrangThongTin &&
+        !_dangTaiBanDau && !_loiTaiBanDau && _dangChon == null && !_dangGhiAm && !_dangXuLyAm;
     return PopScope(
       canPop: _dangChon == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -2079,7 +2133,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                 style: const TextStyle(fontSize: 17, color: Colors.white),
               )
             : InkWell(
-          onTap: _coTrangThongTin ? _moThongTin : null,
+          onTap: _coTrangThongTin && !_dangGhiAm && !_dangXuLyAm ? _moThongTin : null,
           child: Row(
             children: [
               if (widget.conversation.laTroLy)
@@ -2108,6 +2162,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   children: [
                     Text(
                       _ten,
+                      maxLines: 1,
                       style: const TextStyle(
                         fontFamily: 'Roboto',
                         fontSize: 16,
@@ -2153,7 +2208,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                     else if (widget.conversation.loai != 'nhom' &&
                         _nguoiKiaDangOnline)
                       const Text(
-                        'Đang hoạt động',
+                        'Đang hoạt động',maxLines: 1,overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11.5, color: Colors.white70),
                       )
                     else if (widget.conversation.loai == 'nhom')
@@ -2212,11 +2267,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               request: ChatService.callRequest,
               dangGhiAm: () => _dangGhiAm || _dangXuLyAm,
             ),
+          if (widget.conversation.loai == 'nhom' && _coTrangThongTin && MediaQuery.sizeOf(context).width >= 388)
+            IconButton(tooltip: 'Mở thành viên nhóm',onPressed: _dangGhiAm || _dangXuLyAm ? null : _openMembers,
+              icon: const Icon(Icons.group_outlined)),
           if (_coTrangThongTin)
             IconButton(
               icon: const Icon(Icons.info_outline_rounded),
               tooltip: 'Thông tin cuộc trò chuyện',
-              onPressed: _moThongTin,
+              onPressed: _dangGhiAm || _dangXuLyAm ? null : _moThongTin,
             )
           else ...[
             IconButton(
@@ -2228,7 +2286,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           ],
         ],
       ),
-      body: Stack(
+      body: Row(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+        Expanded(child: Stack(
         fit: StackFit.expand,
         children: [
           ChatWallpaper(
@@ -2291,6 +2350,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                                         valueListenable: _tinNhanCtrl,
                                         builder: (_, __, ___) => _thanhGoiYAi(),
                                       ),
+                                    if (!compact && !_hienEmoji && _dangChon == null && !_dangGhiAm &&
+                                        !_loiTaiBanDau && !_dangTaiBanDau && !widget.conversation.laTroLy &&
+                                        !widget.conversation.laHopThuOa && size.maxHeight > 426)
+                                      _shortcuts(),
                                     if (_dangChon != null)
                                       _thanhChonNhieu()
                                     else if (_dangGhiAm)
@@ -2391,7 +2454,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               ),
             ),
         ],
-      ),
+      )),
+      if (panel) ...[const VerticalDivider(width: 1), _toolsPanel()],
+      ]),
       ),
     );
   }

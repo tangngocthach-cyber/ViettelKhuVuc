@@ -33,6 +33,7 @@ class NhomChatScreen extends StatefulWidget {
 class _NhomChatScreenState extends State<NhomChatScreen> {
   List<ChatGroupMember> _thanhVien = [];
   bool _dangTai = true;
+  bool _adding = false;
   int _idCuaToi = 0;
   bool _quanTriChat = false;
   bool _coThayDoi = false;
@@ -62,7 +63,7 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
   bool get _truongNhom => _toi?.laTruongNhom ?? false;
   bool get _quanLy =>
       _laNhom &&
-      (_quanTriChat || _truongNhom || (_toi?.laPhoNhom ?? false));
+      _toi != null && (_quanTriChat || _truongNhom || (_toi?.laPhoNhom ?? false));
 
   @override
   void initState() {
@@ -71,11 +72,15 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
   }
 
   Future<void> _khoiTao() async {
+    try {
     final nguoi = await AuthService.getCurrentUser();
     _idCuaToi = int.tryParse(nguoi['id'] ?? '0') ?? 0;
     _quanTriChat = await AuthService.isChatAdmin();
     _mayNay = await ChatMayNay.mo();
     if (mounted) await Future.wait([_taiThanhVien(), _taiTuyChon()]);
+    } catch (_) {
+      if (mounted) setState(() => _dangTai = false);
+    }
   }
 
   Future<void> _taiThanhVien() async {
@@ -100,6 +105,9 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => man));
 
   Future<void> _themThanhVien() async {
+    if (!_quanLy || _adding) return;
+    setState(() => _adding = true);
+    try {
     final chon = await Navigator.push<List<ChatLienHe>>(
       context,
       MaterialPageRoute(
@@ -109,16 +117,27 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
         ),
       ),
     );
-    if (chon == null || chon.isEmpty) return;
+    if (chon == null || chon.isEmpty || !mounted) return;
+    if (!await hoiLai(context, tieuDe: 'Thêm ${chon.length} thành viên?',
+        noiDung: 'Nhóm $_ten • ${chon.take(4).map((m) => m.name).join(", ")}${chon.length > 4 ? "…" : ""}', dongY: 'Thêm')) return;
+    if (!mounted || !_quanLy) return;
     final loi = await ChatService.themThanhVien(
       conversationId: _c.id,
       thanhVien: chon.map((e) => e.id).toList(),
     );
     if (!mounted) return;
-    baoChat(context, loi ?? 'Đã thêm ${chon.length} thành viên.');
+    baoChat(context, loi ?? 'Đã cập nhật thành viên.');
     if (loi == null) {
       _coThayDoi = true;
       await _taiThanhVien();
+    }
+    } catch (_) {
+      if (mounted) {
+        baoChat(context, 'Chưa xác nhận được kết quả thêm người.');
+        await _taiThanhVien();
+      }
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
   }
 
@@ -201,6 +220,8 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
   }
 
   Future<void> _linkVaQr({bool doi = false}) async {
+    if (doi && !await hoiLai(context,tieuDe: 'Thay mã mời?',noiDung: 'Mã cũ sẽ ngừng hoạt động. Hãy chia sẻ mã mới cho người cần tham gia.',dongY: 'Đổi mã')) return;
+    if (!mounted) return;
     try {
       var ma = _tuyChon?.ma;
       if (_quanLy && (ma == null || doi)) {
@@ -238,6 +259,7 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
   }
 
   Future<void> _tatMaNhom() async {
+    if (!await hoiLai(context, tieuDe: 'Tắt mã mời?',noiDung: 'Link và mã QR hiện tại sẽ ngừng hoạt động.', dongY: 'Tắt')) return;
     try {
       await ChatService.datMaNhom(_c.id, bat: false);
       await _taiTuyChon();
@@ -406,7 +428,7 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
         const SizedBox(height: 2),
         Text(
           _laNhom
-              ? 'Có ${_thanhVien.length} thành viên'
+              ? (_thanhVien.isEmpty ? 'Chưa tải được danh sách' : '${_thanhVien.length} thành viên · ${_thanhVien.where((m) => m.dangOnline).length} đang hoạt động')
               : (kia?.dangOnline ?? false)
               ? 'Đang hoạt động'
               : 'Trò chuyện riêng',
@@ -478,11 +500,23 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
           child: _dangTai
               ? const Center(child: CircularProgressIndicator())
               : ListView(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.symmetric(vertical: 14,horizontal: ((MediaQuery.sizeOf(context).width - 720)/2).clamp(14, 1000).toDouble()),
                   children: [
-                    _dauTrang(),
-                    const SizedBox(height: 12),
-                    _nutGoi(),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(10,20,10,12),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                          colors: [Color.alphaBlend(Appearance.of(context).accent.withValues(alpha: .09), context.mauNenThe),context.mauNenThe]),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Column(children: [
+                        _dauTrang(),
+                        const SizedBox(height: 10),
+                        _nutGoi(),
+                        if (_laNhom && _thanhVien.isEmpty) TextButton.icon(onPressed: _khoiTao, icon: const Icon(Icons.refresh_rounded),label: const Text('Tải lại thành viên')),
+                      ]),
+                    ),
+                    if (_adding) const LinearProgressIndicator(),
                     const SizedBox(height: 12),
                     TheKhoi(
                       children: [
@@ -530,6 +564,9 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
                             onTap: _linkVaQr,
                           ),
                           if (_quanLy && t.choThamGia)
+                            DongChucNang(icon: Icons.autorenew_rounded, nhan: 'Đổi mã mời nhóm',
+                              onTap: () => _linkVaQr(doi: true)),
+                          if (_quanLy && t.choThamGia)
                             DongChucNang(
                               icon: Icons.link_off_rounded,
                               nhan: 'Tắt mời bằng mã QR',
@@ -553,7 +590,7 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
                             nhan: 'Xem thành viên (${_thanhVien.length})',
                             onTap: _xemThanhVien,
                           ),
-                          DongChucNang(
+                          if (_thanhVien.isNotEmpty) DongChucNang(
                             icon: Icons.copy_all_rounded,
                             nhan: 'Sao chép nhóm',
                             onTap: _saoChepNhom,
@@ -600,7 +637,7 @@ class _NhomChatScreenState extends State<NhomChatScreen> {
                             nguyHiem: true,
                             onTap: _roiNhom,
                           ),
-                          if (_truongNhom || _quanTriChat)
+                          if (_toi != null && (_truongNhom || _quanTriChat))
                             DongChucNang(
                               icon: Icons.delete_forever,
                               nhan: 'Giải tán nhóm',

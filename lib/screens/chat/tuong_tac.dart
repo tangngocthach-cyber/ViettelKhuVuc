@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 
 import '../../appearance.dart';
@@ -27,9 +28,10 @@ class NutTron extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Column(
             children: [
-              CircleAvatar(
-                radius: 25,
-                backgroundColor: mau.withValues(alpha: .13),
+              Container(
+                height: 48, width: 48, alignment: Alignment.center,
+                decoration: BoxDecoration(color: mau.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(16), border: Border.all(color: mau.withValues(alpha:.11))),
                 child: StudioIcon(icon, size: 23, color: mau),
               ),
               const SizedBox(height: 7),
@@ -207,7 +209,12 @@ class _HopNhapState extends State<_HopNhap> {
 }
 
 Future<void> goiCuoc(BuildContext context, int conversationId, String mode) async {
-  final ok = await moCuocGoi(conversationId, mode, ChatService.callRequest);
+  final route = ModalRoute.of(context);
+  final ok = await moCuocGoi(conversationId, mode, ChatService.callRequest,
+    open: (uri) async {
+      if (!context.mounted || !(route?.isCurrent ?? true)) return false;
+      return launchUrl(uri, mode: LaunchMode.externalApplication);
+    });
   if (!ok && context.mounted) {
     baoChat(context, 'Không mở được cuộc gọi. Kiểm tra kết nối rồi thử lại.');
   }
@@ -498,9 +505,13 @@ class _TheNguoiState extends State<_TheNguoi> {
             ],
           ),
           const SizedBox(height: 10),
+          TheKhoi(children: _dongBanBe()),
+          if (widget.quanTri.isNotEmpty) ...[
+            const Align(alignment: Alignment.centerLeft,child: Padding(padding: EdgeInsets.fromLTRB(14,0,12,8),
+              child: Text('Quản lý thành viên',style: TextStyle(fontWeight: FontWeight.w800,fontSize: 14)))),
+          ],
           TheKhoi(
             children: [
-              ..._dongBanBe(),
               for (final v in widget.quanTri)
                 DongChucNang(
                   icon: v.icon,

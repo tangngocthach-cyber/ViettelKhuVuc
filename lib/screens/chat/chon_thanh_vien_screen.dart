@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import '../../appearance.dart';
 import '../../models/chat_models.dart';
 import '../../services/chat_service.dart';
-import '../../theme.dart';
+import 'chat_workspace.dart';
+import 'chat_timeline.dart';
 import '../../widgets/anh_dai_dien.dart';
 
 /// Màn chọn nhiều thành viên từ danh sách nhân viên - dùng chung cho "Tạo
@@ -30,14 +31,12 @@ class _ChonThanhVienScreenState extends State<ChonThanhVienScreen> {
   final Set<int> _daChon = {};
   final _oTimKiemCtrl = TextEditingController();
   String _tuKhoa = '';
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
     _taiDanhSach();
-    _oTimKiemCtrl.addListener(
-      () => setState(() => _tuKhoa = _oTimKiemCtrl.text.trim().toLowerCase()),
-    );
   }
 
   @override
@@ -47,27 +46,27 @@ class _ChonThanhVienScreenState extends State<ChonThanhVienScreen> {
   }
 
   Future<void> _taiDanhSach() async {
-    final ds = await ChatService.layDanhSachLienHe();
-    if (!mounted) return;
-    setState(() {
-      _tatCa = ds.where((lh) => !widget.idDaCo.contains(lh.id)).toList();
-      _dangTai = false;
-    });
-  }
-
-  List<ChatLienHe> get _dsHienThi {
-    if (_tuKhoa.isEmpty) return _tatCa;
-    return _tatCa
-        .where(
-          (lh) =>
-              lh.name.toLowerCase().contains(_tuKhoa) ||
-              lh.email.toLowerCase().contains(_tuKhoa),
-        )
-        .toList();
+    setState(() { _dangTai = true; _failed = false; });
+    try {
+      final ds = await ChatService.layDanhSachLienHe(baoLoi: true);
+      if (!mounted) return;
+      final seen = {...widget.idDaCo};
+      setState(() {
+        _tatCa = ds.where((e) => e.id > 0 && seen.add(e.id)).toList();
+        _daChon.retainAll(_tatCa.map((e) => e.id));
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _dangTai = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final results = _tatCa.where((e) => _tuKhoa.isEmpty ||
+      chatSearchKey('${e.name} ${e.email}').contains(_tuKhoa)).toList();
+    final selected = _tatCa.where((e) => _daChon.contains(e.id)).toList();
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: const StudioBackdrop(
@@ -103,37 +102,35 @@ class _ChonThanhVienScreenState extends State<ChonThanhVienScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: TextField(
-              controller: _oTimKiemCtrl,
-              decoration: InputDecoration(
-                hintText: 'Tìm theo tên, email...',
-                prefixIcon: const StudioIcon(Icons.search, size: 20),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: context.mauNenO,
-              ),
-            ),
+            child: ChatSearchBox(controller: _oTimKiemCtrl, hint: 'Tìm tên hoặc email',
+              onChanged: (v) => setState(() => _tuKhoa = chatSearchKey(v))),
           ),
+          if (selected.isNotEmpty && MediaQuery.viewInsetsOf(context).bottom == 0)
+            SizedBox(height: 54, child: ListView.separated(
+              scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12),
+              itemCount: selected.length, separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (_, i) => InputChip(
+                label: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150),
+                  child: Text(selected[i].name, overflow: TextOverflow.ellipsis)),
+                onDeleted: () => setState(() => _daChon.remove(selected[i].id))))),
           Expanded(
             child:
                 _dangTai
                     ? const Center(child: CircularProgressIndicator())
-                    : _dsHienThi.isEmpty
+                    : _failed
+                    ? Center(child: TextButton.icon(icon: const Icon(Icons.refresh), onPressed: _taiDanhSach,
+                        label: const Text('Không tải được danh bạ. Thử lại')))
+                    : results.isEmpty
                     ? Center(
                       child: Text(
-                        'Không có ai để chọn.',
+                        _tuKhoa.isEmpty ? 'Không còn liên hệ để thêm.' : 'Không có kết quả phù hợp.',
                         style: TextStyle(color: Colors.grey.shade600),
                       ),
                     )
                     : ListView.builder(
-                      itemCount: _dsHienThi.length,
+                      itemCount: results.length,
                       itemBuilder: (context, i) {
-                        final lh = _dsHienThi[i];
+                        final lh = results[i];
                         final dangChon = _daChon.contains(lh.id);
                         return CheckboxListTile(
                           value: dangChon,
@@ -144,9 +141,9 @@ class _ChonThanhVienScreenState extends State<ChonThanhVienScreen> {
                                         ? _daChon.remove(lh.id)
                                         : _daChon.add(lh.id),
                               ),
-                          title: Text(lh.name),
+                          title: Text(lh.name,maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
-                            lh.email,
+                            lh.email, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12),
                           ),
                           secondary: AnhDaiDien(

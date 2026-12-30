@@ -690,7 +690,7 @@ class ChatService {
   }
 
   /// Danh sách toàn bộ nhân viên - dùng cho màn chọn thành viên khi tạo/thêm vào nhóm.
-  static Future<List<ChatLienHe>> layDanhSachLienHe() async {
+  static Future<List<ChatLienHe>> layDanhSachLienHe({bool baoLoi = false}) async {
     try {
       final res = await _client
           .get(
@@ -699,9 +699,10 @@ class ChatService {
           )
           .timeout(const Duration(seconds: 15));
       final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (data['success'] != true) return [];
+      if (data['success'] != true) throw StateError('Chưa nhận được danh bạ.');
       return (data['data'] as List).map((e) => ChatLienHe.fromJson(e)).toList();
     } catch (e) {
+      if (baoLoi) rethrow;
       return [];
     }
   }

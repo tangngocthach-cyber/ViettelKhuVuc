@@ -41,7 +41,7 @@ class ChatComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Appearance.of(context).radius),
+      borderRadius: BorderRadius.circular(23),
       borderSide: BorderSide.none,
     );
     void submit() {
@@ -65,7 +65,7 @@ class ChatComposer extends StatelessWidget {
               tooltip: 'Đính kèm và nhãn dán',
               onPressed: busy ? null : onAdd,
               icon: const StudioIcon(
-                Icons.add_circle_outline_rounded,
+                Icons.add_circle_rounded,
                 size: 27,
               ),
               color: Appearance.of(context).accent,
@@ -85,6 +85,8 @@ class ChatComposer extends StatelessWidget {
                   color: context.mauChuChinh,
                 ),
                 onChanged: onChanged,
+                scrollPadding: const EdgeInsets.only(bottom: 12),
+                cursorColor: Appearance.of(context).accent,
                 onTap: onTap,
                 decoration: InputDecoration(
                   hintText: hint,
@@ -160,7 +162,7 @@ class ChatComposer extends StatelessWidget {
                       foregroundColor: Colors.white,
                     ),
                     onPressed: submit,
-                    icon: const StudioIcon(Icons.arrow_upward_rounded),
+                    icon: const StudioIcon(Icons.send_rounded),
                   ),
                 );
               },

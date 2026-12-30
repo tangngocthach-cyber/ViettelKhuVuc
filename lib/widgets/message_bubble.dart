@@ -821,7 +821,7 @@ class MessageBubble extends StatelessWidget {
 
   Widget _noiDungBongBong(BuildContext context) {
     final appearance = Appearance.of(context);
-    final radius = Radius.circular(appearance.radius);
+    final radius = Radius.circular(appearance.radius.clamp(14.0, 23.0).toDouble());
     final bo = BorderRadius.only(
       topLeft: radius,
       topRight: radius,
@@ -1007,7 +1007,7 @@ class MessageBubble extends StatelessWidget {
             ? LinearGradient(
                 colors: [
                   mauNen,
-                  Color.lerp(mauNen, appearance.colors.first, .44)!,
+                  Color.lerp(mauNen, const Color(0xff241431), .14)!,
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -1045,17 +1045,19 @@ class MessageBubble extends StatelessWidget {
     final chuaDenGio =
         hen && DateTime.now().millisecondsSinceEpoch < gio * 1000;
     // Lời mời còn mới hoặc lịch họp đã đến giờ thì "Tham gia"; cũ thì gọi lại.
-    final conMoi = DateTime.now().difference(message.createdAt).inMinutes < 60;
+    final age = DateTime.now().difference(message.createdAt);
+    final conMoi = !age.isNegative && age.inMinutes < 60;
+    final recentMeeting = hen && DateTime.now().millisecondsSinceEpoch - gio*1000 < const Duration(hours: 4).inMilliseconds;
     final mode = chuaDenGio
         ? 'lobby'
-        : hen || conMoi
+        : recentMeeting || conMoi
         ? 'join'
         : video
         ? 'video'
         : 'audio';
     final nhan = chuaDenGio
         ? 'Xem lịch'
-        : hen || conMoi
+        : recentMeeting || conMoi
         ? 'Tham gia'
         : 'Gọi lại';
     var tieuDe = dong.isEmpty
@@ -1064,7 +1066,7 @@ class MessageBubble extends StatelessWidget {
     if (tieuDe.isEmpty) tieuDe = 'Cuộc gọi';
     final accent = Appearance.of(context).accent;
     return Container(
-      width: 232,
+      width: 260,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: context.mauNenThe,

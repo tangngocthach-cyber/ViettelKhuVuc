@@ -38,7 +38,7 @@ class _TaoNhomChatScreenState extends State<TaoNhomChatScreen> {
             ),
       ),
     );
-    if (ket == null) return;
+    if (ket == null || !mounted) return;
     setState(() => _thanhVienDaChon.addAll(ket));
   }
 
@@ -58,10 +58,19 @@ class _TaoNhomChatScreenState extends State<TaoNhomChatScreen> {
       return;
     }
     setState(() => _dangTao = true);
-    final convId = await ChatService.taoNhom(
+    int? convId;
+    try {
+      convId = await ChatService.taoNhom(
       tenNhom: ten,
       thanhVien: _thanhVienDaChon.map((e) => e.id).toList(),
     );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _dangTao = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chưa xác nhận được. Kiểm tra danh sách nhóm trước khi thử lại.')));
+      }
+      return;
+    }
     if (!mounted) return;
     if (convId != null) {
       Navigator.pop(context, convId);
@@ -89,6 +98,8 @@ class _TaoNhomChatScreenState extends State<TaoNhomChatScreen> {
           TextField(
             controller: _tenNhomCtrl,
             autofocus: true,
+            enabled: !_dangTao,
+            textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Tên nhóm',
               hintText: 'VD: Nhóm CNKD Vĩnh Hưng',
@@ -96,15 +107,15 @@ class _TaoNhomChatScreenState extends State<TaoNhomChatScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
                 'Thành viên (${_thanhVienDaChon.length})',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               TextButton.icon(
-                onPressed: _chonThanhVien,
+                onPressed: _dangTao ? null : _chonThanhVien,
                 icon: const StudioIcon(Icons.person_add, size: 18),
                 label: const Text('Chọn'),
               ),
@@ -129,8 +140,8 @@ class _TaoNhomChatScreenState extends State<TaoNhomChatScreen> {
                   _thanhVienDaChon
                       .map(
                         (lh) => Chip(
-                          label: Text(lh.name),
-                          onDeleted:
+                          label: Text(lh.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onDeleted: _dangTao ? null :
                               () => setState(() => _thanhVienDaChon.remove(lh)),
                         ),
                       )
