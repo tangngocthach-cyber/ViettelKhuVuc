@@ -31,49 +31,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-dejavu-core poppler-utils
-          python -m pip install reportlab==4.4.10
+          python -m pip install --retries 2 reportlab==4.4.10 pypdf==5.4.0
           python docs/vkv/build.py output
           cd output
           sha256sum *.pdf so-tay.json > so-tay.sha256
           sha256sum --check so-tay.sha256
+          jq -r '.app, (.books | to_entries[] | [.key,.value.version,.value.pages]|@tsv)' so-tay.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: Sach-Viettel-Khu-Vuc
-          path: output/
+          name: Phien-ban-sach
+          path: |
+            output/so-tay.json
+            output/so-tay.sha256
           if-no-files-found: error
-  publish:
-    needs: build
-    if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    timeout-minutes: 8
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Sach-Viettel-Khu-Vuc
-          path: docs
-      - name: Đối chiếu mã phiên bản và lưu cùng bản phát hành
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          REV: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          cd docs
-          sha256sum -c so-tay.sha256
-          ver=$(jq -er '.app' so-tay.json)
-          [[ $ver =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
-          tag="v${ver%+*}-build${ver#*+}"
-          [[ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" == "$REV" ]]
-          files=(viettel-khu-vuc.pdf android-thach.pdf thachlink-pro.pdf thachmedia-pro.pdf studio-chinh-anh.pdf studio-chuyen-doi.pdf so-tay.sha256 so-tay.json)
-          gh release upload "$tag" "${files[@]}" --clobber
-          gh release download "$tag" -p '*.pdf' -p 'so-tay.json' -D ../verify
-          (cd ../verify; sha256sum -c ../docs/so-tay.sha256)
-          [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$REV" ]]
-          gh release view app-moi-nhat --json body --jq .body | grep -F "$REV"
-          gh release upload app-moi-nhat "${files[@]}" --clobber
-          gh release download app-moi-nhat -p '*.pdf' -p 'so-tay.json' -D ../alias
-          (cd ../alias; sha256sum -c ../docs/so-tay.sha256)

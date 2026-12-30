@@ -66,7 +66,8 @@ for num,(slug,(title,ver,sub,chaps)) in enumerate(books.items(),1):
    assert t(61,top+41,body,10.4,ink,'r',470,14)<top+86,(slug,i,body)
   footer(i+2)
  c.save()
- rendered=subprocess.check_output(['pdftotext',str(f),'-']).decode()
+ from pypdf import PdfReader
+ rendered=''.join(page.extract_text()+'\f' for page in PdfReader(str(f)).pages)
  assert rendered.count('\f')==len(chaps)+1
  assert all(' '.join(ch[0].split()) in ' '.join(rendered.split()) for ch in chaps)
  manifest['books'][slug]={'version':ver,'sha256':hashlib.sha256(f.read_bytes()).hexdigest(),'pages':len(chaps)+1}
