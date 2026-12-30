@@ -179,6 +179,7 @@ enum IconCollection {
     required double size,
     required bool dark,
     IconPack? glyph,
+    double glyphScale = 1,
   }) {
     final base = _base(icon);
     final fg = switch (this) {
@@ -203,7 +204,7 @@ enum IconCollection {
           child: Icon(
             studioGlyph(icon, glyph ?? pack),
             color: fg,
-            size: size * factor,
+            size: size * (factor * glyphScale).clamp(0, .82),
             applyTextScaling: false,
           ),
         ),

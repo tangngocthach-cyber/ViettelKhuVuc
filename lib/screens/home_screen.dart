@@ -433,7 +433,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     iconTheme: WidgetStateProperty.resolveWith(
                       (s) => IconThemeData(
-                        size: 27,
+                        size: (27 * a.iconScale).clamp(0, 31).toDouble(),
                         color: s.contains(WidgetState.selected)
                             ? Colors.white
                             : scheme.onSurfaceVariant,

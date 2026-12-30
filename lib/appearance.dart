@@ -21,6 +21,31 @@ enum IconTile {
   final String label;
 }
 
+/// Giới hạn ba thanh kéo cỡ chữ, biểu tượng, khung. 1.0 là mặc định.
+const coChuMin = .85, coChuMax = 1.30;
+const coBieuTuongMin = .80, coBieuTuongMax = 1.40;
+const coKhungMin = .85, coKhungMax = 1.30;
+
+double _co(dynamic v, double min, double max) =>
+    v is num && v.isFinite ? v.clamp(min, max).toDouble() : 1;
+
+/// Nhân thêm hệ số của người dùng lên cỡ chữ của thiết bị.
+class CoChuTheoYeuCau extends TextScaler {
+  const CoChuTheoYeuCau(this.goc, this.heSo);
+  final TextScaler goc;
+  final double heSo;
+  @override
+  double scale(double fontSize) => goc.scale(fontSize) * heSo;
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => goc.textScaleFactor * heSo;
+  @override
+  bool operator ==(Object other) =>
+      other is CoChuTheoYeuCau && other.goc == goc && other.heSo == heSo;
+  @override
+  int get hashCode => Object.hash(goc, heSo);
+}
+
 enum Scene {
   silk(
     'Lụa đỏ',
@@ -179,6 +204,9 @@ class Appearance extends ThemeExtension<Appearance> {
     this.colorValue,
     this.motion = true,
     this.dark = false,
+    this.textScale = 1,
+    this.iconScale = 1,
+    this.tileScale = 1,
   });
   factory Appearance.preset(Scene scene, {bool motion = true}) => Appearance(
     scene: scene,
@@ -198,6 +226,8 @@ class Appearance extends ThemeExtension<Appearance> {
   final double radius;
   final int? colorValue;
   final bool motion, dark;
+  final double textScale, iconScale, tileScale;
+  bool get coRieng => textScale != 1 || iconScale != 1 || tileScale != 1;
   String get name => scene.label;
   String get wallpaperId => scene.wallpaper;
   Color get seed => Color(colorValue ?? scene.seed);
@@ -206,7 +236,8 @@ class Appearance extends ThemeExtension<Appearance> {
       collection != IconCollection.classic ||
       icons != scene.iconPack ||
       tile != scene.tile ||
-      radius != scene.radius;
+      radius != scene.radius ||
+      coRieng;
   static Appearance of(BuildContext context) {
     final theme = Theme.of(context);
     return theme.extension<Appearance>() ??
@@ -258,6 +289,9 @@ class Appearance extends ThemeExtension<Appearance> {
     bool clearColor = false,
     bool? motion,
     bool? dark,
+    double? textScale,
+    double? iconScale,
+    double? tileScale,
   }) => Appearance(
     scene: scene ?? this.scene,
     icons: icons ?? this.icons,
@@ -267,6 +301,9 @@ class Appearance extends ThemeExtension<Appearance> {
     colorValue: clearColor ? null : (colorValue ?? this.colorValue),
     motion: motion ?? this.motion,
     dark: dark ?? this.dark,
+    textScale: textScale ?? this.textScale,
+    iconScale: iconScale ?? this.iconScale,
+    tileScale: tileScale ?? this.tileScale,
   );
   @override
   Appearance lerp(covariant Appearance? other, double t) =>
@@ -281,7 +318,10 @@ class Appearance extends ThemeExtension<Appearance> {
       radius == other.radius &&
       colorValue == other.colorValue &&
       motion == other.motion &&
-      dark == other.dark;
+      dark == other.dark &&
+      textScale == other.textScale &&
+      iconScale == other.iconScale &&
+      tileScale == other.tileScale;
   @override
   int get hashCode => Object.hash(
     scene,
@@ -292,6 +332,9 @@ class Appearance extends ThemeExtension<Appearance> {
     motion,
     dark,
     collection,
+    textScale,
+    iconScale,
+    tileScale,
   );
   Map<String, Object?> toMap() => {
     'scene': scene.name,
@@ -301,6 +344,9 @@ class Appearance extends ThemeExtension<Appearance> {
     'radius': radius,
     'color': colorValue,
     'motion': motion,
+    'textScale': textScale,
+    'iconScale': iconScale,
+    'tileScale': tileScale,
   };
   factory Appearance.fromMap(Map<String, dynamic> data) {
     final s = _choice(Scene.values, data['scene'], Scene.silk);
@@ -319,6 +365,9 @@ class Appearance extends ThemeExtension<Appearance> {
           ? raw | 0xff000000
           : null,
       motion: data['motion'] != false,
+      textScale: _co(data['textScale'], coChuMin, coChuMax),
+      iconScale: _co(data['iconScale'], coBieuTuongMin, coBieuTuongMax),
+      tileScale: _co(data['tileScale'], coKhungMin, coKhungMax),
     );
   }
 }

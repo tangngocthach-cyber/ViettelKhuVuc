@@ -67,8 +67,9 @@ class ModuleGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = Appearance.of(context);
+    final canh = kichThuocBieuTuong * a.tileScale;
     if (a.collection != IconCollection.classic) {
-      return a.collection.badge(icon, size: kichThuocBieuTuong, dark: a.dark);
+      return a.collection.badge(icon, size: canh, dark: a.dark, glyphScale: a.iconScale);
     }
     final hue = Color.lerp(tint, a.primary, .3)!;
     final hsl = HSLColor.fromColor(hue);
@@ -118,8 +119,13 @@ class ModuleGlyph extends StatelessWidget {
         border: Border.all(color: ink.withValues(alpha: .21)),
       ),
     };
+    // Nét vẽ không tràn khỏi khung.
+    final net =
+        a.tile == IconTile.bare
+            ? (27 * a.iconScale).clamp(0, canh).toDouble()
+            : (21 * a.iconScale).clamp(0, canh * .82).toDouble();
     return SizedBox.square(
-      dimension: kichThuocBieuTuong,
+      dimension: canh,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -132,7 +138,7 @@ class ModuleGlyph extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: hue.withValues(alpha: .30),
                 ),
-                child: const SizedBox.square(dimension: 16),
+                child: SizedBox.square(dimension: 16 * a.tileScale),
               ),
             ),
           Container(
@@ -140,7 +146,7 @@ class ModuleGlyph extends StatelessWidget {
             decoration: decoration,
             child: StudioIcon(
               icon,
-              size: a.tile == IconTile.bare ? 27 : 21,
+              size: net,
               color: a.tile == IconTile.gradient ? Colors.white : ink,
             ),
           ),
@@ -168,12 +174,14 @@ class IconGridView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.textScalerOf(context).scale(_coChu);
+    final khung = Appearance.of(context).tileScale;
+    final canh = kichThuocBieuTuong * khung;
     return LayoutBuilder(
       builder: (context, box) {
         final available = box.maxWidth - 32;
-        final cols = (available / (size * 7.1)).floor().clamp(2, 8);
+        final cols = (available / (size * 7.1 * khung)).floor().clamp(2, 8);
         final count = available > 600
-            ? (available / 148).floor().clamp(4, 8)
+            ? (available / (148 * khung)).floor().clamp(3, 8)
             : cols.clamp(2, 5);
         return GridView.builder(
           primary: false,
@@ -185,7 +193,7 @@ class IconGridView extends StatelessWidget {
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
             // lề trên 8 + biểu tượng + cách 4 + ba dòng chữ + lề dưới 4
-            mainAxisExtent: 16 + kichThuocBieuTuong + size * 3.6,
+            mainAxisExtent: 16 + canh + size * 3.6,
           ),
           itemCount: items.length,
           itemBuilder: (context, i) =>
@@ -233,6 +241,7 @@ class _TheModuleState extends State<_TheModule> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final a = Appearance.of(context);
+    final canh = kichThuocBieuTuong * a.tileScale;
     final base = a.collection == IconCollection.classic
         ? (item.mau ?? BangMauIcon.theoTen(item.label)).last
         : a.collection.ink(item.icon, a.dark);
@@ -271,7 +280,7 @@ class _TheModuleState extends State<_TheModule> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: Image.asset(
-                          item.iconAsset!, width: kichThuocBieuTuong, height: kichThuocBieuTuong,
+                          item.iconAsset!, width: canh, height: canh,
                           errorBuilder: (_, __, ___) => ModuleGlyph(icon: item.icon, tint: base),
                         ),
                       ),

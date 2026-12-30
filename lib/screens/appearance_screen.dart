@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../appearance.dart';
 import '../theme.dart';
+import '../widgets/icon_grid_view.dart';
 import '../widgets/custom_color_dialog.dart';
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
@@ -128,7 +129,12 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                               Appearance.preset(
                                 scene,
                                 motion: a.motion,
-                              ).copyWith(collection: a.collection),
+                              ).copyWith(
+                                collection: a.collection,
+                                textScale: a.textScale,
+                                iconScale: a.iconScale,
+                                tileScale: a.tileScale,
+                              ),
                             ),
                           ),
                         ),
@@ -161,7 +167,71 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        title(context, 'Bộ biểu tượng', first: wide),
+        title(
+          context,
+          'Kích thước hiển thị',
+          first: wide,
+          end: TextButton(
+            key: const ValueKey('size-reset'),
+            onPressed: a.coRieng
+                ? () => edit(draft.copyWith(textScale: 1, iconScale: 1, tileScale: 1))
+                : null,
+            child: const Text('Về mặc định'),
+          ),
+        ),
+        _KeoCo(
+          id: 'size-text',
+          ten: 'Chữ',
+          value: a.textScale,
+          min: coChuMin,
+          max: coChuMax,
+          onChanged: (v) => edit(draft.copyWith(textScale: v)),
+        ),
+        _KeoCo(
+          id: 'size-icon',
+          ten: 'Biểu tượng',
+          value: a.iconScale,
+          min: coBieuTuongMin,
+          max: coBieuTuongMax,
+          onChanged: (v) => edit(draft.copyWith(iconScale: v)),
+        ),
+        _KeoCo(
+          id: 'size-tile',
+          ten: 'Khung biểu tượng',
+          value: a.tileScale,
+          min: coKhungMin,
+          max: coKhungMax,
+          onChanged: (v) => edit(draft.copyWith(tileScale: v)),
+        ),
+        // Xem thử đúng ô biểu tượng ngoài Trang chủ. Cỡ chữ tính theo bản nháp.
+        Builder(
+          builder: (context) {
+            final mq = MediaQuery.of(context);
+            final heSo = a.textScale / themeController.appearance.textScale;
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: heSo == 1 ? mq.textScaler : CoChuTheoYeuCau(mq.textScaler, heSo),
+              ),
+              child: ExcludeSemantics(
+                child: IgnorePointer(
+                  child: IconGridView(
+                    cuonRieng: false,
+                    items: [
+                      for (final (icon, ten) in const [
+                        (Icons.receipt_long_rounded, 'Bill cước'),
+                        (Icons.map_rounded, 'Bản đồ'),
+                        (Icons.forum_rounded, 'Cộng đồng'),
+                        (Icons.person_rounded, 'Tài khoản'),
+                      ])
+                        GridModuleItem(icon: icon, label: ten, onTap: () {}),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        title(context, 'Bộ biểu tượng'),
         _CollectionPicker(
           key: collectionKey,
           onPick: (v) => edit(draft.copyWith(collection: v)),
@@ -438,6 +508,52 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
       ],
     ),
   );
+}
+
+class _KeoCo extends StatelessWidget {
+  const _KeoCo({
+    required this.id,
+    required this.ten,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+  final String id, ten;
+  final double value, min, max;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final phanTram = '${(value * 100).round()}%';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(ten, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+            ),
+            Text(
+              phanTram,
+              style: TextStyle(color: Appearance.of(context).accent, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        Slider(
+          key: ValueKey(id),
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: ((max - min) * 20).round(),
+          label: phanTram,
+          // Làm tròn để nấc 100% đúng bằng 1.0 (mặc định).
+          onChanged: (v) => onChanged((v * 20).round() / 20),
+          semanticFormatterCallback: (v) => '$ten ${(v * 100).round()} phần trăm',
+        ),
+      ],
+    );
+  }
 }
 
 class _Preview extends StatelessWidget {

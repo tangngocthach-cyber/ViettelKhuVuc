@@ -64,6 +64,14 @@ class AppTheme {
     );
     return ThemeData(
       extensions: [a],
+      // Chỉ đặt khi người dùng đổi cỡ, để mặc định giữ nguyên như trước.
+      iconTheme:
+          a.iconScale == 1
+              ? null
+              : IconThemeData(
+                size: 24 * a.iconScale,
+                color: brightness == Brightness.dark ? Colors.white : Colors.black87,
+              ),
       colorScheme: scheme,
       brightness: brightness,
       useMaterial3: true,

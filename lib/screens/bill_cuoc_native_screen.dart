@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config.dart';
 import '../models/bill_cuoc_khach_hang.dart';
 import '../widgets/bill_card.dart';
+import '../widgets/ly_do_chua_thu_dialog.dart';
 import '../services/auth_service.dart';
 import '../services/bill_cuoc_service.dart';
 import '../appearance.dart';
@@ -738,161 +739,28 @@ class _BillCuocNativeScreenState extends State<BillCuocNativeScreen> {
   /// Cập nhật RIÊNG Lý do chưa thu + mô tả chi tiết - KHÔNG động vào
   /// SĐT/địa chỉ (xem giải thích ở _suaThongTinLienHe phía trên).
   Future<void> _capNhatLyDoChuaThu(BillCuocKhachHang kh) async {
-    final oMoTaLyDo = TextEditingController(text: kh.moTaLyDo);
-    int? lyDoDangChon = kh.lyDoChuaThuId;
-
-    // Tải danh sách lý do + lịch sử cập nhật TRƯỚC khi mở hộp thoại - đơn
-    // giản hơn tải giữa chừng lúc dialog đã mở (không cần StatefulBuilder
-    // xử lý trạng thái "đang tải" cho từng phần riêng lẻ).
+    // Tải danh sách lý do + lịch sử cập nhật TRƯỚC khi mở hộp thoại.
     final dsLyDo = await BillCuocService.layDanhSachLyDoChuaThu();
     final lichSu = await BillCuocService.layLichSuLyDo(kh.id);
     if (!mounted) return;
 
-    final luu = await showDialog<bool>(
+    final chon = await showDialog<LyDoDaChon>(
       context: context,
       builder:
-          (dialogContext) => StatefulBuilder(
-            builder:
-                (context, setDialogState) => AlertDialog(
-                  title: Text('Lý do chưa thu: ${kh.tenKhachHang}'),
-                  content: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        DropdownButtonFormField<int?>(
-                          value: lyDoDangChon,
-                          decoration: const InputDecoration(
-                            labelText: 'Lý do chưa thu (nếu có)',
-                          ),
-                          items: [
-                            const DropdownMenuItem<int?>(
-                              value: null,
-                              child: Text('-- Không ghi lý do --'),
-                            ),
-                            ...dsLyDo.map(
-                              (ld) => DropdownMenuItem<int?>(
-                                value: ld.id,
-                                child: Text(
-                                  ld.lyDo,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ],
-                          onChanged:
-                              (v) => setDialogState(() => lyDoDangChon = v),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: oMoTaLyDo,
-                          decoration: const InputDecoration(
-                            labelText: 'Mô tả chi tiết',
-                            hintText:
-                                'VD: Đã liên hệ 2 lần, khách hẹn thứ 6 tuần sau',
-                          ),
-                          maxLines: 2,
-                        ),
-                        const Divider(height: 24),
-                        Row(
-                          children: const [
-                            StudioIcon(Icons.history, size: 16),
-                            SizedBox(width: 6),
-                            Text(
-                              'Lịch sử cập nhật (ai đã cập nhật, khi nào)',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        if (lichSu.isEmpty)
-                          const Text(
-                            'Chưa có lượt cập nhật nào.',
-                            style: TextStyle(fontSize: 12, color: Colors.grey),
-                          )
-                        else
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 180),
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children:
-                                    lichSu
-                                        .map(
-                                          (ls) => Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 8,
-                                            ),
-                                            child: RichText(
-                                              text: TextSpan(
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: context.mauChuChinh,
-                                                ),
-                                                children: [
-                                                  TextSpan(
-                                                    text:
-                                                        '${ls['nguoi_cap_nhat']}',
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                  TextSpan(
-                                                    text:
-                                                        ' đã đổi ${ls['truong']} — ${ls['thoi_gian']}\n',
-                                                  ),
-                                                  TextSpan(
-                                                    text: ls['gia_tri_cu'],
-                                                    style: const TextStyle(
-                                                      decoration:
-                                                          TextDecoration
-                                                              .lineThrough,
-                                                      color: Colors.grey,
-                                                    ),
-                                                  ),
-                                                  const TextSpan(text: '  →  '),
-                                                  TextSpan(
-                                                    text: ls['gia_tri_moi'],
-                                                    style: const TextStyle(
-                                                      color: Colors.green,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: const Text('Hủy'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      child: const Text('Lưu'),
-                    ),
-                  ],
-                ),
+          (_) => HopLyDoChuaThu(
+            tenKhachHang: kh.tenKhachHang,
+            dsLyDo: dsLyDo,
+            lichSu: lichSu,
+            lyDoId: kh.lyDoChuaThuId,
+            tenLyDoHienTai: kh.tenLyDo,
+            moTa: kh.moTaLyDo,
           ),
     );
-    if (luu != true || !mounted) return;
+    if (chon == null || !mounted) return;
     final loi = await BillCuocService.capNhatLyDoChuaThu(
       khId: kh.id,
-      lyDoChuaThuId: lyDoDangChon,
-      moTaLyDo: oMoTaLyDo.text.trim(),
+      lyDoChuaThuId: chon.lyDoId,
+      moTaLyDo: chon.moTa,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

@@ -1,3 +1,4 @@
+import 'appearance.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
@@ -80,12 +81,14 @@ class VinhHungApp extends StatelessWidget {
             // "cỡ chữ lớn" hệ thống, đặc biệt quan trọng khi hiển thị trên tablet
             builder: (context, child) {
               final mq = MediaQuery.of(context);
+              final goc = mq.textScaler.clamp(
+                minScaleFactor: .9,
+                maxScaleFactor: 1.2,
+              );
+              final co = themeController.appearance.textScale;
               return MediaQuery(
                 data: mq.copyWith(
-                  textScaler: mq.textScaler.clamp(
-                    minScaleFactor: .9,
-                    maxScaleFactor: 1.2,
-                  ),
+                  textScaler: co == 1 ? goc : CoChuTheoYeuCau(goc, co),
                 ),
                 child: child!,
               );
