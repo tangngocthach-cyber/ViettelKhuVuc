@@ -136,7 +136,7 @@ void main() {
       ));
       await t.pumpAndSettle();
       final khung = t.getSize(find.byType(ModuleGlyph)).width;
-      final net = t.widget<Icon>(find.descendant(of: find.byType(ModuleGlyph), matching: find.byType(Icon))).size!;
+      final net = t.widget<Icon>(find.descendant(of: find.byType(ModuleGlyph), matching: find.byWidgetPredicate((w) => w is Icon))).size!;
       return (khung, net);
     }
 
