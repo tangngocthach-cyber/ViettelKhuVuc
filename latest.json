@@ -1,11 +1,15 @@
 {
-  "phien_ban": "2026.12.28.5",
-  "ngay": "2026-12-28",
-  "ghi_chu": "Đồng bộ biểu tượng Android Thạch trong Trung tâm phần mềm với ứng dụng điện thoại. Gói chỉ thay một ảnh PNG.",
-  "goi": "goi/vkv-2026.12.28.5.zip",
-  "sha256": "c215ca280a75b74e5b524779ec044bf90f5807987e8601727164d81bdb499546",
-  "kich_thuoc": 70392,
+  "phien_ban": "2026.12.30.1",
+  "ngay": "2026-12-30",
+  "ghi_chu": "Giao diện đăng nhập/tài khoản mới cho điện thoại, máy tính bảng, máy tính và nhãn chủ quyền Hoàng Sa - Trường Sa trên bản đồ. Chỉ thêm 5 tệp mới, không ghi đè tệp cũ. Bật hoặc tắt tại /admin/vkv-bat-giao-dien.php.",
+  "goi": "goi/vkv-2026.12.30.1.zip",
+  "sha256": "b6742fd50312d5bb814f709776bbf1ff55d4ee478a56a1b6bdca8b17b0bfcfba",
+  "kich_thuoc": 9516,
   "tep": {
-    "phan-mem/anh/androidthach.png": "8574b884f4705a22380ef2d3f67358557f47e547cb2c3d5e90099dee4ab01a2e"
+    "assets/js/vkv-them.js": "da6bd43c2456038d63accd34c6940a91f7e9b803de06e60febb0322f6dd88955",
+    "assets/js/vkv-tai-khoan.js": "c76fa9c576dd6b064ba6355e8dc5e546a8f0a1c7c378e59a781f5e86bb22d6e7",
+    "assets/js/vkv-chu-quyen.js": "164bc44f424ebbdc8eeb1e4457f19bcbea04116cd47e1d4c53ce22a95fb190c3",
+    "assets/css/vkv-tai-khoan.css": "d54dff17dfb05902af689ef7c4dac480d42934ea9c1d375da5f9351087f9a167",
+    "admin/vkv-bat-giao-dien.php": "48e200504d9d6c2be10fcc5224b95b5778c42bf6baa24f6e6aae8ebe9779aeb9"
   }
 }
