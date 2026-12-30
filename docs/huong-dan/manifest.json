@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "revision": "2.0",
+  "documents": [
+    {
+      "slug": "viettel-khu-vuc",
+      "title": "Viettel Khu Vực",
+      "version": "1.4.17+42",
+      "revision": "2.0",
+      "date": "2026-12-31",
+      "repo": "ViettelKhuVuc",
+      "status": "Đã đối chiếu app 1.4.17+42. Chưa chạy trên điện thoại Android hoặc Windows thật trong lần soạn này.",
+      "html": "viettel-khu-vuc/2026-12-31/index.html",
+      "pdf": "viettel-khu-vuc/2026-12-31/huong-dan.pdf",
+      "viewer": "viettel-khu-vuc/2026-12-31/doc-pdf.html",
+      "cover": "viettel-khu-vuc/2026-12-31/bia.svg",
+      "chapters": 13,
+      "sha256": "3315307598e6c06d761d76c3e1ff1d91061efb14d1261e6343e3041ca157696f",
+      "html_sha256": "4f784a841982abcbeabf32b05f9066b2e421c4cbde58f0e30d12028d5b2554f7"
+    },
+    {
+      "slug": "studio-chinh-anh",
+      "title": "Studio · Chỉnh ảnh hàng loạt",
+      "version": "Studio 1.0.1",
+      "revision": "2.0",
+      "date": "2026-12-31",
+      "repo": "ViettelKhuVuc",
+      "status": "Thao tác tùy trình duyệt, phần cứng và cấu hình dịch vụ. Chưa thử lô ảnh lớn hoặc in trên máy thật.",
+      "html": "studio-chinh-anh/2026-12-31/index.html",
+      "pdf": "studio-chinh-anh/2026-12-31/huong-dan.pdf",
+      "viewer": "studio-chinh-anh/2026-12-31/doc-pdf.html",
+      "cover": "studio-chinh-anh/2026-12-31/bia.svg",
+      "chapters": 7,
+      "sha256": "3250d3848e0b3c7e8e08dbacd333da065d0f33dd2d84527ff5cb44480cfe4eed",
+      "html_sha256": "a9cb9fd2bb1d48c24a2db57c823dac0e52e040b77d9f9d42a03a5cd99102581d"
+    },
+    {
+      "slug": "studio-chuyen-doi",
+      "title": "Studio · Chuyển đổi định dạng",
+      "version": "Studio 1.0.1",
+      "revision": "2.0",
+      "date": "2026-12-31",
+      "repo": "ViettelKhuVuc",
+      "status": "Tùy quyền và bộ xử lý hiện có. Chưa thử mọi cặp định dạng, dịch vụ trả phí hoặc thiết bị thật.",
+      "html": "studio-chuyen-doi/2026-12-31/index.html",
+      "pdf": "studio-chuyen-doi/2026-12-31/huong-dan.pdf",
+      "viewer": "studio-chuyen-doi/2026-12-31/doc-pdf.html",
+      "cover": "studio-chuyen-doi/2026-12-31/bia.svg",
+      "chapters": 7,
+      "sha256": "e8a750b76aa86bec634f9763201e4c69bb7869bf61630598508ed8782693f444",
+      "html_sha256": "bca3c079ba7a777319d782f865e212f22af8d18d3ff33777368e8d12f6e09f1c"
+    },
+    {
+      "slug": "so-do-trang",
+      "title": "Sơ đồ trang",
+      "version": "Website · 31.12.2026",
+      "revision": "2.0",
+      "date": "2026-12-31",
+      "repo": "ViettelKhuVuc",
+      "status": "Sơ đồ chỉ dùng trên web. Danh mục phụ thuộc phiên đăng nhập và phân hệ được phép. Chưa thử mọi vai trò.",
+      "html": "so-do-trang/2026-12-31/index.html",
+      "pdf": "so-do-trang/2026-12-31/huong-dan.pdf",
+      "viewer": "so-do-trang/2026-12-31/doc-pdf.html",
+      "cover": "so-do-trang/2026-12-31/bia.svg",
+      "chapters": 5,
+      "sha256": "05930a4975ba9b730975fd9cc6b3d3ae7b4c60a812b6bdf6e6a1dedf5ce0358c",
+      "html_sha256": "ba7bd6356456860712ee4b8e20fd45f58e8bebc8f898d1787dc2e23e54e6bacb"
+    }
+  ]
+}

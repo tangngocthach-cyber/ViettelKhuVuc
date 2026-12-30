@@ -1,0 +1,15 @@
+{
+  "root": "docs/huong-dan",
+  "checks": [
+    [
+      "pubspec.yaml",
+      "^version:\\s*1\\.4\\.17\\+42\\s*$"
+    ]
+  ],
+  "docs": [
+    "viettel-khu-vuc",
+    "studio-chinh-anh",
+    "studio-chuyen-doi",
+    "so-do-trang"
+  ]
+}
