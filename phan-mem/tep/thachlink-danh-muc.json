@@ -1,0 +1,125 @@
+{
+ "app": "thachlink",
+ "releases": [
+  {
+   "version": "1.0.0-beta.7",
+   "channel": "thu-nghiem",
+   "date": "31/12/2026",
+   "notes": [
+    "Sửa lỗi \"netlinkrib: permission denied\" khiến điện thoại không kết nối được.",
+    "Quét mã QR nhạy hơn, đứng xa hơn vẫn đọc được.",
+    "Tự bỏ qua mục đi qua trung gian khi máy chủ không có, không cần chỉnh tay."
+   ],
+   "files": [
+    {
+     "os": "android",
+     "arch": "arm64",
+     "kind": "apk",
+     "name": "ThachLinkPro-1.0.0-beta.7-Android.apk",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Android.apk",
+     "size": 8357491,
+     "sha256": "e81b802787bd0b5f6ab03780d9d5478fab83d1265d5556bd47a9127af02c5a5d"
+    },
+    {
+     "os": "linux",
+     "arch": "arm64",
+     "kind": "tar",
+     "name": "ThachLinkPro-1.0.0-beta.7-Linux-arm64.tar.gz",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Linux-arm64.tar.gz",
+     "size": 8048522,
+     "sha256": "4b405973e825351cb4c194a7e21b6fe02275892ac6eff52213af06d20324f049"
+    },
+    {
+     "os": "linux",
+     "arch": "amd64",
+     "kind": "tar",
+     "name": "ThachLinkPro-1.0.0-beta.7-Linux-x64.tar.gz",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Linux-x64.tar.gz",
+     "size": 8664438,
+     "sha256": "ad67954e760275d5307175f246655790cc1c76ef3d4960d71c954ccfaaa9f0e2"
+    },
+    {
+     "os": "windows",
+     "arch": "arm64",
+     "kind": "portable",
+     "name": "ThachLinkPro-1.0.0-beta.7-Windows-arm64-Portable.zip",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Windows-arm64-Portable.zip",
+     "size": 7973934,
+     "sha256": "1d470a3e743d788c4c5a2c1ea12dbcd9ff35dfd9ea9eef9633755d2088fee354"
+    },
+    {
+     "os": "windows",
+     "arch": "arm64",
+     "kind": "setup",
+     "name": "ThachLinkPro-1.0.0-beta.7-Windows-arm64-Setup.exe",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Windows-arm64-Setup.exe",
+     "size": 7042618,
+     "sha256": "2e47277861fd86523dc529102564d0370e881f2da2ac2000950aa1cd963a89a8"
+    },
+    {
+     "os": "windows",
+     "arch": "amd64",
+     "kind": "portable",
+     "name": "ThachLinkPro-1.0.0-beta.7-Windows-x64-Portable.zip",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Windows-x64-Portable.zip",
+     "size": 8655477,
+     "sha256": "f6008b9cb97aff1a71255692b6982bd4386e3a4b1aeaae740d5ba98d0bcd05c3"
+    },
+    {
+     "os": "windows",
+     "arch": "amd64",
+     "kind": "setup",
+     "name": "ThachLinkPro-1.0.0-beta.7-Windows-x64-Setup.exe",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Windows-x64-Setup.exe",
+     "size": 7789151,
+     "sha256": "4dfb4c3471a1166bc64f42a4ba0fcb0b72e634fbaf8b6ca2d9e2bcea5e5432f0"
+    },
+    {
+     "os": "windows",
+     "arch": "amd64",
+     "kind": "msi",
+     "name": "ThachLinkPro-1.0.0-beta.7-Windows-x64.msi",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-Windows-x64.msi",
+     "size": 9325056,
+     "sha256": "8edd1c8dc3db2b3df798d438a5796751bb5a7741c8d9f005c21363ec36b7656a"
+    },
+    {
+     "os": "darwin",
+     "arch": "arm64",
+     "kind": "app",
+     "name": "ThachLinkPro-1.0.0-beta.7-macOS-Apple-Silicon.zip",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-macOS-Apple-Silicon.zip",
+     "size": 10523385,
+     "sha256": "cc867eba2d94a242b69543decef1826143646f85708aadfca29d87df3fd48b38"
+    },
+    {
+     "os": "darwin",
+     "arch": "amd64",
+     "kind": "app",
+     "name": "ThachLinkPro-1.0.0-beta.7-macOS-Intel.zip",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/ThachLinkPro-1.0.0-beta.7-macOS-Intel.zip",
+     "size": 11036556,
+     "sha256": "d21e6f1a0566af1ae5f146c65921feb79756bb74a3011dec06b71e2cd61d2775"
+    },
+    {
+     "os": "linux",
+     "arch": "amd64",
+     "kind": "deb",
+     "name": "thachlink-pro_1.0.0~beta.7_amd64.deb",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/thachlink-pro_1.0.0~beta.7_amd64.deb",
+     "size": 7563312,
+     "sha256": "8bec60071110c5215ae5ff837665fc41f115778947a2008011b79e28401f2602"
+    },
+    {
+     "os": "linux",
+     "arch": "arm64",
+     "kind": "deb",
+     "name": "thachlink-pro_1.0.0~beta.7_arm64.deb",
+     "url": "https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/99d90ebb48c48e9a11d28a167511a06335803d2f/phan-mem/tep/thachlink-pro_1.0.0~beta.7_arm64.deb",
+     "size": 6465108,
+     "sha256": "98c6fcc39e9ef06de7c2b05442cd3ba715de838790d21c2ce7dec91d5f8c3644"
+    }
+   ]
+  }
+ ]
+}
