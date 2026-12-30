@@ -1,11 +1,16 @@
 {
-  "phien_ban": "2026.12.30.4",
-  "ngay": "2026-12-30",
-  "ghi_chu": "Trang tải Android Thạch cũ tự chuyển về Trung tâm phần mềm (bản 2.1.0). Gói chỉ thay một tệp.",
-  "goi": "goi/vkv-2026.12.30.4.zip",
-  "sha256": "79d7543329e247f846aee6b0b4a955a8a4bb547887977a9f5dfc75e86bf599e2",
-  "kich_thuoc": 337,
+  "phien_ban": "2026.12.31.1",
+  "ngay": "2026-12-31",
+  "ghi_chu": "Thêm app Viettel Khu Vực (Windows, Android) vào Trung tâm phần mềm.",
+  "goi": "goi/vkv-2026.12.31.1.zip",
+  "sha256": "97fd3a76aa1c02f40c880b25ca3597e3daad1e5a6b6bf7bc29b8c374eb2d3db0",
+  "kich_thuoc": 109371,
   "tep": {
-    "tai-android-thach.php": "69aa36e785977609755f6e33bcec6116e4d4d1a458e8949de1f2569d387ad14d"
+    "admin/phan-mem.php": "e104ce18f3d3bfd4f7fa036a5220e162321d8d98c6119f0613520a8d802671da",
+    "assets/css/phan-mem.css": "ebf3d962b8055c125a0ccd5acfac423a55c83efbbfe33c8c6744b14203584bab",
+    "includes/phan_mem.php": "5e7e265082afdcc5d59108bdd2525cd0d5dec788fd27205fe9981f1ac38a80da",
+    "includes/phan_mem_noi_dung.php": "0409580a695eb97ecab1c23fd892bc30ab9a4e7103dd73a9063f0817ae42106d",
+    "phan-mem/anh/viettelkhuvuc.png": "f1fff90459881350ffb1f6dca46b9302af321f2c407af8e769c2acb3a8c647b1",
+    "phan-mem/viettelkhuvuc/index.php": "26e689b5c24ebdc016a80a863f52cfc8b541cf2bd662c22cbd624451a2644cd2"
   }
 }
