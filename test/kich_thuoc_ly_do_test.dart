@@ -132,7 +132,7 @@ void main() {
     Future<(double, double)> do_(Appearance a) async {
       await t.pumpWidget(MaterialApp(
         theme: AppTheme.compose(a, Brightness.light),
-        home: const Scaffold(body: Center(child: ModuleGlyph(Icons.map_rounded))),
+        home: const Scaffold(body: Center(child: ModuleGlyph(icon: Icons.map_rounded, tint: Colors.blue))),
       ));
       await t.pumpAndSettle();
       final khung = t.getSize(find.byType(ModuleGlyph)).width;
