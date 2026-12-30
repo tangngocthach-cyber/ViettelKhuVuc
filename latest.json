@@ -1,11 +1,12 @@
 {
-  "phien_ban": "2026.12.30.2",
+  "phien_ban": "2026.12.30.3",
   "ngay": "2026-12-30",
-  "ghi_chu": "Bật lớp chủ quyền Hoàng Sa - Trường Sa cho cả các trang bản đồ. Vào /admin/vkv-bat-giao-dien.php bấm Bật giao diện mới.",
-  "goi": "goi/vkv-2026.12.30.2.zip",
-  "sha256": "9aac81ca1b16847f7dc7a26f6d7fb4eb1da5657be1490c47385285c108598055",
-  "kich_thuoc": 2897,
+  "ghi_chu": "Chuyển nút Chủ quyền sang góc trên bên phải bản đồ để không bị ô chú thích che.",
+  "goi": "goi/vkv-2026.12.30.3.zip",
+  "sha256": "dda6a855db760f29f7a3b682870aca969dadf4d2ce27a6ae01c562bd1eeb7997",
+  "kich_thuoc": 2795,
   "tep": {
-    "admin/vkv-bat-giao-dien.php": "898b4cc99ec675e63f61ed22e656343190b2555b1dc84a8d84da3f2da1f5d838"
+    "assets/js/vkv-chu-quyen.js": "0f6d5835fe6645878d9f029d4c11043552fb1f77028abcc7cdc1d2681fb2d33f",
+    "assets/js/vkv-them.js": "bf4876ae001e67fbf22dd92934a6306d15d93ba0fa2dd134bfb1f7919af5f566"
   }
 }
