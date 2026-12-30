@@ -166,7 +166,7 @@ void main() {
         final grid = t.widget<GridView>(find.byType(GridView).first);
         final layout = grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
         expect(layout.crossAxisCount, width == 320 ? 3 : width == 844 ? 5 : 4);
-        expect(layout.mainAxisExtent, lessThan(114));
+        expect(layout.mainAxisExtent, lessThan(96));
         final name = 'Trang-chu-${width.toInt()}-${dark ? 'toi' : 'sang'}';
         if (width == 390 || width == 844) await save(name);
         if (width == 390) expect(find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == 'Tài khoản'), findsWidgets);

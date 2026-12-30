@@ -52,6 +52,10 @@ class BangMauIcon {
   }
 }
 
+/// Cạnh của biểu tượng trong lưới. Thu từ 42 xuống 36 để mỗi màn hình thấy nhiều chức năng hơn.
+const double kichThuocBieuTuong = 36;
+const double _coChu = 11.5;
+
 /// Chung cho lưới tiện ích và danh sách tài khoản. Màu riêng của từng
 /// chức năng được phối với màu chủ đề để vẫn nhận ra khi đổi giao diện.
 class ModuleGlyph extends StatelessWidget {
@@ -64,7 +68,7 @@ class ModuleGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = Appearance.of(context);
     if (a.collection != IconCollection.classic) {
-      return a.collection.badge(icon, size: 42, dark: a.dark);
+      return a.collection.badge(icon, size: kichThuocBieuTuong, dark: a.dark);
     }
     final hue = Color.lerp(tint, a.primary, .3)!;
     final hsl = HSLColor.fromColor(hue);
@@ -115,7 +119,7 @@ class ModuleGlyph extends StatelessWidget {
       ),
     };
     return SizedBox.square(
-      dimension: 42,
+      dimension: kichThuocBieuTuong,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -128,7 +132,7 @@ class ModuleGlyph extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: hue.withValues(alpha: .30),
                 ),
-                child: const SizedBox.square(dimension: 19),
+                child: const SizedBox.square(dimension: 16),
               ),
             ),
           Container(
@@ -136,7 +140,7 @@ class ModuleGlyph extends StatelessWidget {
             decoration: decoration,
             child: StudioIcon(
               icon,
-              size: a.tile == IconTile.bare ? 31 : 25,
+              size: a.tile == IconTile.bare ? 27 : 21,
               color: a.tile == IconTile.gradient ? Colors.white : ink,
             ),
           ),
@@ -163,11 +167,11 @@ class IconGridView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.textScalerOf(context).scale(12.5);
+    final size = MediaQuery.textScalerOf(context).scale(_coChu);
     return LayoutBuilder(
       builder: (context, box) {
         final available = box.maxWidth - 32;
-        final cols = (available / (size * 6.65)).floor().clamp(2, 8);
+        final cols = (available / (size * 7.1)).floor().clamp(2, 8);
         final count = available > 600
             ? (available / 148).floor().clamp(4, 8)
             : cols.clamp(2, 5);
@@ -178,9 +182,10 @@ class IconGridView extends StatelessWidget {
           physics: cuonRieng ? null : const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: count,
-            mainAxisSpacing: 9,
-            crossAxisSpacing: 9,
-            mainAxisExtent: 66 + size * 3.7,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            // lề trên 8 + biểu tượng + cách 4 + ba dòng chữ + lề dưới 4
+            mainAxisExtent: 16 + kichThuocBieuTuong + size * 3.6,
           ),
           itemCount: items.length,
           itemBuilder: (context, i) =>
@@ -203,6 +208,7 @@ class _TheModule extends StatefulWidget {
 
 class _TheModuleState extends State<_TheModule> {
   DateTime? _last;
+  bool _an = false; // đang được nhấn: ô thu nhẹ
   void _open() {
     final now = DateTime.now();
     if (_last != null &&
@@ -230,7 +236,12 @@ class _TheModuleState extends State<_TheModule> {
     final base = a.collection == IconCollection.classic
         ? (item.mau ?? BangMauIcon.theoTen(item.label)).last
         : a.collection.ink(item.icon, a.dark);
-    return Tooltip(
+    final tinh = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return AnimatedScale(
+      scale: _an && !tinh ? .94 : 1,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: Tooltip(
       message: item.label,
       triggerMode: widget.onPin == null ? null : TooltipTriggerMode.manual,
       excludeFromSemantics: true,
@@ -243,6 +254,7 @@ class _TheModuleState extends State<_TheModule> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: _open,
+          onHighlightChanged: (v) => setState(() => _an = v),
           onLongPress: widget.onPin == null ? null : () => widget.onPin!(item),
           hoverColor: base.withValues(alpha: .09),
           splashColor: base.withValues(alpha: .2),
@@ -250,20 +262,20 @@ class _TheModuleState extends State<_TheModule> {
             alignment: Alignment.topCenter,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+                padding: const EdgeInsets.fromLTRB(3, 8, 3, 4),
                 child: Column(
                   children: [
                     if (item.iconAsset == null)
                       ModuleGlyph(icon: item.icon, tint: base)
                     else
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(10),
                         child: Image.asset(
-                          item.iconAsset!, width: 42, height: 42,
+                          item.iconAsset!, width: kichThuocBieuTuong, height: kichThuocBieuTuong,
                           errorBuilder: (_, __, ___) => ModuleGlyph(icon: item.icon, tint: base),
                         ),
                       ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Expanded(
                       child: Center(
                         child: Text(
@@ -275,7 +287,7 @@ class _TheModuleState extends State<_TheModule> {
                             color: context.mauChuChinh,
                             fontWeight: FontWeight.w600,
                             height: 1.2,
-                            fontSize: 12.5,
+                            fontSize: _coChu,
                           ),
                         ),
                       ),
@@ -313,6 +325,7 @@ class _TheModuleState extends State<_TheModule> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -327,7 +340,7 @@ class TieuDeNhom extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = Appearance.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 4),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
       child: Row(
         children: [
           Container(
@@ -350,7 +363,7 @@ class TieuDeNhom extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 17,
+                fontSize: 15.5,
                 color: context.mauChuChinh,
                 letterSpacing: -.2,
               ),
