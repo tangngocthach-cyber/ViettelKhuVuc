@@ -2428,6 +2428,73 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     'Tin tức mới nhất của KV Vĩnh Hưng?',
   ];
 
+  /// Danh sách chọn người để nhắc tên (kiểu Zalo): @Chat trên cùng, sau đó
+  /// là thành viên có ảnh đại diện; lọc theo chữ đang gõ sau dấu "@".
+  Widget _danhSachNhacTen(String t, String dangGo) {
+    final khoa = chatSearchKey(dangGo);
+    final truoc = t.substring(0, t.length - dangGo.length - 1);
+    final daGoiChat = RegExp(
+      r'(^|\s)@chat\s',
+      caseSensitive: false,
+    ).hasMatch(t);
+    final coChat = !daGoiChat && 'chat'.startsWith(khoa);
+    final nguoi = [
+      for (final m in _thanhVienNhom)
+        if ('${m.customerId}' != _userIdHienTai &&
+            (khoa.isEmpty || chatSearchKey(m.name).contains(khoa)))
+          m,
+    ];
+    if (!coChat && nguoi.isEmpty) return const SizedBox.shrink();
+    return Material(
+      color: context.mauNenThe,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.sizeOf(context).height * .28).clamp(
+            112.0,
+            220.0,
+          ),
+        ),
+        child: ListView.builder(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          itemCount: nguoi.length + (coChat ? 1 : 0),
+          itemBuilder: (_, i) {
+            if (coChat && i == 0) {
+              return ListTile(
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Appearance.of(context).primary,
+                  child: const Icon(
+                    Icons.auto_awesome,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+                title: const Text(
+                  '@Chat – nhờ Trợ lý AI',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                onTap: () => _datVanBan('$truoc@Chat '),
+              );
+            }
+            final m = nguoi[i - (coChat ? 1 : 0)];
+            return ListTile(
+              dense: true,
+              leading: AnhDaiDien(ten: m.name, url: m.avatarUrl, banKinh: 16),
+              title: Text(
+                m.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => _datVanBan('$truoc@${m.name} '),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   /// Thanh gợi ý phía trên ô soạn: gõ "@" -> gợi ý @Chat; sau "@Chat " -> chip câu lệnh; hộp Trợ lý trống -> câu hỏi mẫu
   Widget _thanhGoiYAi() {
     if (_dangGhiAm || widget.conversation.laHopThuOa)
@@ -2438,34 +2505,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         ? RegExp(r'(^|\s)@([^\s@]*)$').firstMatch(t)
         : null;
     if (nhac != null) {
-      // Gõ "@" trong nhóm: @Chat đứng đầu, sau đó là từng thành viên.
-      final khoa = chatSearchKey(nhac.group(2)!);
-      final truoc = t.substring(0, t.length - nhac.group(2)!.length - 1);
-      final daGoiChat = RegExp(
-        r'(^|\s)@chat\s',
-        caseSensitive: false,
-      ).hasMatch(t);
-      if (!daGoiChat && 'chat'.startsWith(khoa)) {
-        chips.add(
-          _chipAi(
-            '@Chat – nhờ Trợ lý AI',
-            Icons.auto_awesome,
-            () => _datVanBan('$truoc@Chat '),
-          ),
-        );
-      }
-      for (final m in _thanhVienNhom) {
-        if ('${m.customerId}' == _userIdHienTai) continue;
-        if (khoa.isNotEmpty && !chatSearchKey(m.name).contains(khoa)) continue;
-        chips.add(
-          _chipAi(
-            m.name,
-            Icons.alternate_email_rounded,
-            () => _datVanBan('$truoc@${m.name} '),
-          ),
-        );
-      }
-      if (chips.isEmpty) return const SizedBox.shrink();
+      // Gõ "@" trong nhóm: hiện danh sách dọc, @Chat đứng đầu.
+      return _danhSachNhacTen(t, nhac.group(2)!);
     } else if (widget.conversation.laTroLy) {
       if (t.trim().isNotEmpty || _outbox.waiting || _tinNhan.length > 3)
         return const SizedBox.shrink();
