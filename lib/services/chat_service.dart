@@ -742,22 +742,37 @@ class ChatService {
 
   /// Toàn bộ Ảnh/File đã gửi trong 1 cuộc trò chuyện - phục vụ màn "Xem Ảnh,
   /// File, Link" kiểu Zalo.
-  static Future<List<ChatMessage>> layMediaFiles(int conversationId) async {
-    try {
-      final uri = Uri.parse(
-        AppConfig.apiChatMediaFiles,
-      ).replace(queryParameters: {'conversation_id': '$conversationId'});
-      final res = await _client
-          .get(uri, headers: await _authHeader())
-          .timeout(const Duration(seconds: 15));
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (data['success'] != true) return [];
-      return (data['data'] as List)
-          .map((e) => ChatMessage.fromJson(e))
-          .toList();
-    } catch (e) {
-      return [];
+  /// Xoá nhiều đoạn chat ở phía mình; trả về mã các đoạn đã xoá.
+  static Future<List<int>> xoaCuoc(List<int> ids) async {
+    final data = await _postJson(AppConfig.apiChatTuyChon, {
+      'hanh_dong': 'xoa_cuoc',
+      'conversation_ids': ids,
+    });
+    return [
+      for (final id in (data['da_xoa'] as List? ?? const []))
+        int.tryParse('$id') ?? 0,
+    ];
+  }
+
+  /// Ảnh, tệp và các tin có đường link của cuộc trò chuyện. Lỗi thì ném ra
+  /// để màn hình cho thử lại, không báo nhầm là "chưa có".
+  static Future<({List<ChatMessage> tep, List<ChatMessage> link})>
+  layMediaFiles(int conversationId) async {
+    final uri = Uri.parse(
+      AppConfig.apiChatMediaFiles,
+    ).replace(queryParameters: {'conversation_id': '$conversationId'});
+    final res = await _client
+        .get(uri, headers: await _authHeader())
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data['success'] != true) {
+      throw Exception('${data['message'] ?? 'Lỗi máy chủ'}');
     }
+    List<ChatMessage> doc(dynamic ds) => [
+      for (final e in (ds as List? ?? const []))
+        ChatMessage.fromJson(Map<String, dynamic>.from(e as Map)),
+    ];
+    return (tep: doc(data['data']), link: doc(data['links']));
   }
 
   /// Báo cho server biết mình ĐANG HOẠT ĐỘNG - gọi định kỳ trong lúc mở màn

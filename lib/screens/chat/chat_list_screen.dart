@@ -94,6 +94,9 @@ class _ChatListScreenState extends State<ChatListScreen>
   ChatMayNay? _mayNay;
   Set<int> _an = {}, _ghim = {};
   bool _hienDaAn = false;
+  bool _dangChon = false; // đang chọn nhiều đoạn chat để xoá
+  bool _dangXoa = false;
+  final Set<int> _chonXoa = {};
   int _loiMoi = 0; // lời mời kết bạn đang chờ
   DateTime _lanXemLoiMoi = DateTime(2000);
 
@@ -151,6 +154,15 @@ class _ChatListScreenState extends State<ChatListScreen>
       await _taiMayNay();
       _taiLoiMoi();
       final ds = await ChatService.getConversations();
+      // Đoạn đã xoá (kể cả xoá từ máy khác): máy này cũng không hiện tin cũ.
+      final may = _mayNay;
+      if (may != null) {
+        for (final c in ds) {
+          if ((c.xoaToi ?? 0) > may.mocXoa(c.id)) {
+            await may.xoaLichSu(c.id, c.xoaToi!);
+          }
+        }
+      }
       if (mounted) setState(() {
         _dsHoiThoai = ds;
         _dangTai = false;
@@ -245,6 +257,64 @@ class _ChatListScreenState extends State<ChatListScreen>
         ),
       );
 
+  void _batDauChon([int? id]) => setState(() {
+    _dangChon = true;
+    _chonXoa.clear();
+    if (id != null) _chonXoa.add(id);
+  });
+
+  void _thoiChon() => setState(() {
+    _dangChon = false;
+    _chonXoa.clear();
+  });
+
+  void _doiChon(int id) => setState(() {
+    if (!_chonXoa.remove(id)) _chonXoa.add(id);
+  });
+
+  Future<void> _xoaDaChon(List<int> ids) async {
+    if (ids.isEmpty || _dangXoa) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (hop) => AlertDialog(
+        title: Text('Xoá ${ids.length} đoạn chat?'),
+        content: const Text(
+          'Đoạn chat và tin cũ chỉ bị xoá ở phía bạn, người khác vẫn giữ. '
+          'Có tin mới thì đoạn chat hiện lại.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(hop, false),
+            child: const Text('Huỷ'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(hop, true),
+            child: const Text('Xoá', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _dangXoa = true);
+    try {
+      final daXoa = await ChatService.xoaCuoc(ids);
+      if (!mounted) return;
+      setState(() {
+        _dsHoiThoai = _dsHoiThoai
+            .where((c) => !daXoa.contains(c.id))
+            .toList();
+        _dangChon = false;
+        _chonXoa.clear();
+      });
+      baoChat(context, 'Đã xoá ${daXoa.length} đoạn chat.');
+      await _taiDuLieu(im: true);
+    } catch (e) {
+      if (mounted) baoChat(context, ChatService.loiChu(e));
+    } finally {
+      if (mounted) setState(() => _dangXoa = false);
+    }
+  }
+
   /// Nhấn giữ một hội thoại: ghim, ẩn, tắt thông báo (chỉ ảnh hưởng mình).
   Future<void> _menuCuoc(ChatConversation c) async {
     final daGhim = _ghim.contains(c.id);
@@ -284,12 +354,27 @@ class _ChatListScreenState extends State<ChatListScreen>
                 cuoi: const SizedBox.shrink(),
                 onTap: () => Navigator.pop(sheet, 'an'),
               ),
+              DongChucNang(
+                icon: Icons.checklist_rtl_rounded,
+                nhan: 'Chọn nhiều đoạn chat',
+                cuoi: const SizedBox.shrink(),
+                onTap: () => Navigator.pop(sheet, 'chon'),
+              ),
+              DongChucNang(
+                icon: Icons.delete_outline_rounded,
+                nhan: 'Xoá đoạn chat',
+                nguyHiem: true,
+                cuoi: const SizedBox.shrink(),
+                onTap: () => Navigator.pop(sheet, 'xoa'),
+              ),
             ],
           ),
         ),
       ),
     );
     if (viec == null || !mounted) return;
+    if (viec == 'chon') return _batDauChon(c.id);
+    if (viec == 'xoa') return _xoaDaChon([c.id]);
     try {
       if (viec == 'ghim') await _mayNay?.datGhim(c.id, !daGhim);
       if (viec == 'an') await _mayNay?.datAn(c.id, !daAn);
@@ -309,9 +394,11 @@ class _ChatListScreenState extends State<ChatListScreen>
     // Cuộc đã ẩn vẫn hiện khi có tin mới hoặc khi đang tìm đúng tên.
     bool dangAn(ChatConversation c) =>
         _an.contains(c.id) && c.soTinChuaDoc == 0 && key.isEmpty;
-    final soDaAn = _dsHoiThoai.where(dangAn).length;
+    final conLai = _dsHoiThoai.where((c) => !c.daXoa).toList();
+    final soDaAn = conLai.where(dangAn).length;
     final loc0 =
-        _dsHoiThoai.where((c) {
+        conLai.where((c) {
+          if (_dangChon && (c.laOa || c.laTroLy)) return false;
           if (dangAn(c) != _hienDaAn) return false;
           if (_loc == 1 && c.soTinChuaDoc + c.soTinChuaDocHotro == 0)
             return false;
@@ -329,11 +416,47 @@ class _ChatListScreenState extends State<ChatListScreen>
     ];
     const loc = ['Tất cả', 'Chưa đọc', 'Nhóm'];
     final soChuaDoc =
-        _dsHoiThoai
+        conLai
             .where((c) => c.soTinChuaDoc + c.soTinChuaDocHotro > 0)
             .length;
-    return Scaffold(
-      appBar: AppBar(
+    // Chỉ xoá những đoạn đang nhìn thấy, không xoá ngầm đoạn đã bị lọc đi.
+    final daChon = [
+      for (final c in ds)
+        if (_chonXoa.contains(c.id)) c.id,
+    ];
+    final thanhChon = AppBar(
+      backgroundColor: Appearance.of(context).primary,
+      foregroundColor: Colors.white,
+      centerTitle: false,
+      leading: IconButton(
+        tooltip: 'Thôi chọn',
+        onPressed: _thoiChon,
+        icon: const Icon(Icons.close_rounded),
+      ),
+      title: Text('Đã chọn ${daChon.length}'),
+      actions: [
+        IconButton(
+          tooltip: 'Chọn tất cả',
+          icon: const Icon(Icons.select_all_rounded),
+          onPressed: () => setState(() {
+            if (daChon.length == ds.length) {
+              _chonXoa.clear();
+            } else {
+              _chonXoa.addAll(ds.map((c) => c.id));
+            }
+          }),
+        ),
+        IconButton(
+          tooltip: 'Xoá đoạn chat đã chọn',
+          icon: const Icon(Icons.delete_outline_rounded),
+          onPressed: daChon.isEmpty || _dangXoa
+              ? null
+              : () => _xoaDaChon(daChon),
+        ),
+      ],
+    );
+    final man = Scaffold(
+      appBar: _dangChon ? thanhChon : AppBar(
         flexibleSpace: const StudioBackdrop(
           compact: true,
           child: SizedBox.expand(),
@@ -550,17 +673,28 @@ class _ChatListScreenState extends State<ChatListScreen>
                               horizontal: 16,
                               vertical: 6,
                             ),
-                            leading: AnhDaiDien(
-                              ten: c.ten,
-                              url: c.anhDaiDien,
-                              banKinh: 26,
-                              bieuTuong:
-                                  c.laCloud
-                                      ? Icons.cloud_rounded
-                                      : c.loai == 'nhom' &&
-                                          (c.anhDaiDien ?? '').isEmpty
-                                      ? Icons.groups_rounded
-                                      : null,
+                            selected: _dangChon && _chonXoa.contains(c.id),
+                            leading: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_dangChon)
+                                  Checkbox(
+                                    value: _chonXoa.contains(c.id),
+                                    onChanged: (_) => _doiChon(c.id),
+                                  ),
+                                AnhDaiDien(
+                                  ten: c.ten,
+                                  url: c.anhDaiDien,
+                                  banKinh: 26,
+                                  bieuTuong:
+                                      c.laCloud
+                                          ? Icons.cloud_rounded
+                                          : c.loai == 'nhom' &&
+                                              (c.anhDaiDien ?? '').isEmpty
+                                          ? Icons.groups_rounded
+                                          : null,
+                                ),
+                              ],
                             ),
                             title: Row(
                               children: [
@@ -648,6 +782,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                               ],
                             ),
                             onTap: () async {
+                              if (_dangChon) return _doiChon(c.id);
                               await Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -657,7 +792,8 @@ class _ChatListScreenState extends State<ChatListScreen>
                               );
                               _taiDuLieu(); // Cập nhật lại số tin chưa đọc sau khi quay lại
                             },
-                            onLongPress: () => _menuCuoc(c),
+                            onLongPress: () =>
+                                _dangChon ? _doiChon(c.id) : _menuCuoc(c),
                           );
                         }, childCount: ds.length),
                       ),
@@ -668,6 +804,14 @@ class _ChatListScreenState extends State<ChatListScreen>
           ),
         ),
       ),
+    );
+    // Đang chọn thì nút Quay lại chỉ thoát chế độ chọn.
+    return PopScope(
+      canPop: !(_dangChon && _tab),
+      onPopInvokedWithResult: (daThoat, _) {
+        if (!daThoat) _thoiChon();
+      },
+      child: man,
     );
   }
 

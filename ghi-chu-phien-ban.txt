@@ -1,4 +1,4 @@
-Chat và Nhóm làm lại theo kiểu Tammi: danh bạ, lời mời kết bạn, mã QR cá nhân và mã vào nhóm.
-Chạm vào thành viên: nhắn tin, gọi thoại, gọi video, kết bạn; quản trị viên chỉnh quyền ngay trên thẻ.
-Tin nhắn: trả lời riêng, chọn nhiều, chuyển tiếp, lưu Cloud của tôi, gõ @ để chọn người hoặc @Chat.
-Danh sách trò chuyện: ghim, ẩn, tắt thông báo; bỏ các nút trùng nhau.
+Chat: có nút "Gửi lời chào"; chọn nhiều đoạn chat và xoá (ở phía mình).
+Thông tin nhóm: xem lại được ảnh, tệp và link đã gửi.
+Chấm tủ: mỗi tủ tối đa 10 ảnh, xem cùng lúc, xoá từng ảnh.
+Sửa chỗ bị che ở thẻ thành viên và nút chọn lại vị trí.

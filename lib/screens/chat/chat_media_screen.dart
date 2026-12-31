@@ -10,7 +10,7 @@ import '../../services/chat_service.dart';
 
 /// Màn "Ảnh, File, Link" của 1 cuộc trò chuyện - kiểu Zalo. Ảnh/File lấy từ
 /// API riêng (toàn bộ, không giới hạn theo những gì đã tải trong màn Chat).
-/// Link được TỰ LỌC từ nội dung tin nhắn văn bản (không cần API riêng).
+/// Link được lọc từ các tin có đường dẫn do cùng API trả về.
 class ChatMediaScreen extends StatefulWidget {
   final int conversationId;
   final List<ChatMessage>
@@ -30,20 +30,25 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
   late TabController _tabController;
   List<ChatMessage> _dsAnhFile = [];
   bool _dangTai = true;
+  bool _loiTai = false;
 
-  // Nhận diện link trong tin nhắn văn bản - bắt cả http/https lẫn không có
-  // tiền tố (VD "example.com") để không bỏ sót link người dùng gõ tắt.
+  // Link trong tin nhắn: có http/www, hoặc tên miền phổ biến. Không bắt nhầm
+  // số phiên bản, số tiền (VD "1.4.19").
   static final _regexLink = RegExp(
-    r'((https?:\/\/)?[\w-]+(\.[\w-]+)+[^\s]*)',
+    r'(https?://[^\s]+|www\.[^\s]+|(?<![@\w.-])[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|vn|net|org|me|io|gov|edu)(?![\w-])(/[^\s]*)?)',
     caseSensitive: false,
   );
+
+  /// Máy chủ trả đường dẫn đầy đủ hoặc tương đối, cả hai đều dùng được.
+  static String _url(String? duongDan) => duongDan == null || duongDan.isEmpty
+      ? ''
+      : Uri.parse(AppConfig.baseUrl).resolve(duongDan).toString();
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _taiDuLieu();
-    _quetLinkTuDanhSachTinNhan(widget.tinNhanVanBanHienCo);
   }
 
   @override
@@ -53,13 +58,25 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
   }
 
   Future<void> _taiDuLieu() async {
-    setState(() => _dangTai = true);
-    final ds = await ChatService.layMediaFiles(widget.conversationId);
-    if (!mounted) return;
     setState(() {
-      _dsAnhFile = ds;
-      _dangTai = false;
+      _dangTai = true;
+      _loiTai = false;
     });
+    try {
+      final kq = await ChatService.layMediaFiles(widget.conversationId);
+      if (!mounted) return;
+      _quetLinkTuDanhSachTinNhan([...kq.link, ...widget.tinNhanVanBanHienCo]);
+      setState(() {
+        _dsAnhFile = kq.tep;
+        _dangTai = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loiTai = true;
+        _dangTai = false;
+      });
+    }
   }
 
   List<ChatMessage> get _dsAnh =>
@@ -67,9 +84,6 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
   List<ChatMessage> get _dsFile =>
       _dsAnhFile.where((m) => m.loai == 'file').toList();
 
-  /// Lọc link từ nội dung TOÀN BỘ tin nhắn văn bản đã có trong danh sách
-  /// đang tải (danh sách Media/File hiện tại KHÔNG chứa tin văn bản - cần
-  /// tải riêng qua API tin nhắn thường để quét link).
   List<Map<String, String>> _dsLinkTuTinNhan = [];
 
   @override
@@ -99,6 +113,14 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
                   color: Appearance.of(context).accent,
                 ),
               )
+              : _loiTai
+              ? Center(
+                child: TextButton.icon(
+                  onPressed: _taiDuLieu,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Chưa tải được. Thử lại'),
+                ),
+              )
               : TabBarView(
                 controller: _tabController,
                 children: [_tabAnh(), _tabFile(), _tabLink()],
@@ -121,7 +143,7 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
         return GestureDetector(
           onTap: () => _xemAnhToanManHinh(tin),
           child: Image.network(
-            tin.fileUrl != null ? '${AppConfig.baseUrl}${tin.fileUrl}' : '',
+            _url(tin.fileUrl),
             fit: BoxFit.cover,
             errorBuilder:
                 (_, __, ___) => Container(
@@ -148,11 +170,7 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
               children: [
                 InteractiveViewer(
                   child: Center(
-                    child: Image.network(
-                      tin.fileUrl != null
-                          ? '${AppConfig.baseUrl}${tin.fileUrl}'
-                          : '',
-                    ),
+                    child: Image.network(_url(tin.fileUrl)),
                   ),
                 ),
                 Positioned(
@@ -200,7 +218,7 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
           ),
           onTap: () async {
             if (tin.fileUrl == null) return;
-            final uri = Uri.parse('${AppConfig.baseUrl}${tin.fileUrl}');
+            final uri = Uri.parse(_url(tin.fileUrl));
             try {
               await launchUrl(uri, mode: LaunchMode.externalApplication);
             } catch (e) {
@@ -218,7 +236,7 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
   Widget _tabLink() {
     if (_dsLinkTuTinNhan.isEmpty) {
       return _trangThaiRong(
-        'Chưa quét được link nào.\n(Chỉ hiện link trong các tin nhắn văn bản gần đây nhất trong khung chat)',
+        'Chưa có link nào được gửi.',
       );
     }
     return ListView.separated(
@@ -284,13 +302,13 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
     );
   }
 
-  /// Quét link từ danh sách tin nhắn văn bản truyền vào (đang hiển thị sẵn
-  /// trong màn Chat) - tránh phải gọi thêm API riêng chỉ để lấy lại lịch sử
-  /// văn bản.
+  /// Lọc link từ tin máy chủ trả về, gộp với tin đang có trong màn Chat.
   void _quetLinkTuDanhSachTinNhan(List<ChatMessage> dsTinNhanVanBan) {
     final ketQua = <Map<String, String>>[];
+    final daXet = <int>{};
     for (final tin in dsTinNhanVanBan) {
-      if (tin.loai != 'text' || tin.noiDung == null || tin.daThuHoi) continue;
+      if (tin.noiDung == null || tin.daThuHoi || !daXet.add(tin.id)) continue;
+      if (tin.loai != 'text') continue;
       final khop = _regexLink.allMatches(tin.noiDung!);
       for (final m in khop) {
         ketQua.add({
@@ -300,6 +318,6 @@ class _ChatMediaScreenState extends State<ChatMediaScreen>
         });
       }
     }
-    setState(() => _dsLinkTuTinNhan = ketQua);
+    _dsLinkTuTinNhan = ketQua;
   }
 }

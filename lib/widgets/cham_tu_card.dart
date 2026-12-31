@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/cham_tu.dart';
-import 'cabinet_photo.dart';
+import 'album_tu.dart';
 
 /// Thẻ gọn một tủ trong danh sách: ảnh nhỏ bên trái, thông tin ở giữa,
 /// thao tác trong nút ba chấm; Duyệt/Từ chối hiện thẳng cho Admin.
@@ -12,6 +12,7 @@ class ChamTuCard extends StatelessWidget {
     required this.record,
     required this.onTap,
     this.onPhotoTap,
+    this.onPhotoAt,
     this.onMap,
     this.onAddPhoto,
     this.onEdit,
@@ -24,6 +25,7 @@ class ChamTuCard extends StatelessWidget {
   final ChamTu record;
   final VoidCallback onTap;
   final VoidCallback? onPhotoTap;
+  final void Function(int viTri)? onPhotoAt;
   final VoidCallback? onMap;
 
   /// Null khi không có quyền sửa bản ghi này.
@@ -40,7 +42,8 @@ class ChamTuCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final phu = TextStyle(fontSize: 11.5, height: 1.25, color: scheme.onSurfaceVariant);
-    final coAnh = ct.anhUrl.trim().isNotEmpty;
+    final dsAnh = ct.dsAnh;
+    final coAnh = dsAnh.isNotEmpty;
     Widget nhan(String chu, int hex) {
       final goc = Color(hex);
       final mau = theme.brightness == Brightness.dark
@@ -55,7 +58,7 @@ class ChamTuCard extends StatelessWidget {
 
     final menu = <(String, IconData, String, VoidCallback)>[
       if (onAddPhoto != null)
-        ('anh', Icons.add_a_photo_outlined, coAnh ? 'Thay ảnh' : 'Thêm ảnh', onAddPhoto!),
+        ('anh', Icons.add_a_photo_outlined, 'Thêm ảnh', onAddPhoto!),
       if (onMap != null) ('map', Icons.map_outlined, 'Mở trên Google Maps', onMap!),
       if (onEdit != null) ('sua', Icons.edit_outlined, 'Sửa', onEdit!),
       if (onDelete != null) ('xoa', Icons.delete_outline, 'Xóa', onDelete!),
@@ -88,7 +91,7 @@ class ChamTuCard extends StatelessWidget {
                           fit: StackFit.expand,
                           children: [
                             if (coAnh)
-                              CabinetPhoto(raw: ct.anhUrl, width: 68, height: 68)
+                              AnhTuView(deXuatId: ct.id, anh: dsAnh.first, width: 68, height: 68)
                             else
                               ColoredBox(
                                 color: scheme.surfaceContainerHighest,
@@ -103,6 +106,18 @@ class ChamTuCard extends StatelessWidget {
                               color: Colors.transparent,
                               child: InkWell(onTap: coAnh ? onPhotoTap : onAddPhoto ?? onTap),
                             ),
+                            if (dsAnh.length > 1)
+                              Positioned(
+                                right: 3,
+                                bottom: 3,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                                    child: Text('${dsAnh.length} ảnh', style: const TextStyle(color: Colors.white, fontSize: 10)),
+                                  ),
+                                ),
+                              ),
                             if (uploading)
                               const ColoredBox(
                                 color: Color(0x99000000),
@@ -151,6 +166,25 @@ class ChamTuCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (dsAnh.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: SizedBox(
+                      height: 56,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: dsAnh.length - 1,
+                        separatorBuilder: (_, __) => const SizedBox(width: 6),
+                        itemBuilder: (_, i) => ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: GestureDetector(
+                            onTap: onPhotoAt == null ? onTap : () => onPhotoAt!(i + 1),
+                            child: AnhTuView(deXuatId: ct.id, anh: dsAnh[i + 1], width: 56, height: 56),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (onApprove != null || onReject != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, right: 4),

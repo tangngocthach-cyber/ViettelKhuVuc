@@ -27,6 +27,8 @@ class ChatConversation {
   final int? oaHotroId; // dòng OA: id hộp thư "Nhắn tin" của chính mình
   final int soTinChuaDocHotro;
   final bool tatBao; // tôi đã tắt thông báo cuộc này
+  final int? lastMessageId;
+  final int? xoaToi; // tôi đã xoá đoạn chat tới tin này (null: chưa xoá)
 
   ChatConversation({
     required this.id,
@@ -45,7 +47,12 @@ class ChatConversation {
     this.oaHotroId,
     this.soTinChuaDocHotro = 0,
     this.tatBao = false,
+    this.lastMessageId,
+    this.xoaToi,
   });
+
+  /// Đã xoá ở phía mình và chưa có tin nào mới hơn: không hiện trong danh sách.
+  bool get daXoa => xoaToi != null && (lastMessageId ?? 0) <= xoaToi!;
 
   bool get laCloud => dacBiet == 'cloud';
   bool get laOa => loai == 'oa' || dacBiet == 'oa';
@@ -71,6 +78,10 @@ class ChatConversation {
     oaHotroId: j['oa_hotro_id'] == null ? null : _docInt(j['oa_hotro_id']),
     soTinChuaDocHotro: _docInt(j['so_tin_chua_doc_hotro']),
     tatBao: j['tat_bao'] == true,
+    lastMessageId: j['last_message_id'] == null
+        ? null
+        : _docInt(j['last_message_id']),
+    xoaToi: j['xoa_toi'] == null ? null : _docInt(j['xoa_toi']),
   );
 }
 

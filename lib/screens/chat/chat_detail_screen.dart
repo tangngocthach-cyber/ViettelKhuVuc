@@ -1866,6 +1866,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
                   color: context.mauChuChinh,
                 ),
               ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const ValueKey('gui-loi-chao'),
+                onPressed: () => _guiTinNhan(noiDung: 'Xin chào 👋'),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text('Gửi lời chào 👋'),
+              ),
             ],
           ),
         ),

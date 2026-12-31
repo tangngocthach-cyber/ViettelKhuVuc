@@ -15,6 +15,7 @@ class AppConfig {
   static const String apiChamTuDanhSach = '$baseUrl/api/cham-tu/danh-sach.php';
   static const String apiChamTuSua = '$baseUrl/api/cham-tu/sua.php';
   static const String apiChamTuXoa = '$baseUrl/api/cham-tu/xoa.php';
+  static const String apiChamTuAnh = '$baseUrl/api/cham-tu/anh.php';
   static const String apiChamTuDuyet = '$baseUrl/api/cham-tu/duyet.php';
   static const String apiChamTuLichSu = '$baseUrl/api/cham-tu/lich-su.php';
   static const String apiChamTuBackup = '$baseUrl/api/cham-tu/backup.php';

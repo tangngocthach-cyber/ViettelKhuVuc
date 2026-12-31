@@ -1,5 +1,6 @@
 import '../widgets/studio_backdrop.dart';
 import '../widgets/studio_icon.dart';
+import '../widgets/album_tu.dart';
 import 'package:flutter/material.dart';
 import '../config.dart';
 import '../models/cham_tu.dart';
@@ -9,8 +10,7 @@ import '../theme.dart';
 import 'webview_screen.dart';
 
 /// Màn Sửa đề xuất Chấm tủ - chọn loại tủ, chấm lại vị trí trên bản đồ (nếu
-/// cần), ghi chú. KHÔNG còn tính năng ảnh (đã bỏ theo yêu cầu - Chấm tủ giờ
-/// chỉ tập trung vào vị trí + loại tủ, không cần bằng chứng hình ảnh).
+/// cần), ghi chú và ảnh hiện trường (nhiều ảnh, không bắt buộc).
 class ChamTuScreen extends StatefulWidget {
   final ChamTu? chamTuSua;
   const ChamTuScreen({super.key, this.chamTuSua});
@@ -188,6 +188,24 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
+            if (_dangSua) ...[
+              const SizedBox(height: 22),
+              Text(
+                '4. Ảnh hiện trường',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: context.mauChuPhu,
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Ảnh lưu ngay khi thêm/xoá, không cần bấm Lưu thay đổi.
+              AlbumTu(
+                deXuatId: widget.chamTuSua!.id,
+                ds: widget.chamTuSua!.dsAnh,
+                duocSua: true,
+              ),
+            ],
             const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,
@@ -304,6 +322,9 @@ class _ChamTuScreenState extends State<ChamTuScreen> {
             ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
             onPressed: _moBanDoChonViTri,
             icon: const StudioIcon(Icons.map, size: 18),
             label: Text(

@@ -454,7 +454,12 @@ class _TheNguoiState extends State<_TheNguoi> {
   Widget build(BuildContext context) {
     final man = widget.manHinh;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        0,
+        14,
+        10 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

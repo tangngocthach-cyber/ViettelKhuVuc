@@ -138,6 +138,50 @@ class ChamTuService {
     }
   }
 
+  /// Thêm 1 ảnh cho tủ; trả về danh sách ảnh mới nhất hoặc lý do lỗi.
+  static Future<({List<AnhTu>? ds, String? loi})> themAnh(int id, File anh) async {
+    try {
+      final token = await AuthService.getToken();
+      if (token == null) return (ds: null, loi: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      final request = http.MultipartRequest('POST', Uri.parse(AppConfig.apiChamTuAnh));
+      request.headers['Authorization'] = 'Bearer $token';
+      request.fields['de_xuat_id'] = '$id';
+      request.files.add(await http.MultipartFile.fromPath('anh', anh.path));
+      final streamed = await request.send().timeout(const Duration(seconds: 60));
+      return _docAnh(await http.Response.fromStream(streamed));
+    } catch (_) {
+      return (ds: null, loi: 'Không thể kết nối máy chủ. Kiểm tra lại mạng Internet.');
+    }
+  }
+
+  /// Gỡ 1 ảnh khỏi tủ.
+  static Future<({List<AnhTu>? ds, String? loi})> xoaAnh(int id, String ma) async {
+    try {
+      final token = await AuthService.getToken();
+      if (token == null) return (ds: null, loi: 'Phiên đăng nhập đã hết hạn.');
+      final res = await http
+          .post(Uri.parse(AppConfig.apiChamTuAnh),
+              headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+              body: jsonEncode({'hanh_dong': 'xoa', 'de_xuat_id': id, 'ma': ma}))
+          .timeout(const Duration(seconds: 20));
+      return _docAnh(res);
+    } catch (_) {
+      return (ds: null, loi: 'Không thể kết nối máy chủ.');
+    }
+  }
+
+  static ({List<AnhTu>? ds, String? loi}) _docAnh(http.Response res) {
+    try {
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (res.statusCode == 200 && data['success'] == true) {
+        return (ds: AnhTu.doc(data['anh_ds']), loi: null);
+      }
+      return (ds: null, loi: '${data['message'] ?? 'Chưa xử lý được ảnh.'}');
+    } catch (_) {
+      return (ds: null, loi: 'Máy chủ trả lời không đúng (mã ${res.statusCode}).');
+    }
+  }
+
   static Future<String?> xoaDeXuat(int id) async {
     try {
       final token = await AuthService.getToken();

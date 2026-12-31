@@ -1,4 +1,4 @@
-import '../widgets/cabinet_photo.dart';
+import '../widgets/album_tu.dart';
 import 'dart:async';
 import '../services/access_status.dart';
 import '../widgets/studio_backdrop.dart';
@@ -18,7 +18,6 @@ import 'webview_screen.dart';
 import '../config.dart';
 import '../services/chon_tep_service.dart';
 import '../widgets/cham_tu_card.dart';
-import 'package:image_picker/image_picker.dart';
 
 class ChamTuDanhSachScreen extends StatefulWidget {
   const ChamTuDanhSachScreen({super.key});
@@ -201,11 +200,12 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
   }
 
   Future<void> _moSua(ChamTu ct) async {
-    final ketQua = await Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ChamTuScreen(chamTuSua: ct)),
     );
-    if (ketQua == true) _taiDuLieu();
+    // Trong màn Sửa có thể đã thêm/xoá ảnh mà không bấm Lưu.
+    if (mounted) _taiDuLieu();
   }
 
   Future<void> _xoa(ChamTu ct) async {
@@ -762,6 +762,7 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
       uploading: _dangTaiAnh.contains(ct.id),
       onTap: () => _moChiTiet(ct),
       onPhotoTap: () => _xemAnh(ct),
+      onPhotoAt: (i) => _xemAnh(ct, i),
       onMap: () => _moTrenBanDoGoogle(ct),
       onAddPhoto: sua && !_dangTaiAnh.contains(ct.id) ? () => _chonNguonAnh(ct) : null,
       onEdit: sua ? () => _moSua(ct) : null,
@@ -771,92 +772,46 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
     );
   }
 
-  /// Ảnh không bắt buộc: thêm hoặc thay bất cứ lúc nào sau khi đã chấm tủ.
+  /// Ảnh không bắt buộc: thêm bất cứ lúc nào, chụp hoặc chọn nhiều ảnh.
   Future<void> _chonNguonAnh(ChamTu ct) async {
-    final nguon = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Chụp ảnh'),
-            onTap: () => Navigator.pop(c, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Chọn từ thư viện'),
-            onTap: () => Navigator.pop(c, ImageSource.gallery),
-          ),
-        ]),
-      ),
-    );
-    if (nguon == null || !mounted) return;
-    try {
-      // Nén ngay trên máy: cạnh dài tối đa 1600 px, chất lượng 80.
-      final anh = await ImagePicker().pickImage(source: nguon, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
-      if (anh == null || !mounted) return;
-      await _taiAnhLen(ct, File(anh.path));
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không lấy được ảnh: $e')));
-      }
-    }
+    final tep = await chonAnhTu(context);
+    if (tep.isNotEmpty && mounted) await _taiAnhLen(ct, tep);
   }
 
-  Future<void> _taiAnhLen(ChamTu ct, File anh) async {
+  Future<void> _taiAnhLen(ChamTu ct, List<File> tep) async {
     if (_dangTaiAnh.contains(ct.id)) return;
     setState(() => _dangTaiAnh.add(ct.id));
-    final loi = await ChamTuService.suaDeXuat(
-      id: ct.id,
-      loaiTu: ct.loaiTu,
-      latitude: ct.latitude,
-      longitude: ct.longitude,
-      ghiChu: ct.ghiChu,
-      maTuGoc: ct.maTuGoc,
-      anhMoi: anh,
-    );
-    if (!mounted) return;
-    final thongBao = ScaffoldMessenger.of(context);
-    if (loi != null) {
-      setState(() => _dangTaiAnh.remove(ct.id));
-      thongBao.showSnackBar(SnackBar(
-        content: Text(loi),
-        duration: const Duration(seconds: 10),
-        action: SnackBarAction(label: 'Thử lại', onPressed: () => _taiAnhLen(ct, anh)),
-      ));
-      return;
+    var daTai = 0;
+    String? loi;
+    for (final anh in tep) {
+      final kq = await ChamTuService.themAnh(ct.id, anh);
+      if (kq.ds == null) {
+        loi = kq.loi;
+        break;
+      }
+      daTai++;
     }
-    await _taiDuLieu();
     if (!mounted) return;
     setState(() => _dangTaiAnh.remove(ct.id));
-    // Kiểm lại máy chủ đã đổi ảnh thật chưa, không báo thành công suông.
-    final moi = _danhSach.where((e) => e.id == ct.id).firstOrNull;
-    thongBao.showSnackBar(SnackBar(
-      content: Text(moi != null && (moi.anhUrl.isEmpty || moi.anhUrl == ct.anhUrl)
-          ? 'Đã gửi nhưng máy chủ chưa đổi ảnh. Báo quản trị kiểm tra phần nhận ảnh.'
-          : '✅ Đã lưu ảnh.'),
-    ));
-  }
-
-  void _xemAnh(ChamTu ct) {
-    showDialog<void>(
-      context: context,
-      builder: (c) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (_, o) => Stack(children: [
-              Center(child: CabinetPhoto(raw: ct.anhUrl, width: o.maxWidth, height: o.maxHeight, full: true)),
-              Positioned(
-                top: 4,
-                left: 4,
-                child: IconButton.filledTonal(tooltip: 'Đóng', onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
-              ),
-            ]),
-          ),
+    final conLai = tep.sublist(daTai);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          loi == null ? 'Đã thêm $daTai ảnh.' : 'Đã thêm $daTai ảnh. $loi',
         ),
+        action: loi == null
+            ? null
+            : SnackBarAction(
+                label: 'Thử lại',
+                onPressed: () => _taiAnhLen(ct, conLai),
+              ),
       ),
     );
+    if (daTai > 0) await _taiDuLieu();
+  }
+
+  void _xemAnh(ChamTu ct, [int viTri = 0]) {
+    xemAnhTu(context, deXuatId: ct.id, ds: ct.dsAnh, viTri: viTri);
   }
 
   void _moChiTiet(ChamTu ct) {
@@ -875,9 +830,11 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: CabinetPhoto(raw: ct.anhUrl, width: double.infinity, height: 240, full: true),
+                  AlbumTu(
+                    deXuatId: ct.id,
+                    ds: ct.dsAnh,
+                    duocSua: _duocSuaXoa(ct),
+                    onDaDoi: (_) => _taiDuLieu(),
                   ),
                   const SizedBox(height: 14),
                   Text(
@@ -945,20 +902,6 @@ class _ChamTuDanhSachScreenState extends State<ChamTuDanhSachScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  if (_duocSuaXoa(ct)) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _chonNguonAnh(ct);
-                        },
-                        icon: const Icon(Icons.add_a_photo_outlined),
-                        label: Text(ct.anhUrl.isEmpty ? 'Thêm ảnh tủ' : 'Thay ảnh tủ'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
