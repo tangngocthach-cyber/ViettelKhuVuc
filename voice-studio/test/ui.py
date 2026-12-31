@@ -1,0 +1,176 @@
+"""Kiểm thử giao diện. REAL=1: đọc thật bằng Piper (cần mạng); mặc định: giả máy đọc."""
+import functools, http.server, os, struct, sys, threading, zipfile, io, time
+from playwright.sync_api import sync_playwright, expect
+
+GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+THAT = os.environ.get("REAL") == "1"
+ANH = os.environ.get("SHOTS", "/tmp/tvas-shots")
+os.makedirs(ANH, exist_ok=True)
+
+class Im(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+may = http.server.ThreadingHTTPServer(("127.0.0.1", 8000), functools.partial(Im, directory=GOC))
+threading.Thread(target=may.serve_forever, daemon=True).start()
+
+GIA = """window.goiTho = async (viec, t) => {
+  if (viec !== 'doc') return {};
+  const n = Math.round(22050 * Math.min(3, t.text.length / 30) * t.length) + 200;
+  return { audio: Float32Array.from({ length: n }, (_, i) => Math.sin(i / 12) * 0.3), rate: 22050 };
+};"""
+
+loi = []
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
+    ctx = b.new_context(viewport={"width": 1366, "height": 850}, accept_downloads=True, service_workers="block")
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: loi.append("pageerror: " + str(e)))
+    if not THAT:
+        pg.route(lambda u: not u.startswith("http://127.0.0.1:8000") and not u.startswith("blob:"), lambda r: r.abort())
+    pg.goto("http://127.0.0.1:8000/index.html")
+    expect(pg.locator("h1")).to_have_text("Tổng quan")
+    if not THAT:
+        pg.evaluate(GIA)
+    so = pg.evaluate("GIONG.filter(g=>g.loai==='piper').length")
+    viet = pg.evaluate("GIONG.filter(g=>g.lang==='vi_VN').length")
+    print("giong trinh duyet:", so, "| tieng Viet:", viet, "| ngon ngu:", pg.evaluate("new Set(GIONG.map(g=>g.lang)).size"))
+    if THAT:
+        assert so > 700, so
+    pg.screenshot(path=ANH + "/1-tong-quan.png")
+
+    def di(ma, tieu_de):
+        pg.evaluate(f"location.hash='#{ma}'")
+        expect(pg.locator("main h1")).to_have_text(tieu_de)
+
+    def cho_xong(loai, so_bai=1):
+        het = time.time() + 300
+        while not pg.evaluate(f"DB.viec().then(v=>v.filter(x=>x.loai==='{loai}'&&x.trangThai==='xong').length>={so_bai}||v.some(x=>x.trangThai==='loi'&&x.loai==='{loai}'))"):
+            assert time.time() < het, "qua thoi gian " + loai
+            pg.wait_for_timeout(300)
+        hong = pg.evaluate("DB.viec().then(v=>v.filter(x=>x.trangThai==='loi').map(x=>x.loi))")
+        assert not hong, hong
+
+    di("kho-giong", "Kho giọng AI")
+    assert pg.locator("#ds [data-g]").count() >= 20
+    pg.click("#ds [data-g] [data-a=ct] >> nth=0")
+    expect(pg.locator("#ct h3")).to_be_visible()
+    pg.click("#ds [data-a=thich] >> nth=0")
+    pg.click("#chips [data-k=yeu-thich]")
+    assert pg.locator("#ds [data-g]").count() == 1
+    pg.click("#chips [data-k=tat-ca]")
+    pg.screenshot(path=ANH + "/2-kho-giong.png")
+
+    di("tao-audio", "Tạo Audio")
+    pg.fill("#van", "Xin chào Quý khách. Toàn khu vực đạt 82,5% kế hoạch FTTH ngày 05/01/2027.\nMời bà con đăng ký 5G tại cửa hàng Viettel.")
+    pg.click("#tao")
+    cho_xong("Một giọng")
+    nut = pg.locator("#ds [data-v=wav]").first
+    with pg.expect_download() as dl:
+        nut.click()
+    du = open(dl.value.path(), "rb").read()
+    mau = struct.unpack("<%dh" % ((len(du) - 44) // 2), du[44:])
+    print("wav:", len(du), "byte, dinh", max(map(abs, mau)), "giay", round(len(mau) / 22050, 1))
+    assert du[:4] == b"RIFF" and struct.unpack("<I", du[40:44])[0] == len(du) - 44
+    assert max(map(abs, mau)) > 1000 and len(mau) > 22050
+    open(ANH + "/mau-vais1000.wav", "wb").write(du)
+    with pg.expect_download() as dl:
+        pg.locator("#ds [data-v=ten]").first.evaluate("e=>e.click()")
+        pg.locator("#ds [data-v=srt]").first.evaluate("e=>e.click()")
+    assert "-->" in open(dl.value.path(), encoding="utf-8").read()
+    if THAT:
+        with pg.expect_download() as dl:
+            pg.locator("#ds [data-v=mp3]").first.click()
+        assert os.path.getsize(dl.value.path()) > 5000
+    pg.locator("#ds [data-v=nghe]").first.click()
+    expect(pg.locator("#ds audio")).to_be_visible()
+    pg.screenshot(path=ANH + "/3-tao-audio.png")
+    pg.locator("#ds [data-v=studio]").first.click()
+    expect(pg.locator("main h1")).to_have_text("Audio Studio")
+    expect(pg.locator("#tt")).to_contain_text("Hz")
+    cv = pg.locator("#song").bounding_box()
+    truoc = pg.evaluate("STUDIO.a.length")
+    pg.mouse.move(cv["x"] + 20, cv["y"] + 60); pg.mouse.down(); pg.mouse.move(cv["x"] + 200, cv["y"] + 60); pg.mouse.up()
+    pg.click("[data-s=cat]")
+    assert pg.evaluate("STUDIO.a.length") < truoc
+    pg.click("[data-s=lui]")
+    assert pg.evaluate("STUDIO.a.length") == truoc
+    for k in ("lang", "chuan", "nhieu", "vao", "ra"):
+        pg.click(f"[data-s={k}]")
+    pg.screenshot(path=ANH + "/4-studio.png")
+
+    di("hoi-thoai", "Hội thoại AI")
+    assert pg.locator("#vai select").count() == 2
+    pg.click("#tao")
+    cho_xong("Hội thoại")
+
+    di("sach-noi", "Sách nói AI")
+    pg.set_input_files("#tep", files=[{"name": "sach.txt", "mimeType": "text/plain", "buffer": "Chương 1\nMột ngày mới bắt đầu.\nChương 2\nCâu chuyện kết thúc.".encode()}])
+    expect(pg.locator("#chuong tr")).to_have_count(2)
+    pg.click("#tao")
+    cho_xong("Sách nói", 2)
+
+    di("long-tieng", "Lồng tiếng Video")
+    pg.set_input_files("#srt", files=[{"name": "p.srt", "mimeType": "text/plain", "buffer": "1\n00:00:01,000 --> 00:00:04,000\nXin chào.\n\n2\n00:00:06,000 --> 00:00:09,000\nHẹn gặp lại.\n".encode()}])
+    pg.click("#tao")
+    cho_xong("Lồng tiếng")
+    dai = pg.evaluate("DB.viec().then(v=>{const x=v.find(y=>y.loai==='Lồng tiếng');return x.mau.reduce((a,b)=>a+b,0)/x.rate})")
+    print("long tieng dai", round(dai, 2), "giay")
+    assert dai > 6.3
+
+    # Tệp DOCX tối giản (chỉ chạy khi tải được thư viện).
+    if THAT:
+        z = io.BytesIO()
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("word/document.xml", '<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>Nội dung trong Word</w:t></w:r></w:p></w:body></w:document>')
+        di("tao-audio", "Tạo Audio")
+        pg.set_input_files("#tep", files=[{"name": "a.docx", "mimeType": "application/octet-stream", "buffer": z.getvalue()}])
+        expect(pg.locator("#van")).to_have_value("Nội dung trong Word")
+
+    for ma, td in [("thanh-pham", "Thành phẩm"), ("hang-doi", "Hàng đợi xử lý"), ("podcast", "Podcast AI"), ("voice-clone", "Voice Clone"), ("engine", "Engine & Model"), ("du-lieu", "Quản lý dữ liệu"), ("cai-dat", "Cài đặt"), ("huong-dan", "Hướng dẫn sử dụng")]:
+        di(ma, td)
+    di("cai-dat", "Cài đặt")
+    pg.click("[data-mau=cong-nghe]"); pg.click("#sangToi")
+    pg.screenshot(path=ANH + "/5-cai-dat-toi.png")
+    pg.reload()
+    expect(pg.locator("main h1")).to_have_text("Cài đặt")
+    assert pg.evaluate("document.documentElement.dataset.toi") == "1"
+    pg.set_viewport_size({"width": 390, "height": 800})
+    di("tao-audio", "Tạo Audio")
+    rong = pg.evaluate("[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>395).slice(0,6).map(e=>[e.tagName,e.id,e.className,Math.round(e.getBoundingClientRect().width)])")
+    assert pg.evaluate("document.documentElement.scrollWidth <= 392"), (pg.evaluate("document.documentElement.scrollWidth"), rong)
+    pg.screenshot(path=ANH + "/6-dien-thoai.png")
+    if THAT:
+        # Đọc thêm giọng tiếng Anh nhiều người và giọng VIVOS.
+        pg.set_viewport_size({"width": 1366, "height": 850})
+        for gid, cau in [("piper:en_US-libritts_r-medium#5", "Hello from the studio."), ("piper:vi_VN-vivos-x_low#3", "Xin chào bà con."), ("piper:vi_VN-25hours_single-low#0", "Xin chào bà con.")]:
+            kq = pg.evaluate("async ([g,c]) => { const k = await docMotDoan(g, chuanCho(g,c), {}); return [k.audio.length / k.rate, AudioTool.dinh(k.audio)]; }", [gid, cau])
+            print("doc", gid, "-> %.1f giay, dinh %.2f" % tuple(kq))
+            assert kq[0] > 0.5 and kq[1] > 0.05
+    if os.environ.get("MAY") == "1":
+        ten = pg.evaluate("hoiMayDoc()")
+        print("may doc VieNeu:", len(ten), ten)
+        for t in ["Minh Quân", "Ngọc Huyền", "Thái Sơn"]:
+            kq = pg.evaluate("async t => { const k = await docMotDoan('may:'+t, 'Xin chào, mời bà con đăng ký dịch vụ.', {}); return [k.audio.length / k.rate, AudioTool.dinh(k.audio), k.rate]; }", t)
+            print("VieNeu", t, "-> %.1f giay, dinh %.2f, %d Hz" % tuple(kq))
+            assert kq[0] > 1 and kq[1] > 0.05
+    if THAT:
+        # Dùng khi mất mạng: mở lại và đọc giọng đã tải.
+        c2 = b.new_context()
+        p2 = c2.new_page()
+        p2.goto("http://127.0.0.1:8000/index.html")
+        expect(p2.locator("h1")).to_have_text("Tổng quan")
+        p2.evaluate("navigator.serviceWorker.ready")
+        p2.reload()
+        expect(p2.locator("h1")).to_have_text("Tổng quan")
+        doc = "async () => { const k = await docMotDoan('piper:vi_VN-vais1000-medium#0', 'Xin chào.', {}); return k.audio.length; }"
+        assert p2.evaluate(doc) > 1000
+        c2.set_offline(True)
+        p2.reload()
+        expect(p2.locator("h1")).to_have_text("Tổng quan")
+        assert p2.evaluate(doc) > 1000
+        print("ngoai tuyen: doc duoc")
+        c2.close()
+    b.close()
+may.shutdown()
+assert not loi, loi
+print("DAT")

@@ -1,0 +1,12 @@
+{
+  "name": "Thạch Voice AI Studio",
+  "short_name": "Thạch Voice",
+  "description": "Tạo giọng đọc ngay trên thiết bị",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f131a",
+  "theme_color": "#d6002a",
+  "lang": "vi",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

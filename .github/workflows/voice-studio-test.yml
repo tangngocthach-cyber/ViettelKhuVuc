@@ -1,0 +1,39 @@
+name: Kiem thu Thach Voice Studio
+on:
+  push:
+    branches: ['claude/voice-studio-*']
+    paths: ['voice-studio/**', '.github/workflows/voice-studio-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test voice-studio/test/unit.test.js
+      - run: pip install playwright faster-whisper && playwright install --with-deps chromium
+      - name: Cai va mo may doc VieNeu
+        run: |
+          pip install vieneu numpy
+          nohup python voice-studio/may-doc/may_doc.py > may.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8777/giong && break; sleep 5; done || true
+          cat may.log
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://example.com' http://127.0.0.1:8777/giong)" = 403
+      - name: Thu that tren trinh duyet
+        env:
+          REAL: '1'
+          MAY: '1'
+          SHOTS: ${{ github.workspace }}/shots
+        run: python voice-studio/test/ui.py
+      - name: Nghe lai giong Viet
+        run: python voice-studio/test/nghe_lai.py shots/mau-vais1000.wav
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-studio-ket-qua
+          path: shots

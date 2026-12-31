@@ -1,0 +1,469 @@
+/* Lõi: lưu trữ, danh mục giọng, máy đọc, hàng đợi, xuất tệp. */
+'use strict';
+const $ = (s, g = document) => g.querySelector(s);
+const $$ = (s, g = document) => [...g.querySelectorAll(s)];
+const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const mb = (b) => (b / 1048576).toFixed(b > 10485760 ? 0 : 1) + ' MB';
+const thoiLuong = (s) => (s >= 3600 ? Math.floor(s / 3600) + ' giờ ' : '') + Math.floor((s % 3600) / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+
+function bao(t, lau = 3500) {
+  const e = $('#bao');
+  e.textContent = t;
+  e.style.display = 'block';
+  clearTimeout(bao.hen);
+  bao.hen = setTimeout(() => { e.style.display = 'none'; }, lau);
+}
+
+const luu = {
+  doc(k, md) { try { const v = localStorage.getItem('tvas.' + k); return v === null ? md : JSON.parse(v); } catch { return md; } },
+  ghi(k, v) { try { localStorage.setItem('tvas.' + k, JSON.stringify(v)); } catch { bao('Trình duyệt không cho lưu cài đặt'); } },
+};
+
+const CD = Object.assign({ mau: 'viettel', toi: false, donGian: true, rate: 22050, tuTiep: true, giong: 'piper:vi_VN-vais1000-medium#0', mayUrl: 'http://127.0.0.1:8777' }, luu.doc('caidat', {}));
+const luuCD = () => luu.ghi('caidat', CD);
+let TU_DIEN = luu.doc('tudien', VnText.TU_DIEN_VIETTEL);
+const YEU_THICH = new Set(luu.doc('yeuthich', []));
+const KIEM_DINH = new Set(luu.doc('kiemdinh', []));
+const NHAN = luu.doc('nhan', {});
+
+/* ---------- IndexedDB ---------- */
+let dbp;
+const moDB = () => dbp || (dbp = new Promise((ok, loi) => {
+  const r = indexedDB.open('tvas', 1);
+  r.onupgradeneeded = () => {
+    r.result.createObjectStore('viec', { keyPath: 'id' });
+    r.result.createObjectStore('khuc', { keyPath: ['viec', 'i'] });
+  };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => loi(r.error);
+}));
+async function tx(kho, che, lam) {
+  const db = await moDB();
+  return new Promise((ok, loi) => {
+    const t = db.transaction(kho, che);
+    const r = lam(t.objectStore(kho));
+    t.oncomplete = () => ok(r && r.result);
+    t.onerror = () => loi(t.error);
+    t.onabort = () => loi(t.error);
+  });
+}
+const DB = {
+  viec: () => tx('viec', 'readonly', (s) => s.getAll()),
+  layViec: (id) => tx('viec', 'readonly', (s) => s.get(id)),
+  ghiViec: (v) => tx('viec', 'readwrite', (s) => s.put(v)),
+  ghiKhuc: (viec, i, pcm) => tx('khuc', 'readwrite', (s) => s.put({ viec, i, pcm: new Blob([pcm]) })),
+  khuc: (id) => tx('khuc', 'readonly', (s) => s.getAll(IDBKeyRange.bound([id, 0], [id, Infinity]))),
+  async xoa(id) {
+    await tx('khuc', 'readwrite', (s) => s.delete(IDBKeyRange.bound([id, 0], [id, Infinity])));
+    await tx('viec', 'readwrite', (s) => s.delete(id));
+  },
+};
+
+/* ---------- Danh mục giọng ---------- */
+const HF_GOC = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
+const GIAY_PHEP = {
+  'vi_VN-vais1000-medium': { ten: 'CC BY 4.0', thuongMai: true },
+  'vi_VN-vivos-x_low': { ten: 'CC BY-NC-SA 4.0', thuongMai: false },
+  'vi_VN-25hours_single-low': { ten: 'Chưa rõ', thuongMai: null },
+  'en_US-libritts_r-medium': { ten: 'CC BY 4.0', thuongMai: true },
+};
+const DU_PHONG = {
+  'vi_VN-vais1000-medium': ['vi/vi_VN/vais1000/medium/', 'vais1000', 'medium', 1, 63104526],
+  'vi_VN-25hours_single-low': ['vi/vi_VN/25hours_single/low/', '25hours_single', 'low', 1, 63104526],
+  'vi_VN-vivos-x_low': ['vi/vi_VN/vivos/x_low/', 'vivos', 'x_low', 65, 27789413],
+};
+/* 23 giọng có sẵn của VieNeu-TTS v3 Turbo (Apache 2.0), vùng miền theo trang mô hình. */
+const VIENEU = {
+  'Bắc': ['Minh Quân', 'Anh Khôi', 'Mai Anh', 'Minh Đức', 'Mạnh Dũng', 'Ngọc Huyền', 'Ngọc Linh', 'Phạm Tuyên', 'Quỳnh Anh', 'Thanh Bình', 'Trúc Ly', 'Xuân Vĩnh', 'Đoan Trang'],
+  'Trung': ['Ngọc Trân', 'Quang Sơn'],
+  'Nam': ['Adam', 'Kim Thanh', 'Minh Triết', 'Mỹ Duyên', 'Thái Sơn', 'Thùy Dung', 'Thục Đoan', 'Đức Trí'],
+};
+
+let GIONG = [];
+const GIONG_THEO_ID = new Map();
+const CHAT_LUONG = { high: 4, medium: 3, low: 2, x_low: 1 };
+
+function dungDanhMuc(voices, mayDoc) {
+  const chon = new Map(); // bỏ trùng: cùng người đọc ở nhiều chất lượng chỉ tính một lần
+  for (const v of Object.values(voices)) {
+    if (v.name === 'libritts' && voices['en_US-libritts_r-medium']) continue; // cùng người đọc với libritts_r
+    const k = v.language.code + '/' + v.name;
+    const co = chon.get(k);
+    if (!co || CHAT_LUONG[v.quality] > CHAT_LUONG[co.quality]) chon.set(k, v);
+  }
+  const ds = [];
+  for (const v of chon.values()) {
+    const onnx = Object.keys(v.files).find((f) => f.endsWith('.onnx'));
+    if (!onnx) continue;
+    const nguoi = v.num_speakers > 1
+      ? Object.entries(v.speaker_id_map).map(([ten, sid]) => [ten, sid]) : [['', 0]];
+    const gp = GIAY_PHEP[v.key];
+    for (const [ten, sid] of nguoi) {
+      ds.push({
+        id: `piper:${v.key}#${sid}`, loai: 'piper', key: v.key, sid, path: onnx,
+        ten: v.name + (ten ? ' · ' + ten : ''), lang: v.language.code,
+        tenLang: v.language.name_native + ' (' + v.language.country_english + ')',
+        chatLuong: v.quality, dungLuong: v.files[onnx].size_bytes,
+        giayPhep: gp ? gp.ten : null, thuongMai: gp ? gp.thuongMai : null,
+        card: onnx.replace(/[^/]+$/, 'MODEL_CARD'),
+      });
+    }
+  }
+  for (const [vung, tenDs] of Object.entries(VIENEU)) {
+    for (const ten of tenDs) {
+      ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (VieNeu)', chatLuong: '48 kHz', vung, giayPhep: 'Apache 2.0', thuongMai: true });
+    }
+  }
+  for (const ten of mayDoc || []) {
+    if (!ds.some((x) => x.id === 'may:' + ten)) ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (máy đọc)', chatLuong: '48 kHz', giayPhep: null, thuongMai: null });
+  }
+  ds.sort((a, b) => (b.lang === 'vi_VN') - (a.lang === 'vi_VN') || a.lang.localeCompare(b.lang) || (b.id === 'piper:vi_VN-vais1000-medium#0') - (a.id === 'piper:vi_VN-vais1000-medium#0'));
+  GIONG = ds;
+  GIONG_THEO_ID.clear();
+  ds.forEach((g) => GIONG_THEO_ID.set(g.id, g));
+}
+
+function danhMucDuPhong() {
+  const ra = {};
+  for (const [key, [dir, name, quality, n, size]] of Object.entries(DU_PHONG)) {
+    ra[key] = {
+      key, name, quality, num_speakers: n,
+      speaker_id_map: n > 1 ? Object.fromEntries(Array.from({ length: n }, (_, i) => ['người ' + (i + 1), i])) : {},
+      language: { code: 'vi_VN', name_native: 'Tiếng Việt', country_english: 'Vietnam' },
+      files: { [dir + key + '.onnx']: { size_bytes: size } },
+    };
+  }
+  return ra;
+}
+
+async function napDanhMuc() {
+  let voices = null, duPhong = false;
+  try {
+    const kho = await caches.open('tvas-danhmuc');
+    let res = null;
+    try {
+      res = await fetch(HF_GOC + 'voices.json', { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(res.status);
+      await kho.put('voices.json', res.clone());
+    } catch {
+      res = await kho.match('voices.json');
+    }
+    if (res) voices = await res.json();
+  } catch { /* dùng danh mục dự phòng */ }
+  if (!voices) { voices = danhMucDuPhong(); duPhong = true; }
+  dungDanhMuc(voices);
+  return !duPhong;
+}
+
+async function modelDaTai() {
+  const co = new Set();
+  try {
+    const kho = await caches.open('tvas-models-v1');
+    for (const r of await kho.keys()) if (r.url.endsWith('.onnx')) co.add(decodeURIComponent(r.url.split('/').pop()).slice(0, -5));
+  } catch { /* không có Cache API */ }
+  return co;
+}
+
+/* ---------- Máy đọc ---------- */
+let tho = null;
+const cho = new Map();
+function goiTho(viec, tham, onTienDo) {
+  if (!tho) {
+    tho = new Worker('engine-worker.js');
+    tho.onmessage = (e) => {
+      const c = cho.get(e.data.id);
+      if (!c) return;
+      if (e.data.tienDo) { if (c.onTienDo) c.onTienDo(e.data.tienDo); return; }
+      cho.delete(e.data.id);
+      if (e.data.ok) c.ok(e.data); else c.loi(new Error(e.data.loi));
+    };
+    tho.onerror = (e) => {
+      for (const c of cho.values()) c.loi(new Error(e.message || 'Không khởi động được máy đọc (cần mạng cho lần đầu)'));
+      cho.clear();
+      tho.terminate();
+      tho = null;
+    };
+  }
+  return new Promise((ok, loi) => {
+    const id = uid();
+    cho.set(id, { ok, loi, onTienDo });
+    tho.postMessage({ id, viec, ...tham });
+  });
+}
+
+async function hoiMayDoc() {
+  const res = await fetch(CD.mayUrl + '/giong', { signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error('Máy đọc trả lỗi ' + res.status);
+  return (await res.json()).giong;
+}
+
+/** Đọc một đoạn đã chuẩn hóa. Trả về {audio, rate}. */
+async function docMotDoan(idGiong, text, p, onTienDo) {
+  const g = GIONG_THEO_ID.get(idGiong);
+  if (!g) throw new Error('Không tìm thấy giọng đã chọn');
+  const cao = p.cao || 1, tocDo = p.tocDo || 1;
+  let audio, rate;
+  if (g.loai === 'may') {
+    let res;
+    try {
+      res = await fetch(CD.mayUrl + '/doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, giong: g.ten }) });
+    } catch {
+      throw new Error('Chưa kết nối được máy đọc VieNeu trên máy này. Xem mục Engine & Model.');
+    }
+    if (!res.ok) throw new Error('Máy đọc báo lỗi: ' + (await res.text()).slice(0, 200));
+    rate = Number(res.headers.get('X-Sample-Rate')) || 48000;
+    audio = AudioTool.tuPcm16(new Int16Array(await res.arrayBuffer()));
+    audio = AudioTool.laiMau(audio, tocDo * cao); // máy đọc không chỉnh nhịp riêng nên đổi cả tốc độ và cao độ
+  } else {
+    const kq = await goiTho('doc', { model: { key: g.key, path: g.path }, sid: g.sid, text, length: cao / tocDo }, onTienDo);
+    rate = kq.rate;
+    audio = AudioTool.laiMau(kq.audio, cao);
+  }
+  if (p.amLuong && p.amLuong !== 1) audio = AudioTool.khuech(audio, p.amLuong);
+  if (!KIEM_DINH.has(idGiong)) { KIEM_DINH.add(idGiong); luu.ghi('kiemdinh', [...KIEM_DINH]); }
+  return { audio, rate };
+}
+
+const chuanCho = (idGiong, text) => {
+  const vi = (GIONG_THEO_ID.get(idGiong)?.lang || 'vi_VN').startsWith('vi');
+  return VnText.chuanHoa(text, { tuDien: vi ? TU_DIEN : [], tiengViet: vi });
+};
+
+/* ---------- Hàng đợi ---------- */
+const HANG = { dangChay: null, dung: false, nghe: new Set() };
+const baoDoi = () => HANG.nghe.forEach((f) => f());
+
+/** luot: [{text, giong, p}] -> công việc đã chia đoạn. */
+function taoViec(ten, loai, luot, them = {}) {
+  const doan = [];
+  for (const l of luot) {
+    const ds = l.giuNguyen ? [{ text: l.text, hetDoan: false }] : VnText.chiaDoan(l.text);
+    ds.forEach((d, i) => doan.push({
+      text: d.text, giong: l.giong, p: l.p,
+      nghi: i === ds.length - 1 ? (l.p.nghiDoan ?? 0.6) : d.hetDoan ? (l.p.nghiDoan ?? 0.6) : (l.p.nghiCau ?? 0.25),
+      ...(l.moc !== undefined ? { moc: l.moc, han: l.han } : {}),
+    }));
+  }
+  return { id: uid(), ten, loai, tao: Date.now(), trangThai: 'cho', doan, xong: 0, mau: [], rate: CD.rate, ...them };
+}
+
+async function themViec(v) {
+  if (!v.doan.length) { bao('Chưa có nội dung để đọc'); return null; }
+  await DB.ghiViec(v);
+  baoDoi();
+  chayHang();
+  return v.id;
+}
+
+async function chayHang() {
+  if (HANG.dangChay) return;
+  const ds = (await DB.viec()).filter((v) => v.trangThai === 'cho').sort((a, b) => a.tao - b.tao);
+  if (!ds.length || HANG.dangChay) return;
+  const v = ds[0];
+  HANG.dangChay = v.id;
+  HANG.dung = false;
+  v.trangThai = 'chay';
+  await DB.ghiViec(v);
+  try {
+    let viTri = v.mau.slice(0, v.xong).reduce((a, b) => a + b, 0);
+    for (let i = v.xong; i < v.doan.length; i++) {
+      if (HANG.dung) break;
+      const d = v.doan[i];
+      const tienDo = ({ nhan, tong }) => { HANG.taiGiong = tong ? nhan / tong : 0; baoDoi(); };
+      const text = chuanCho(d.giong, d.text);
+      let kq = /[\p{L}\p{N}]/u.test(text) ? await docMotDoan(d.giong, text, d.p, tienDo) : { audio: new Float32Array(0), rate: v.rate };
+      HANG.taiGiong = null;
+      let a = AudioTool.laiMau(kq.audio, kq.rate / v.rate);
+      if (d.moc !== undefined) { // lồng tiếng: khớp mốc phụ đề
+        const khung = d.han - d.moc, dai = a.length / v.rate;
+        if (dai > khung * 1.05) {
+          const nhanh = Math.min(1.6, dai / khung);
+          kq = await docMotDoan(d.giong, text, { ...d.p, tocDo: (d.p.tocDo || 1) * nhanh }, tienDo);
+          a = AudioTool.laiMau(kq.audio, kq.rate / v.rate);
+        }
+        a = AudioTool.noi([AudioTool.im(Math.max(0, d.moc - viTri / v.rate), v.rate), a]);
+      } else {
+        a = AudioTool.noi([a, AudioTool.im(d.nghi, v.rate)]);
+      }
+      if (HANG.dung) break;
+      viTri += a.length;
+      await DB.ghiKhuc(v.id, i, AudioTool.pcm16(a));
+      v.mau[i] = a.length;
+      v.xong = i + 1;
+      await DB.ghiViec(v);
+      baoDoi();
+    }
+    if (HANG.dung === 'xoa') { await DB.xoa(v.id); }
+    else {
+      v.trangThai = v.xong >= v.doan.length ? 'xong' : 'tam-dung';
+      if (v.trangThai === 'xong' && v.nhacNen) await tronNhacNen(v);
+      await DB.ghiViec(v);
+      if (v.trangThai === 'xong') bao('Đã tạo xong: ' + v.ten);
+    }
+  } catch (e) {
+    v.trangThai = 'loi';
+    v.loi = e.message;
+    await DB.ghiViec(v);
+    bao('Lỗi: ' + e.message, 7000);
+  } finally {
+    HANG.dangChay = null;
+    HANG.taiGiong = null;
+    baoDoi();
+    chayHang();
+  }
+}
+
+async function dungViec(id, xoa) {
+  if (HANG.dangChay === id) { HANG.dung = xoa ? 'xoa' : true; return; }
+  if (xoa) await DB.xoa(id);
+  else { const v = await DB.layViec(id); v.trangThai = 'tam-dung'; await DB.ghiViec(v); }
+  baoDoi();
+}
+
+async function tiepViec(id) {
+  const v = await DB.layViec(id);
+  v.trangThai = 'cho';
+  delete v.loi;
+  await DB.ghiViec(v);
+  baoDoi();
+  chayHang();
+}
+
+/* ---------- Xuất tệp ---------- */
+async function pcmCua(id) {
+  const ds = await DB.khuc(id);
+  const ra = [];
+  for (const k of ds) ra.push(new Int16Array(await k.pcm.arrayBuffer()));
+  return ra;
+}
+async function mauCua(id) { return AudioTool.tuPcm16(await noiPcm(id)); }
+async function noiPcm(id) {
+  const ds = await pcmCua(id);
+  const ra = new Int16Array(ds.reduce((t, a) => t + a.length, 0));
+  let o = 0;
+  for (const a of ds) { ra.set(a, o); o += a.length; }
+  return ra;
+}
+
+async function tronNhacNen(v) {
+  const loi = await mauCua(v.id);
+  const nhac = AudioTool.laiMau(await giaiMa(v.nhacNen, v.rate), 1);
+  const tron = AudioTool.tronNhac(loi, nhac, v.rate);
+  await tx('khuc', 'readwrite', (s) => s.delete(IDBKeyRange.bound([v.id, 0], [v.id, Infinity])));
+  await DB.ghiKhuc(v.id, 0, AudioTool.pcm16(tron));
+  delete v.nhacNen;
+}
+
+async function giaiMa(blob, rate) {
+  const ctx = new OfflineAudioContext(1, 1, rate);
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const ra = new Float32Array(buf.length);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < ra.length; i++) ra[i] += d[i] / buf.numberOfChannels;
+  }
+  return ra;
+}
+
+/** WAV ghép thẳng từ các khúc đã lưu, không nạp cả bài vào bộ nhớ. */
+async function wavCua(v) {
+  const ds = (await DB.khuc(v.id)).map((k) => k.pcm);
+  const gia = { length: ds.reduce((t, b) => t + b.size, 0) / 2 };
+  const [dau] = AudioTool.wavParts([gia], v.rate);
+  return new Blob([dau, ...ds], { type: 'audio/wav' });
+}
+
+const daNap = new Map();
+function napJs(url) {
+  if (!daNap.has(url)) {
+    daNap.set(url, new Promise((ok, loi) => {
+      const s = document.createElement('script');
+      s.crossOrigin = 'anonymous';
+      s.src = url;
+      s.onload = ok;
+      s.onerror = () => { daNap.delete(url); loi(new Error('Không tải được thư viện, kiểm tra mạng')); };
+      document.head.append(s);
+    }));
+  }
+  return daNap.get(url);
+}
+const LAME = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+const FFLATE = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js';
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+
+async function mp3Tu(dsPcm, rate) {
+  await napJs(LAME);
+  return new Blob(AudioTool.mp3Parts(window.lamejs, dsPcm, rate), { type: 'audio/mpeg' });
+}
+
+function taiVe(blob, ten) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = ten.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'audio';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+function mocPhuDe(v) {
+  let t = 0;
+  return v.doan.map((d, i) => {
+    const dau = d.moc !== undefined ? d.moc : t;
+    t += (v.mau[i] || 0) / v.rate;
+    return { dau, cuoi: d.moc !== undefined ? d.han : Math.max(dau, t - d.nghi), text: d.text };
+  });
+}
+
+/* ---------- Đọc tệp văn bản ---------- */
+const boThe = (xml) => {
+  const d = new DOMParser().parseFromString(xml.replace(/<\/(w:p|p|div|h\d|li|tr|br)>/g, '\n</$1>').replace(/<br\s*\/?>/g, '\n'), 'text/html');
+  d.querySelectorAll('script,style').forEach((e) => e.remove());
+  return (d.body.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+};
+
+/** Trả về [{ten, text}] — mỗi phần tử là một chương (tệp thường chỉ có một). */
+async function docTep(f) {
+  const duoi = f.name.split('.').pop().toLowerCase();
+  const ten = f.name.replace(/\.[^.]+$/, '');
+  if (['txt', 'md', 'csv'].includes(duoi)) return [{ ten, text: await f.text() }];
+  if (['srt', 'vtt'].includes(duoi)) return [{ ten, text: VnText.docSrt(await f.text()) }];
+  if (duoi === 'pdf') {
+    await napJs(PDFJS);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS.replace('pdf.min', 'pdf.worker.min');
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      text += tc.items.map((x) => x.str + (x.hasEOL ? '\n' : '')).join('') + '\n';
+    }
+    if (!text.trim()) throw new Error('PDF này là ảnh chụp, chưa có chữ để đọc (cần OCR)');
+    return [{ ten, text: text.replace(/([^.!?:…\n])\n(?=\p{Ll})/gu, '$1 ') }];
+  }
+  if (['docx', 'xlsx', 'epub'].includes(duoi)) {
+    await napJs(FFLATE);
+    const zip = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()));
+    const chu = (p) => (zip[p] ? fflate.strFromU8(zip[p]) : '');
+    if (duoi === 'docx') return [{ ten, text: boThe(chu('word/document.xml')) }];
+    if (duoi === 'xlsx') {
+      const xml = (s) => new DOMParser().parseFromString(s || '<x/>', 'application/xml');
+      const chung = [...xml(chu('xl/sharedStrings.xml')).getElementsByTagName('si')].map((e) => e.textContent);
+      return Object.keys(zip).filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/.test(p)).sort().map((p, i) => ({
+        ten: ten + ' - trang ' + (i + 1),
+        text: [...xml(chu(p)).getElementsByTagName('row')].map((r) => [...r.getElementsByTagName('c')].map((c) => {
+          const v = c.getElementsByTagName('v')[0]?.textContent ?? c.textContent;
+          return c.getAttribute('t') === 's' ? chung[Number(v)] : v;
+        }).filter(Boolean).join(', ')).filter(Boolean).join('.\n'),
+      }));
+    }
+    const opfPath = (chu('META-INF/container.xml').match(/full-path="([^"]+)"/) || [])[1];
+    const opf = new DOMParser().parseFromString(chu(opfPath), 'application/xml');
+    const goc = opfPath.replace(/[^/]*$/, '');
+    const muc = new Map([...opf.getElementsByTagName('item')].map((e) => [e.getAttribute('id'), e.getAttribute('href')]));
+    return [...opf.getElementsByTagName('itemref')].map((r) => {
+      const html = chu(goc + decodeURIComponent(muc.get(r.getAttribute('idref')) || ''));
+      const text = boThe(html.replace(/<head[\s\S]*?<\/head>/i, ''));
+      return { ten: (text.split('\n')[0] || ten).slice(0, 70), text };
+    }).filter((c) => c.text.length > 20);
+  }
+  throw new Error('Chưa hỗ trợ loại tệp .' + duoi);
+}
