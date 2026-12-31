@@ -73,12 +73,35 @@ const DU_PHONG = {
   'vi_VN-25hours_single-low': ['vi/vi_VN/25hours_single/low/', '25hours_single', 'low', 1, 63104526],
   'vi_VN-vivos-x_low': ['vi/vi_VN/vivos/x_low/', 'vivos', 'x_low', 65, 27789413],
 };
-/* 23 giọng có sẵn của VieNeu-TTS v3 Turbo (Apache 2.0), vùng miền theo trang mô hình. */
-const VIENEU = {
-  'Bắc': ['Minh Quân', 'Anh Khôi', 'Mai Anh', 'Minh Đức', 'Mạnh Dũng', 'Ngọc Huyền', 'Ngọc Linh', 'Phạm Tuyên', 'Quỳnh Anh', 'Thanh Bình', 'Trúc Ly', 'Xuân Vĩnh', 'Đoan Trang'],
-  'Trung': ['Ngọc Trân', 'Quang Sơn'],
-  'Nam': ['Adam', 'Kim Thanh', 'Minh Triết', 'Mỹ Duyên', 'Thái Sơn', 'Thùy Dung', 'Thục Đoan', 'Đức Trí'],
-};
+/* Giọng có sẵn của VieNeu-TTS v3 Turbo (Apache 2.0): [tên, giới tính, miền, phong cách] theo chính thư viện vieneu 3.9.2 công bố. */
+const VIENEU = [
+  ['Adam bựa', 'Nam', 'Bắc', 'Tự nhiên'],
+  ['Trúc Ly', 'Nữ', 'Bắc', 'Tự nhiên'],
+  ['Thiện Minh', 'Nam', 'Bắc', 'Kể chuyện'],
+  ['Mai Anh', 'Nữ', 'Bắc', 'Tin tức'],
+  ['Hải Đăng', 'Nam', 'Bắc', 'Tự nhiên'],
+  ['Thùy Dung', 'Nữ', 'Nam', 'Tin tức'],
+  ['Thiền Tâm Đức', 'Nam', 'Bắc', 'Kể chuyện'],
+  ['Ngọc Huyền', 'Nữ', 'Bắc', 'Tự nhiên'],
+  ['Quang Sơn', 'Nam', 'Trung', 'Tự nhiên'],
+  ['Ngọc Trân', 'Nữ', 'Trung', 'Tự nhiên'],
+  ['Minh Đức', 'Nam', 'Bắc', 'Tin tức'],
+  ['Phạm Tuyên', 'Nam', 'Bắc', 'Tự nhiên'],
+  ['Thái Sơn', 'Nam', 'Nam', 'Kể chuyện'],
+  ['Xuân Vĩnh', 'Nam', 'Bắc', 'Tự nhiên'],
+  ['Thanh Bình', 'Nam', 'Bắc', 'Kể chuyện'],
+  ['Ngọc Linh', 'Nữ', 'Bắc', 'Kể chuyện'],
+  ['Đoan Trang', 'Nữ', 'Bắc', 'Tự nhiên'],
+  ['Thục Đoan', 'Nữ', 'Nam', 'Kể chuyện'],
+  ['Minh Triết', 'Nam', 'Nam', 'Tin tức'],
+  ['Mỹ Duyên', 'Nữ', 'Nam', 'Đọc truyện'],
+  ['Quỳnh Anh', 'Nữ', 'Bắc', 'Đọc truyện'],
+  ['Đức Trí', 'Nam', 'Nam', 'Đọc truyện'],
+  ['Kim Thanh', 'Nữ', 'Nam', 'Đọc truyện'],
+  ['Adam', 'Nam', 'Nam', 'Tự nhiên'],
+  ['Quốc Tuấn', 'Nam', 'Bắc', 'Tự nhiên'],
+];
+const NHAN_PHONG_CACH = { 'Tin tức': 'MC - Thời sự', 'Kể chuyện': 'Kể chuyện', 'Đọc truyện': 'Kể chuyện' };
 
 let GIONG = [];
 const GIONG_THEO_ID = new Map();
@@ -110,10 +133,8 @@ function dungDanhMuc(voices, mayDoc) {
       });
     }
   }
-  for (const [vung, tenDs] of Object.entries(VIENEU)) {
-    for (const ten of tenDs) {
-      ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (VieNeu)', chatLuong: '48 kHz', vung, giayPhep: 'Apache 2.0', thuongMai: true });
-    }
+  for (const [ten, gioi, vung, kieu] of VIENEU) {
+    ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (VieNeu)', chatLuong: '48 kHz', coSan: [gioi, 'Miền ' + vung, NHAN_PHONG_CACH[kieu]].filter(Boolean), giayPhep: 'Apache 2.0', thuongMai: true });
   }
   for (const ten of mayDoc || []) {
     if (!ds.some((x) => x.id === 'may:' + ten)) ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (máy đọc)', chatLuong: '48 kHz', giayPhep: null, thuongMai: null });

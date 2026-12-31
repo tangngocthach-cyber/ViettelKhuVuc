@@ -153,12 +153,12 @@ VE['tong-quan'] = async (m) => {
 
 const LOC = { q: '', lang: 'vi_VN', kieu: 'tat-ca', so: 60, mo: null };
 const NHAN_GIONG = ['Nam', 'Nữ', 'Trẻ em', 'Người cao tuổi', 'Miền Bắc', 'Miền Trung', 'Miền Nam', 'MC - Thời sự', 'Quảng cáo', 'Kể chuyện', 'Đào tạo', 'Tổng đài', 'Lồng tiếng'];
-const nhanCua = (g) => [...(g.vung ? ['Miền ' + g.vung] : []), ...(NHAN[g.id] || [])];
+const nhanCua = (g) => [...new Set([...(g.coSan || []), ...(NHAN[g.id] || [])])];
 
 VE['kho-giong'] = async (m) => {
   const tai = await modelDaTai();
   const langs = [...new Map(GIONG.map((g) => [g.lang, g.tenLang.replace(/ \((VieNeu|máy đọc)\)/, ' (Vietnam)')]))];
-  m.innerHTML = `<h1>Kho giọng AI</h1><p class="mo">${GIONG.length} giọng, ${langs.length} ngôn ngữ. Đã bỏ các bản trùng người đọc. Nhãn giới tính, phong cách do bạn tự gắn sau khi nghe.</p>
+  m.innerHTML = `<h1>Kho giọng AI</h1><p class="mo">${GIONG.length} giọng, ${langs.length} ngôn ngữ. Đã bỏ các bản trùng người đọc. Giọng VieNeu có sẵn nhãn giới tính, miền, phong cách; giọng khác bạn tự gắn sau khi nghe.</p>
   <div class="hang"><input id="q" placeholder="Tìm tên giọng, nhãn…" value="${h(LOC.q)}">
   <select id="lang"><option value="">Mọi ngôn ngữ</option>${langs.map(([c, t]) => `<option value="${c}"${c === LOC.lang ? ' selected' : ''}>${h(t)}</option>`).join('')}</select></div>
   <div class="hang" id="chips" style="margin:8px 0">${[['tat-ca', 'Tất cả'], ['yeu-thich', 'Yêu thích'], ['da-tai', 'Đã tải'], ['kiem-dinh', 'Đã đọc thử'], ['trinh-duyet', 'Chạy trên trình duyệt'], ['may', 'Cần máy đọc'], ['thuong-mai', 'Dùng thương mại được'], ...NHAN_GIONG.map((n) => ['nhan:' + n, n])].map(([k, t]) => `<button data-k="${h(k)}" class="${LOC.kieu === k ? 'chon' : ''}">${t}</button>`).join('')}</div>
@@ -457,7 +457,7 @@ VE.engine = async (m) => {
   m.innerHTML = `<h1>Engine & Model</h1>
   <div class="the"><h3>Piper trên trình duyệt <span class="tag tot">Đang dùng</span></h3><div class="nho">WebAssembly: ${typeof WebAssembly === 'object' ? 'có' : 'không'} · ${navigator.hardwareConcurrency || '?'} luồng CPU · RAM khoảng ${navigator.deviceMemory ? navigator.deviceMemory + ' GB trở lên' : 'không rõ'} · WebGPU: ${navigator.gpu ? 'trình duyệt có hỗ trợ, bản này chưa dùng' : 'không'}</div>
   <p class="nho mo">Thư viện: ONNX Runtime Web (MIT), piper-phonemize/eSpeak NG (GPL-3.0). Mô hình giọng: xem giấy phép từng giọng.</p></div>
-  <div class="the"><h3>Máy đọc VieNeu trên máy này (23 giọng Việt, 48 kHz, Apache 2.0)</h3>
+  <div class="the"><h3>Máy đọc VieNeu trên máy này (25 giọng Việt, 48 kHz, Apache 2.0)</h3>
   <p class="nho">1) Cài Python 3.10 trở lên. 2) Tải <a href="may-doc/may_doc.py" download>may_doc.py</a> và <a href="may-doc/chay-may-doc.bat" download>chay-may-doc.bat</a> vào cùng một thư mục. 3) Bấm đúp tệp .bat, giữ cửa sổ đó mở. Lần đầu cần mạng để tải mô hình.</p>
   <div class="hang"><input id="url" value="${h(CD.mayUrl)}" size="28"><button id="thu">Kiểm tra kết nối</button><span id="kq" class="nho"></span></div></div>
   <div class="the"><h3>Mô hình đã tải</h3>${tai.size ? `<table>${[...tai].map((k) => `<tr><td>${h(k)}</td><td>${mb(GIONG.find((g) => g.key === k)?.dungLuong || 0)}</td><td><button data-x="${h(k)}">Xoá</button></td></tr>`).join('')}</table>` : '<span class="mo">Chưa tải mô hình nào. Mô hình tự tải khi đọc thử lần đầu.</span>'}</div>
