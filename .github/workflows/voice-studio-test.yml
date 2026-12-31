@@ -20,6 +20,7 @@ jobs:
       - name: Cai va mo may doc VieNeu
         run: |
           pip install vieneu numpy
+          python -c "from vieneu import Vieneu; print('PRESET', Vieneu().list_preset_voices())" 2>/dev/null
           nohup python voice-studio/may-doc/may_doc.py > may.log 2>&1 &
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:8777/giong && break; sleep 5; done || true
           cat may.log
@@ -31,7 +32,7 @@ jobs:
           SHOTS: ${{ github.workspace }}/shots
         run: python voice-studio/test/ui.py
       - name: Nghe lai giong Viet
-        run: python voice-studio/test/nghe_lai.py shots/mau-vais1000.wav
+        run: python voice-studio/test/nghe_lai.py shots
       - if: always()
         uses: actions/upload-artifact@v4
         with:

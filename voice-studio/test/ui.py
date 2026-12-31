@@ -146,10 +146,17 @@ with sync_playwright() as p:
             kq = pg.evaluate("async ([g,c]) => { const k = await docMotDoan(g, chuanCho(g,c), {}); return [k.audio.length / k.rate, AudioTool.dinh(k.audio)]; }", [gid, cau])
             print("doc", gid, "-> %.1f giay, dinh %.2f" % tuple(kq))
             assert kq[0] > 0.5 and kq[1] > 0.05
+        # Lưu mẫu từng giọng Việt để cho máy nghe lại.
+        luu_mau = "async ([g]) => { const t = 'Xin chào quý khách, mời bà con đến cửa hàng trong khu vực để đăng ký.'; const k = await docMotDoan(g, chuanCho(g,t), {}); const b = new Blob(AudioTool.wavParts([AudioTool.pcm16(k.audio)], k.rate)); return Array.from(new Uint8Array(await b.arrayBuffer())); }"
+        for ten, gid in [("vais1000", "piper:vi_VN-vais1000-medium#0"), ("25hours", "piper:vi_VN-25hours_single-low#0"), ("vivos", "piper:vi_VN-vivos-x_low#3")]:
+            open(f"{ANH}/giong-{ten}.wav", "wb").write(bytes(pg.evaluate(luu_mau, [gid])))
+        if os.environ.get("MAY") == "1":
+            for ten in ["Ngọc Huyền", "Thái Sơn"]:
+                open(f"{ANH}/giong-vieneu-{len(ten)}.wav", "wb").write(bytes(pg.evaluate(luu_mau, ["may:" + ten])))
     if os.environ.get("MAY") == "1":
         ten = pg.evaluate("hoiMayDoc()")
         print("may doc VieNeu:", len(ten), ten)
-        for t in ["Minh Quân", "Ngọc Huyền", "Thái Sơn"]:
+        for t in ["Thiện Minh", "Ngọc Huyền", "Thái Sơn"]:
             kq = pg.evaluate("async t => { const k = await docMotDoan('may:'+t, 'Xin chào, mời bà con đăng ký dịch vụ.', {}); return [k.audio.length / k.rate, AudioTool.dinh(k.audio), k.rate]; }", t)
             print("VieNeu", t, "-> %.1f giay, dinh %.2f, %d Hz" % tuple(kq))
             assert kq[0] > 1 and kq[1] > 0.05

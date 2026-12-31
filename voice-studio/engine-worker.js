@@ -43,7 +43,7 @@ async function phienAm(text, giong) {
   await napPhienAm();
   return new Promise((ok, loi) => {
     createPiperPhonemize({
-      print: (dong) => { try { ok(JSON.parse(dong).phoneme_ids); } catch (e) { loi(e); } },
+      print: (dong) => { try { ok(JSON.parse(dong)); } catch (e) { loi(e); } },
       printErr: (e) => loi(new Error(e)),
       locateFile: (u) => (u.endsWith('.wasm') ? wasmPhienAm : u.endsWith('.data') ? dataPhienAm : u),
     }).then((m) => m.callMain(['-l', giong, '--input', JSON.stringify([{ text }]), '--espeak_data', '/espeak-ng-data']))
@@ -71,11 +71,22 @@ function maKyTu(text, map) {
   return ids;
 }
 
+/** Một số mô hình cũ dùng bảng âm vị ngắn hơn bảng mặc định: ghép lại theo bảng của chính mô hình. */
+function maTheoMoHinh(pa, config) {
+  const soKyHieu = config.num_symbols || 256;
+  if (pa.phoneme_ids.every((i) => i < soKyHieu)) return pa.phoneme_ids;
+  const map = config.phoneme_id_map, dem = map._ || [0];
+  const ids = [...(map['^'] || []), ...dem];
+  for (const p of pa.phonemes || []) if (map[p]) ids.push(...map[p], ...dem);
+  ids.push(...(map.$ || []));
+  return ids;
+}
+
 async function doc({ model, sid, text, length, noise, noiseW }, onTienDo) {
   const g = await napGiong(model, onTienDo);
   const ids = g.config.phoneme_type === 'text'
     ? maKyTu(text, g.config.phoneme_id_map)
-    : await phienAm(text, g.config.espeak.voice);
+    : maTheoMoHinh(await phienAm(text, g.config.espeak.voice), g.config);
   const inf = g.config.inference || {};
   const feeds = {
     input: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),

@@ -265,8 +265,10 @@ VE['tao-audio'] = async (m) => {
 };
 
 async function trangThoai(m, podcast) {
-  const viMacDinh = giongVi().filter((g) => g.thuongMai !== false);
+  // Chỉ tự gán giọng chắc chắn đọc được và được dùng thương mại.
+  const viMacDinh = giongVi().filter((g) => g.thuongMai === true && (g.loai === 'piper' || CD.mayOK));
   m.innerHTML = `<h1>${podcast ? 'Podcast AI' : 'Hội thoại AI'}</h1><p class="mo">Mỗi lượt một dòng theo mẫu <b>Tên: lời thoại</b>. ${podcast ? 'Có thể thêm nhạc nền, nhạc tự nhỏ lại khi có lời.' : ''}</p>
+  ${CD.mayOK ? '' : '<p class="nho mo">Trên trình duyệt chỉ có một giọng Việt được dùng thương mại. Muốn mỗi vai một giọng, hãy cài máy đọc VieNeu ở mục <a href="#engine">Engine & Model</a> hoặc chỉnh cao độ từng vai.</p>'}
   <div class="hai"><div><div class="the"><textarea id="thoai">${h(NHAP.thoai)}</textarea><div id="vai"></div>
   <div class="hang" style="margin-top:8px">${podcast ? '<label>Nhạc nền (tệp bạn có quyền dùng) <input type="file" id="nhac" accept="audio/*"></label>' : ''}<button id="tao" class="chinh">Tạo ${podcast ? 'podcast' : 'hội thoại'}</button></div></div><div id="ds"></div></div><div>${bangChinh()}</div></div>`;
   noiChinh();
@@ -274,8 +276,11 @@ async function trangThoai(m, podcast) {
     NHAP.thoai = $('#thoai').value;
     const { vai } = VnText.phanVai(NHAP.thoai);
     vai.forEach((v, i) => { if (!GIONG_THEO_ID.has(NHAP.vai[v])) NHAP.vai[v] = viMacDinh[i % viMacDinh.length]?.id; });
-    $('#vai').innerHTML = vai.map((v, i) => `<div class="hang" style="margin-top:6px"><b style="min-width:90px">${h(v)}</b>${chonGiong('vai' + i, NHAP.vai[v])}<button data-i="${i}">Nghe</button></div>`).join('');
-    vai.forEach((v, i) => { $('#vai' + i).onchange = (e) => { NHAP.vai[v] = e.target.value; }; });
+    $('#vai').innerHTML = vai.map((v, i) => `<div class="hang" style="margin-top:6px"><b style="min-width:90px">${h(v)}</b>${chonGiong('vai' + i, NHAP.vai[v])}<select id="cao${i}" title="Cao độ của vai">${[[0.92, 'Trầm'], [1, 'Vừa'], [1.1, 'Cao']].map(([c, t]) => `<option value="${c}"${(NHAP.cao?.[v] ?? 1) === c ? ' selected' : ''}>${t}</option>`).join('')}</select><button data-i="${i}">Nghe</button></div>`).join('');
+    vai.forEach((v, i) => {
+      $('#vai' + i).onchange = (e) => { NHAP.vai[v] = e.target.value; };
+      $('#cao' + i).onchange = (e) => { (NHAP.cao ||= {})[v] = Number(e.target.value); };
+    });
     $$('#vai button').forEach((b) => { b.onclick = () => ngheThu(NHAP.vai[vai[b.dataset.i]], b); });
   };
   $('#thoai').onchange = veVai;
@@ -285,7 +290,7 @@ async function trangThoai(m, podcast) {
     const { luot } = VnText.phanVai(NHAP.thoai);
     const nhac = podcast ? $('#nhac').files[0] : null;
     themViec(taoViec((luot[0]?.text || 'Hội thoại').slice(0, 50), podcast ? 'Podcast' : 'Hội thoại',
-      luot.map((l) => ({ text: l.text, giong: NHAP.vai[l.vai], p: { ...P } })), nhac ? { nhacNen: nhac } : {}));
+      luot.map((l) => ({ text: l.text, giong: NHAP.vai[l.vai], p: { ...P, cao: P.cao * (NHAP.cao?.[l.vai] ?? 1) } })), nhac ? { nhacNen: nhac } : {}));
   };
   const veDs = () => veDanhSach($('#ds'), (v) => v.loai === (podcast ? 'Podcast' : 'Hội thoại'), 'Chưa có bài.', 8);
   $('#ds').onclick = lamViec;
@@ -460,8 +465,8 @@ VE.engine = async (m) => {
   $('#url').onchange = (e) => { CD.mayUrl = e.target.value.trim().replace(/\/+$/, ''); luuCD(); };
   $('#thu').onclick = async () => {
     $('#kq').textContent = 'Đang kiểm tra…';
-    try { const ds = await hoiMayDoc(); $('#kq').textContent = 'Kết nối được, ' + ds.length + ' giọng'; ds.forEach((t) => { if (!GIONG_THEO_ID.has('may:' + t)) { const g = { id: 'may:' + t, loai: 'may', key: 'vieneu', ten: t, lang: 'vi_VN', tenLang: 'Tiếng Việt (máy đọc)', chatLuong: '48 kHz', giayPhep: null, thuongMai: null }; GIONG.push(g); GIONG_THEO_ID.set(g.id, g); } }); }
-    catch { $('#kq').textContent = 'Chưa kết nối được. Kiểm tra cửa sổ máy đọc còn mở và cho phép trang truy cập mạng nội bộ nếu trình duyệt hỏi.'; }
+    try { const ds = await hoiMayDoc(); CD.mayOK = true; luuCD(); $('#kq').textContent = 'Kết nối được, ' + ds.length + ' giọng'; ds.forEach((t) => { if (!GIONG_THEO_ID.has('may:' + t)) { const g = { id: 'may:' + t, loai: 'may', key: 'vieneu', ten: t, lang: 'vi_VN', tenLang: 'Tiếng Việt (máy đọc)', chatLuong: '48 kHz', giayPhep: null, thuongMai: null }; GIONG.push(g); GIONG_THEO_ID.set(g.id, g); } }); }
+    catch { CD.mayOK = false; luuCD(); $('#kq').textContent = 'Chưa kết nối được. Kiểm tra cửa sổ máy đọc còn mở và cho phép trang truy cập mạng nội bộ nếu trình duyệt hỏi.'; }
   };
   $$('[data-x]').forEach((b) => { b.onclick = async () => {
     const kho = await caches.open('tvas-models-v1');
