@@ -99,6 +99,18 @@ void main() {
     });
   }
 
+  /// Danh sách hội thoại có ghi ra đĩa (vào/ra thật) nên phải chờ thật.
+  Future<void> choDen(WidgetTester t, Finder f) => chay(() async {
+    for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pump(const Duration(milliseconds: 400));
+    expect(f, findsWidgets);
+  });
+
   Future<void> cham(WidgetTester t, Finder f) => chay(() async {
     await t.tap(f);
     for (var i = 0; i < 10; i++) {
@@ -133,6 +145,7 @@ void main() {
   testWidgets('Chọn nhiều đoạn chat rồi xoá', (t) async {
     daXoa.clear();
     await dung(t, const ChatListScreen());
+    await choDen(t, find.text('Nhóm mẫu'));
     expect(find.text('Đoạn đã xoá từ trước'), findsNothing);
     await chay(() async {
       await t.longPress(find.text('Nhóm mẫu'));
@@ -145,6 +158,14 @@ void main() {
     await cham(t, find.byTooltip('Xoá đoạn chat đã chọn'));
     expect(find.text('Xoá 2 đoạn chat?'), findsOneWidget);
     await cham(t, find.text('Xoá'));
+    for (var i = 0; i < 30 && find.text('Nhóm mẫu').evaluate().isNotEmpty; i++) {
+      await chay(() async {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        );
+        await t.pump(const Duration(milliseconds: 100));
+      });
+    }
     expect(daXoa, unorderedEquals([17, 21]));
     expect(find.text('Nhóm mẫu'), findsNothing);
     expect(t.takeException(), isNull);
@@ -154,7 +175,8 @@ void main() {
 
   testWidgets('Thông tin nhóm có link lấy từ máy chủ', (t) async {
     await dung(t, const ChatMediaScreen(conversationId: 17));
-    await cham(t, find.textContaining('Link'));
+    await choDen(t, find.text('Link'));
+    await cham(t, find.text('Link'));
     expect(find.textContaining('viettelkhuvuc.com/tin-mau'), findsWidgets);
     expect(find.textContaining('1.4.19'), findsNothing);
     expect(t.takeException(), isNull);
