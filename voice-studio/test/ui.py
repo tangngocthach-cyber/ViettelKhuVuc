@@ -36,7 +36,12 @@ with sync_playwright() as p:
     print("giong trinh duyet:", so, "| tieng Viet:", viet, "| ngon ngu:", pg.evaluate("new Set(GIONG.map(g=>g.lang)).size"))
     if THAT:
         assert so > 700, so
-    pg.screenshot(path=ANH + "/1-tong-quan.png")
+    def chup(ten):
+        pg.evaluate("document.getElementById('bao').style.display='none'")
+        pg.wait_for_timeout(350)
+        pg.screenshot(path=ANH + "/" + ten + ".png")
+
+    chup("tong-quan")
 
     def di(ma, tieu_de):
         pg.evaluate(f"location.hash='#{ma}'")
@@ -58,7 +63,7 @@ with sync_playwright() as p:
     pg.click("#chips [data-k=yeu-thich]")
     assert pg.locator("#ds [data-g]").count() == 1
     pg.click("#chips [data-k=tat-ca]")
-    pg.screenshot(path=ANH + "/2-kho-giong.png")
+    chup("kho-giong")
 
     di("tao-audio", "Tạo Audio")
     pg.fill("#van", "Xin chào Quý khách. Toàn khu vực đạt 82,5% kế hoạch FTTH ngày 05/01/2027.\nMời bà con đăng ký 5G tại cửa hàng Viettel.")
@@ -83,7 +88,7 @@ with sync_playwright() as p:
         assert os.path.getsize(dl.value.path()) > 5000
     pg.locator("#ds [data-v=nghe]").first.click()
     expect(pg.locator("#ds audio")).to_be_visible()
-    pg.screenshot(path=ANH + "/3-tao-audio.png")
+    chup("tao-audio")
     pg.locator("#ds [data-v=studio]").first.click()
     expect(pg.locator("main h1")).to_have_text("Audio Studio")
     expect(pg.locator("#tt")).to_contain_text("Hz")
@@ -96,7 +101,7 @@ with sync_playwright() as p:
     assert pg.evaluate("STUDIO.a.length") == truoc
     for k in ("lang", "chuan", "nhieu", "vao", "ra"):
         pg.click(f"[data-s={k}]")
-    pg.screenshot(path=ANH + "/4-studio.png")
+    chup("studio")
 
     di("hoi-thoai", "Hội thoại AI")
     assert pg.locator("#vai select[id^=vai]").count() == 2
@@ -130,7 +135,7 @@ with sync_playwright() as p:
         di(ma, td)
     di("cai-dat", "Cài đặt")
     pg.click("[data-mau=cong-nghe]"); pg.click("#sangToi")
-    pg.screenshot(path=ANH + "/5-cai-dat-toi.png")
+    chup("cai-dat")
     pg.reload()
     expect(pg.locator("main h1")).to_have_text("Cài đặt")
     assert pg.evaluate("document.documentElement.dataset.toi") == "1"
@@ -138,7 +143,7 @@ with sync_playwright() as p:
     di("tao-audio", "Tạo Audio")
     rong = pg.evaluate("[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>395).slice(0,6).map(e=>[e.tagName,e.id,e.className,Math.round(e.getBoundingClientRect().width)])")
     assert pg.evaluate("document.documentElement.scrollWidth <= 392"), (pg.evaluate("document.documentElement.scrollWidth"), rong)
-    pg.screenshot(path=ANH + "/6-dien-thoai.png")
+    chup("dien-thoai")
     if THAT:
         # Đọc thêm giọng tiếng Anh nhiều người và giọng VIVOS.
         pg.set_viewport_size({"width": 1366, "height": 850})

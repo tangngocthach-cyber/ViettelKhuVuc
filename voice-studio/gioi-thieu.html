@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thạch Voice AI Studio - Giới thiệu và hướng dẫn</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+body{margin:0;font:16px/1.6 system-ui,"Segoe UI",Roboto,sans-serif;color:#1a202c;background:#f6f7f9}
+main{max-width:900px;margin:auto;padding:20px}
+section{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:4px 18px 12px;margin:14px 0}
+a.nut{display:inline-block;background:#d6002a;color:#fff;border-radius:8px;padding:9px 16px;text-decoration:none;font-weight:600;margin:4px 6px 4px 0}
+a.nhat{background:#fff;color:#d6002a;border:1px solid #d6002a}
+img,svg{max-width:100%;height:auto}figure{margin:12px 0}figcaption{color:#64748b;font-size:14px}
+figure img{border:1px solid #e2e8f0;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e2e8f0;padding:6px;text-align:left;vertical-align:top}
+@media(prefers-color-scheme:dark){body{background:#0f131a;color:#e8edf5}section{background:#171d27;border-color:#2a3342}a.nhat{background:transparent}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/phan-mem/index.php">← Trung tâm phần mềm</a></p>
+<h1>Thạch Voice AI Studio</h1>
+<p>Đọc văn bản thành tiếng ngay trên máy của bạn. Miễn phí, không cần tài khoản, không giới hạn số ký tự. Văn bản và âm thanh không gửi lên máy chủ.</p>
+<p><a class="nut" href="./">▶ Sử dụng trực tuyến</a><a class="nut nhat" href="may-doc/may-doc-thach-voice.zip">Tải máy đọc VieNeu cho Windows (.zip)</a></p>
+
+<section><h2>Cài trên từng thiết bị</h2>
+<table>
+<tr><th>Windows, Linux</th><td>Mở <a href="./">bản trực tuyến</a> bằng Chrome hoặc Edge → biểu tượng cài đặt trên thanh địa chỉ, hoặc menu ⋮ → Cài đặt ứng dụng.</td></tr>
+<tr><th>macOS</th><td>Chrome/Edge như trên, hoặc Safari → Tệp → Thêm vào Dock.</td></tr>
+<tr><th>Android</th><td>Chrome → menu ⋮ → Thêm vào màn hình chính → Cài đặt.</td></tr>
+<tr><th>iPhone, iPad</th><td>Safari → nút Chia sẻ → Thêm vào MH chính. Máy đời cũ có thể thiếu bộ nhớ khi nạp mô hình.</td></tr>
+</table>
+<p>Hiện là ứng dụng web cài được (PWA). Chưa có tệp EXE, MSI, DMG, APK riêng. Đã kiểm thử tự động trên Chromium (Linux) và khổ màn hình điện thoại; chưa thử trên máy iPhone, macOS thật.</p></section>
+
+<section><h2>Cách dùng</h2>
+<ol><li>Vào <b>Kho giọng AI</b>, bấm <b>Nghe thử</b>. Lần đầu cần mạng để tải mô hình (khoảng 28–63 MB mỗi mô hình).</li>
+<li>Vào <b>Tạo Audio</b>, dán văn bản hoặc chọn tệp TXT, DOCX, PDF, XLSX, EPUB, SRT.</li>
+<li>Bấm <b>Tạo audio</b>, sau đó tải WAV, MP3 hoặc phụ đề SRT/VTT.</li></ol>
+<h3>Thêm 25 giọng Việt chất lượng cao (máy tính Windows)</h3>
+<ol><li>Cài Python 3.10 trở lên từ python.org.</li><li>Tải tệp zip ở trên, giải nén, bấm đúp <b>chay-may-doc.bat</b>. Lần đầu chờ vài phút.</li><li>Giữ cửa sổ đó mở. Trong ứng dụng vào <b>Engine &amp; Model</b> → <b>Kiểm tra kết nối</b>, đồng ý nếu trình duyệt hỏi quyền truy cập mạng nội bộ.</li></ol></section>
+
+<section><h2>Sơ đồ hoạt động</h2>
+<svg viewBox="0 0 720 220" role="img" aria-label="Sơ đồ: văn bản được xử lý ngay trên thiết bị" font-size="14" font-family="system-ui,sans-serif">
+<defs><marker id="m" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#d6002a"/></marker></defs>
+<g fill="none" stroke="#d6002a" stroke-width="2"><rect x="10" y="30" width="140" height="56" rx="10"/><rect x="200" y="30" width="160" height="56" rx="10"/><rect x="410" y="30" width="140" height="56" rx="10"/><rect x="600" y="30" width="110" height="56" rx="10"/><rect x="410" y="140" width="140" height="56" rx="10"/>
+<g marker-end="url(#m)"><path d="M150 58H196"/><path d="M360 58H406"/><path d="M550 58H596"/><path d="M280 86V168H406"/></g></g>
+<g fill="currentColor" text-anchor="middle"><text x="80" y="63">Văn bản, tệp</text><text x="280" y="54">Chuẩn hóa tiếng Việt</text><text x="280" y="73">số, ngày, từ điển</text><text x="480" y="54">Piper (ONNX)</text><text x="480" y="73">trong trình duyệt</text><text x="655" y="63">WAV, MP3</text><text x="480" y="164">VieNeu (tùy chọn)</text><text x="480" y="183">127.0.0.1</text></g>
+</svg>
+<p>Cả hai máy đọc đều chạy trên thiết bị của bạn. Mạng chỉ dùng để tải thư viện và mô hình lần đầu.</p></section>
+
+<section><h2>Ảnh màn hình</h2>
+<figure><img src="anh/tong-quan.png" alt="Trang tổng quan" loading="lazy"><figcaption>Tổng quan</figcaption></figure>
+<figure><img src="anh/kho-giong.png" alt="Kho giọng AI" loading="lazy"><figcaption>Kho giọng AI</figcaption></figure>
+<figure><img src="anh/tao-audio.png" alt="Tạo audio" loading="lazy"><figcaption>Tạo Audio và lịch sử</figcaption></figure>
+<figure><img src="anh/studio.png" alt="Audio Studio" loading="lazy"><figcaption>Audio Studio</figcaption></figure></section>
+
+<section><h2>Yêu cầu và giấy phép</h2>
+<ul><li>Trình duyệt đời mới có WebAssembly. Nên có RAM từ 4 GB.</li>
+<li>Giọng VieNeu: Apache 2.0, được dùng cho kinh doanh.</li>
+<li>Trên trình duyệt, giọng Việt <b>vais1000</b> (CC BY 4.0) được dùng cho kinh doanh khi ghi nguồn. Giọng <b>VIVOS</b> chỉ dùng phi thương mại. Giọng <b>25hours</b> chưa rõ giấy phép.</li>
+<li>Giọng nước ngoài: xem giấy phép từng giọng trong mục Chi tiết.</li>
+<li>Không dùng giọng để mạo danh người khác hoặc tạo thông tin giả.</li></ul></section>
+
+<section><h2>Phiên bản 1.0.0 (01/2027)</h2>
+<p><b>Đã có:</b> kho giọng (tìm, lọc, yêu thích, nhãn, đọc thử), tạo audio một giọng và đa ngôn ngữ, hội thoại, podcast có nhạc nền, lồng tiếng theo phụ đề, sách nói theo chương, hàng đợi đọc tiếp khi gián đoạn, Audio Studio, từ điển phát âm Viettel, xuất WAV/MP3/SRT/VTT, giao diện sáng tối, dùng khi mất mạng.</p>
+<p><b>Chưa có:</b> sao chép giọng, AI viết kịch bản/tóm tắt/dịch, OCR, đọc từ địa chỉ web, xuất FLAC/AAC/OGG/M4A, ghép tiếng thẳng vào video, giao diện tiếng Anh, tài khoản và phân quyền, bộ cài riêng cho từng hệ điều hành.</p></section>
+</main>
+</body>
+</html>

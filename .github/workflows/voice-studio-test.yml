@@ -5,7 +5,7 @@ on:
     paths: ['voice-studio/**', '.github/workflows/voice-studio-test.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -33,6 +33,14 @@ jobs:
         run: python voice-studio/test/ui.py
       - name: Nghe lai giong Viet
         run: python voice-studio/test/nghe_lai.py shots
+      - name: Luu anh man hinh that vao nhanh
+        run: |
+          mkdir -p voice-studio/anh
+          for a in tong-quan kho-giong tao-audio studio; do cp shots/$a.png voice-studio/anh/; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice-studio/anh
+          git diff --cached --quiet || (git commit -qm "Anh man hinh Thach Voice Studio tu lan thu that [bot]" && git push -q)
       - if: always()
         uses: actions/upload-artifact@v4
         with:
