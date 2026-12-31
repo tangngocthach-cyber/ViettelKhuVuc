@@ -99,7 +99,7 @@ with sync_playwright() as p:
     pg.screenshot(path=ANH + "/4-studio.png")
 
     di("hoi-thoai", "Hội thoại AI")
-    assert pg.locator("#vai select").count() == 2
+    assert pg.locator("#vai select[id^=vai]").count() == 2
     pg.click("#tao")
     cho_xong("Hội thoại")
 
