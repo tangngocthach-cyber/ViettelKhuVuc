@@ -20,9 +20,9 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p out
           for d in apps/*; do
-            m=$(basename "$d"); B=$(mktemp -d); mkdir -p "$B/lop"
+            m=$(basename "$d"); B=$(mktemp -d); mkdir -p "$B/lop"; V=$(cat "$d/ban"); IFS=. read -r a b c <<< "$V"; CODE=$((a*1000000+b*10000+c*100+99))
             "$BT/aapt2" compile --dir "$d/res" -o "$B/res.zip"
-            "$BT/aapt2" link -I "$NEN" --manifest "$d/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 36 --version-code 1000099 --version-name 1.0.0 -0 zip --java "$B/r" -o "$B/a.apk" "$B/res.zip"
+            "$BT/aapt2" link -I "$NEN" --manifest "$d/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 36 --version-code "$CODE" --version-name "$V" -0 zip --java "$B/r" -o "$B/a.apk" "$B/res.zip"
             javac -nowarn --release 8 -cp "$NEN" -d "$B/lop" $(find java "$B/r" -name '*.java') || javac -nowarn -source 8 -target 8 -bootclasspath "$NEN" -d "$B/lop" $(find java "$B/r" -name '*.java')
             "$BT/d8" --release --min-api 24 --lib "$NEN" --output "$B" $(find "$B/lop" -name '*.class')
             (cd "$B" && zip -q a.apk classes.dex)
