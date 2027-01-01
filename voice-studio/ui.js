@@ -126,6 +126,7 @@ async function ngheThu(id, nut, cau, p) {
     if (lan !== PHAT.lan) return; // người dùng đã bấm giọng khác
     trangNut(nut, 'phat');
     phat(kq.audio, kq.rate, nut);
+    window.dispatchEvent(new CustomEvent('tvas-da-doc', { detail: g }));
   } catch (e) {
     if (lan === PHAT.lan) { dungPhat(); bao(e.message, 7000); }
   }

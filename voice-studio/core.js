@@ -454,9 +454,15 @@ async function guiVaoApp(blob, ten) {
   }
 }
 
+// Rút gọn tên bài/tệp mà không cắt giữa chữ.
+function tenNgan(s, n = 50) {
+  let t = String(s).replace(/\s+/g, ' ').trim();
+  if (t.length > n) { t = t.slice(0, n + 1); const i = t.lastIndexOf(' '); t = t.slice(0, i > n * 0.6 ? i : n).trim(); }
+  return t;
+}
 function taiVe(blob, ten) {
   const duoi = (ten.match(/\.[a-z0-9]{2,5}$/i) || [''])[0];
-  const than = ten.slice(0, ten.length - duoi.length).replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'audio';
+  const than = tenNgan(ten.slice(0, ten.length - duoi.length).replace(/\//g, '-').replace(/[\\:*?"<>|]+/g, ' '), 80) || 'audio';
   if (window.FlutterLuuFile) { guiVaoApp(blob, than + duoi).catch(() => bao('Không chuyển được tệp sang ứng dụng')); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

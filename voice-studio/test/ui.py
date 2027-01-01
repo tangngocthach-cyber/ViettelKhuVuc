@@ -36,6 +36,7 @@ with sync_playwright() as p:
     print("giong trinh duyet:", so, "| tieng Viet:", viet, "| ngon ngu:", pg.evaluate("new Set(GIONG.map(g=>g.lang)).size"))
     if THAT:
         assert so > 700, so
+    assert pg.evaluate("tenNgan('Kiểm  thử ngày 01-01-2027: doanh thu đạt 82,5% kế hoạch năm')") == "Kiểm thử ngày 01-01-2027: doanh thu đạt 82,5% kế"
     def chup(ten):
         pg.evaluate("document.getElementById('bao').style.display='none'")
         pg.wait_for_timeout(350)
@@ -161,7 +162,7 @@ with sync_playwright() as p:
       const ra = nhan.flatMap((m) => [...atob(m.data)].map((c) => c.charCodeAt(0)));
       return { so: nhan.length, dung: ra.length === goc.length && ra.every((x, i) => x === goc[i]), ten: nhan[0].ten, i: nhan.map((m) => m.i) };
     }""")
-    assert kq["dung"] and kq["so"] == 3 and kq["i"] == [0, 1, 2] and kq["ten"] == "Bài thử  số 1.wav", kq
+    assert kq["dung"] and kq["so"] == 3 and kq["i"] == [0, 1, 2] and kq["ten"] == "Bài thử số 1.wav", kq
 
     # Soạn lời thoại khi máy chủ chưa nối AI: có nút chép lời nhắc, dán kết quả rồi đọc thành hội thoại.
     di("tro-ly-ai", "Trợ lý AI")

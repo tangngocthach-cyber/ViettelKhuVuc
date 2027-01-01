@@ -38,7 +38,7 @@ async function taoPhuDe(tep, model, lang, baoTienDo) {
   for (let i = 0; i < khuc.length; i++) {
     const { dau, cuoi, mau } = khuc[i];
     baoTienDo(`Đang nghe câu ${i + 1}/${khuc.length}…`, i / khuc.length);
-    const kq = await goiNhanDang({ model: moHinhNghe(model, lang), lang, doan: mau, moc: false }, ({ nhan, tong }) => baoTienDo(`Đang tải mô hình nhận dạng: ${tong ? Math.round((100 * nhan) / tong) : 0}%`, 0));
+    const kq = await goiNhanDang({ model: moHinhNghe(model, lang), lang, doan: mau, moc: false }, ({ nhan, tong }) => { const pc = tong ? Math.round((100 * nhan) / tong) : 0; baoTienDo(pc < 100 ? `Đang tải mô hình nhận dạng: ${pc}%` : 'Đang chuẩn bị mô hình nhận dạng…', 0); });
     moc.push({ dau, cuoi, text: vietHoaDau(kq.text) });
   }
   return chiaDong(moc);

@@ -95,7 +95,9 @@ async function kho(che, lam) {
     t.onabort = () => loi(t.error);
   });
 }
-const banLuu = () => ({ id: D.id, ten: D.ten, ngay: Date.now(), video: D.video, logo: D.logo, nhac: D.nhac, segs: D.segs.map((s) => ({ dau: s.dau, cuoi: s.cuoi, goc: s.goc, dich: s.dich, nguoi: s.nguoi })), vai: D.vai, cai: D.cai });
+// Tiếng đã lồng lưu cùng dự án: mở lại mà xuất video vẫn còn giọng lồng.
+const tiengCua = (s) => (s.audio instanceof Float32Array ? { audio: s.audio, rate: s.rate, datDau: s.datDau, datCuoi: s.datCuoi, canh: s.canh || '' } : {});
+const banLuu = () => ({ id: D.id, ten: D.ten, ngay: Date.now(), video: D.video, logo: D.logo, nhac: D.nhac, segs: D.segs.map((s) => ({ dau: s.dau, cuoi: s.cuoi, goc: s.goc, dich: s.dich, nguoi: s.nguoi, ...tiengCua(s) })), vai: D.vai, cai: D.cai });
 let henLuu = null;
 function luuDuAn() {
   clearTimeout(henLuu);
@@ -438,7 +440,7 @@ const taoPhuDe = () => lamViec('Tạo phụ đề', async () => {
     kiemHuy();
     thanhViec(`Đang nghe câu ${i + 1}/${khuc.length}…`, i / khuc.length, dungViecNay);
     const { dau, cuoi, mau } = khuc[i];
-    const kq = await goiAI({ model: moHinhNghe(D.cai.asr, D.cai.nguon), lang: D.cai.nguon || undefined, doan: mau, moc: false }, (t) => thanhViec(`Đang tải mô hình nhận dạng: ${pt(t)}%`, pt(t) / 100));
+    const kq = await goiAI({ model: moHinhNghe(D.cai.asr, D.cai.nguon), lang: D.cai.nguon || undefined, doan: mau, moc: false }, (t) => thanhViec(pt(t) < 100 ? `Đang tải mô hình nhận dạng: ${pt(t)}%` : 'Đang chuẩn bị mô hình nhận dạng…', pt(t) / 100));
     ra.push({ dau, cuoi, text: vietHoaDau(kq.text) });
   }
   D.segs = chiaDong(ra).map((x) => ({ dau: x.dau, cuoi: x.cuoi, goc: x.text, dich: '', nguoi: 'A' }));
@@ -592,6 +594,7 @@ const longTieng = () => lamViec('Lồng tiếng', async () => {
   thanhViec('Đang trộn âm thanh…', 1);
   R.ban = true;
   await tronTieng();
+  luuDuAn();
   veDsCau();
   ve();
   const n = D.segs.filter((s) => s.canh).length;
@@ -745,7 +748,7 @@ const VIEC = {
     $('#fVideo').onchange = (e) => chonVideo(e.target.files[0]);
     $('#ten').onchange = (e) => { D.ten = e.target.value.trim(); luuDuAn(); };
     $('#moi').onclick = async () => { await luuNgay(); await moDuAn({ id: uid(), ten: '', video: null, segs: [], vai: {}, cai: CAI_MD() }); };
-    $('#xuatDA').onclick = () => { const { video, logo, nhac, ...x } = banLuu(); taiVe(new Blob([JSON.stringify(x, null, 1)], { type: 'application/json' }), `${D.ten || 'du-an'}.json`); };
+    $('#xuatDA').onclick = () => { const { video, logo, nhac, ...x } = banLuu(); x.segs = x.segs.map(({ dau, cuoi, goc, dich, nguoi }) => ({ dau, cuoi, goc, dich, nguoi })); taiVe(new Blob([JSON.stringify(x, null, 1)], { type: 'application/json' }), `${D.ten || 'du-an'}.json`); };
     $('#nhapDA').onchange = async (e) => {
       try {
         const x = JSON.parse(await e.target.files[0].text());
@@ -993,13 +996,14 @@ async function moDuAn(x) {
   const md = CAI_MD();
   const cai = { ...md, ...x.cai };
   for (const k of ['am', 'sub', 'che', 'logo', 'chu']) cai[k] = { ...md[k], ...(x.cai || {})[k] };
-  Object.assign(D, { id: x.id, ten: x.ten || '', vai: x.vai || {}, cai, segs: (x.segs || []).map((s) => ({ dau: +s.dau || 0, cuoi: +s.cuoi || 0, goc: String(s.goc || ''), dich: String(s.dich || ''), nguoi: String(s.nguoi || 'A') })) });
+  Object.assign(D, { id: x.id, ten: x.ten || '', vai: x.vai || {}, cai, segs: (x.segs || []).map((s) => ({ dau: +s.dau || 0, cuoi: +s.cuoi || 0, goc: String(s.goc || ''), dich: String(s.dich || ''), nguoi: String(s.nguoi || 'A'), ...tiengCua(s) })) });
   R.tron = null;
   R.vt = 0;
   R.doc.clear();
   await napLogo(x.logo);
   await napNhac(x.nhac);
   await napVideo(x.video || null).catch((e) => { D.video = null; bao(e.message); });
+  R.ban = true; // bản trộn phải dựng lại từ dự án vừa mở
   datKhung();
   veDsCau();
   veViec();

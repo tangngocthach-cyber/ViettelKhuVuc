@@ -140,7 +140,7 @@ VE['kho-giong'] = async (m) => {
   const veDs = () => {
     const ds = loc();
     $('#dem').textContent = ds.length + ' giọng phù hợp';
-    $('#ds').innerHTML = ds.slice(0, LOC.so).map((g) => `<div class="the" data-g="${h(g.id)}"><div class="hang" style="flex-wrap:nowrap">${anhGiong(g)}<div style="flex:1;min-width:0"><b>${h(g.ten)}</b><div class="nho mo">${h(g.tenLang)}</div></div><button class="tron${YEU_THICH.has(g.id) ? ' dang' : ''}" data-a="thich" title="Yêu thích" aria-label="Yêu thích">${ic('tim')}</button></div><div>${tags(g)}</div><div class="hang" style="margin-top:10px">${dungDuoc(g) ? `<button data-a="nghe" class="phu">${ic('phat')} Nghe thử</button><button data-a="dung" class="chinh">${ic('ok')} Dùng giọng</button>` : `<a class="nut" href="#engine">${ic('chip')} Bật máy đọc để nghe</a>`}<button data-a="ct">${ic('hoi')} Chi tiết</button></div></div>`).join('');
+    $('#ds').innerHTML = ds.slice(0, LOC.so).map((g) => `<div class="the" data-g="${h(g.id)}"><div class="hang" style="flex-wrap:nowrap">${anhGiong(g)}<div style="flex:1;min-width:0"><b>${h(g.ten)}</b><div class="nho mo">${h(g.tenLang)}</div></div><button class="tron${YEU_THICH.has(g.id) ? ' dang' : ''}" data-a="thich" title="Yêu thích" aria-label="Yêu thích">${ic('tim')}</button></div><div class="nhanG">${tags(g)}</div><div class="nutG">${dungDuoc(g) ? `<button data-a="nghe" class="phu">${ic('phat')} Nghe thử</button><button data-a="dung" class="chinh">${ic('ok')} Dùng giọng</button>` : `<a class="nut" href="#engine">${ic('chip')} Bật máy đọc để nghe</a>`}<button data-a="ct">${ic('hoi')} Chi tiết</button></div></div>`).join('');
     $('#them').style.display = ds.length > LOC.so ? '' : 'none';
   };
   const veCt = async () => {
@@ -174,7 +174,12 @@ VE['kho-giong'] = async (m) => {
   };
   veDs();
   veCt();
+  window.onDaDoc = (g) => {
+    if (g.loai === 'piper') tai.add(g.key);
+    $$('#ds [data-g]').forEach((c) => { const x = GIONG_THEO_ID.get(c.dataset.g); if (x) c.querySelector('.nhanG').innerHTML = tags(x); });
+  };
 };
+window.addEventListener('tvas-da-doc', (e) => window.onDaDoc?.(e.detail));
 
 const LA_VIET = /[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/i;
 let TAB = 'mot';
@@ -218,7 +223,7 @@ VE['tao-audio'] = async (m) => {
   };
   $('#thu').onclick = (e) => { const d = VnText.chiaDoan(van.value)[0]; if (d) ngheThu(CD.giong, e.currentTarget, d.text); else bao('Chưa có nội dung'); };
   const tao = () => {
-    const ten = van.value.trim().split('\n')[0].slice(0, 50);
+    const ten = tenNgan(van.value.trim().split('\n')[0]);
     const luot = TAB === 'ngu'
       ? van.value.split(/\n+/).filter((x) => x.trim()).map((text) => ({ text, giong: LA_VIET.test(text) ? CD.giong : $('#giong2').value, p: { ...P } }))
       : [{ text: van.value, giong: CD.giong, p: { ...P } }];
@@ -255,7 +260,7 @@ async function trangThoai(m, podcast) {
     veVai();
     const { luot } = VnText.phanVai(NHAP.thoai);
     const nhac = podcast ? $('#nhac').files[0] : null;
-    themViec(taoViec((luot[0]?.text || 'Hội thoại').slice(0, 50), podcast ? 'Podcast' : 'Hội thoại',
+    themViec(taoViec(tenNgan(luot[0]?.text || 'Hội thoại'), podcast ? 'Podcast' : 'Hội thoại',
       luot.map((l) => ({ text: l.text, giong: NHAP.vai[l.vai], p: { ...P, cao: P.cao * (NHAP.cao?.[l.vai] ?? 1) } })), nhac ? { nhacNen: nhac } : {}));
   };
   const veDs = () => veDanhSach($('#ds'), (v) => v.loai === (podcast ? 'Podcast' : 'Hội thoại'), 'Chưa có bài.', 8);

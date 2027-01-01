@@ -193,6 +193,9 @@ with sync_playwright() as p:
     pg.click("#dsDA [data-m=mo]")
     pg.wait_for_function("D.segs.length && v.videoWidth === 640")
     assert pg.evaluate("D.segs[1].nguoi === 'B' && D.cai.khung === '9:16' && !!R.logo")
+    # Giọng đã lồng còn nguyên sau khi mở lại: xuất video không được mất tiếng lồng.
+    assert pg.evaluate("D.segs.every(s => s.audio instanceof Float32Array && s.datCuoi > s.datDau)")
+    assert pg.evaluate("tronTieng().then(b => b.getChannelData(0).slice(0, 48000 * 3).reduce((m, x) => Math.max(m, Math.abs(x)), 0))") > 0.05
 
     # Sửa câu: tách, gộp, xóa.
     pg.click("[data-i='0'] [data-c=tach]")
@@ -207,6 +210,12 @@ with sync_playwright() as p:
         pg.wait_for_timeout(200)
         rong = pg.evaluate("document.documentElement.scrollWidth")
         assert rong <= 392, (k, rong, pg.evaluate("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>395 && !e.closest('#buoc')).slice(0,5).map(e=>[e.tagName,e.id,e.className])"))
+    pg.set_viewport_size({"width": 320, "height": 700})
+    for k in ["video", "phude", "dich", "giong", "kieu", "xuat", "them"]:
+        buoc(k)
+        pg.wait_for_timeout(200)
+        assert pg.evaluate("document.documentElement.scrollWidth") <= 322, k
+    pg.set_viewport_size({"width": 390, "height": 844})
     buoc("giong")
     chup("5-dien-thoai")
     b.close()
