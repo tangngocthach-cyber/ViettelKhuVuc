@@ -76,3 +76,14 @@ test('mọi tệp JS/CSS đều gọi kèm số bản dựng, khớp với sw.js
     for (const m of doc(p).matchAll(/new Worker\(([^;]*?)(?:, \{[^}]*\})?\)/g)) assert.ok(m[1].includes('BAN_DUNG'), `${p}: ${m[0]}`);
   }
 });
+
+test('phụ đề: dòng chia đều, đưa sang đọc thì nối lại thành câu', () => {
+  const { chiaDong } = require('../phude.js');
+  const VnText = require('../vn-text.js');
+  const cau = 'Chào mừng quý khách đến với cửa hàng của chúng tôi hôm nay chúng tôi giới thiệu gói cước mới cho gia đình.';
+  const d = chiaDong([{ dau: 0, cuoi: 5, text: cau }]);
+  assert.equal(d.length, 2);
+  assert.ok(Math.min(...d.map((x) => x.text.length)) > 40, d.map((x) => x.text).join(' | '));
+  assert.equal(VnText.docSrt(VnText.phuDe(d, 'srt')), cau);
+  assert.equal(VnText.docSrt('1\n00:00:00,000 --> 00:00:01,000\nXin chào.\n\n2\n00:00:01,000 --> 00:00:02,000\nMC: mời anh\n'), 'Xin chào.\nMC: mời anh');
+});

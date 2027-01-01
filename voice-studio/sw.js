@@ -1,7 +1,7 @@
 /* Lưu vỏ ứng dụng và thư viện để dùng khi mất mạng. Mô hình giọng do engine-worker tự lưu. */
 'use strict';
-const PB = '?v=123'; // đổi cùng số với index.html mỗi lần phát hành
-const KHO = 'tvas-vo-1.2.3';
+const PB = '?v=124'; // đổi cùng số với index.html mỗi lần phát hành
+const KHO = 'tvas-vo-1.2.4';
 const VO = ['./', 'index.html', 'icons/icon-96.png', 'icons/icon-192.png', 'manifest.json', 'dubbing/', 'dubbing/index.html', 'dubbing/manifest.json',
   ...['style.css', 'ui.js', 'ai.js', 'phude.js', 'ai-worker.js', 'vn-text.js', 'audio.js', 'core.js', 'app.js', 'engine-worker.js', 'dubbing/dubbing.css', 'dubbing/dubbing.js'].map((x) => x + PB)];
 const CDN = 'https://cdn.jsdelivr.net/npm/';

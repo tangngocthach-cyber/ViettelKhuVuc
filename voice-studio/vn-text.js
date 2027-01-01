@@ -169,7 +169,9 @@
   function docSrt(noiDung) {
     return String(noiDung).replace(/\r/g, '').split('\n')
       .filter((d) => d.trim() && !/^\d+$/.test(d.trim()) && !/-->/.test(d) && !/^WEBVTT/.test(d))
-      .map((d) => d.replace(/<[^>]+>/g, '').trim()).join('\n');
+      .map((d) => d.replace(/<[^>]+>/g, '').trim())
+      // Một câu bị ngắt qua nhiều dòng phụ đề được nối lại, nếu không máy đọc sẽ dừng giữa câu.
+      .reduce((ra, d) => (ra ? ra + (/[.!?…:]["”')\]]*$/.test(ra) || /^([-–]|[\p{L}\d ]{1,20}:\s)/u.test(d) ? '\n' : ' ') + d : d), '');
   }
 
   return { docSo, docTungSo, chuanHoaSo, chuanHoa, apTuDien, chiaDoan, phanVai, phuDe, docSrt, TU_DIEN_VIETTEL };

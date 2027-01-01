@@ -55,9 +55,11 @@ function chiaDong(moc, toiDa = 84) {
     const tu = m.text.trim().split(/\s+/).filter(Boolean);
     if (!tu.length) continue;
     const nhom = [''];
+    // Chia các dòng dài gần bằng nhau, để không còn một dòng cuối chỉ vài chữ.
+    const dai = tu.join(' ').length, soDong = Math.ceil(dai / toiDa), dich = dai / soDong;
     for (const w of tu) {
       const cuoi = nhom[nhom.length - 1];
-      if (cuoi && (cuoi.length + w.length + 1 > toiDa || (/[.!?…]$/.test(cuoi) && cuoi.length > 30))) nhom.push(w);
+      if (cuoi && (cuoi.length + w.length + 1 > toiDa || (nhom.length < soDong && cuoi.length + (w.length + 1) / 2 > dich) || (/[.!?…]$/.test(cuoi) && cuoi.length > 30))) nhom.push(w);
       else nhom[nhom.length - 1] = cuoi ? cuoi + ' ' + w : w;
     }
     const tong = nhom.reduce((t, x) => t + x.length, 0);
