@@ -229,7 +229,8 @@ async function hoiMayChu() {
 }
 function themGiongMayChu() {
   for (let i = GIONG.length - 1; i >= 0; i--) if (GIONG[i].loai === 'sv') { GIONG_THEO_ID.delete(GIONG[i].id); GIONG.splice(i, 1); }
-  for (const n of MC.giong) {
+  // Giọng Viettel đứng trước các nhà cung cấp khác.
+  for (const n of [...MC.giong].sort((a, b) => (b.ncc === 'viettel_tts') - (a.ncc === 'viettel_tts'))) {
     for (const [ma, ten] of Object.entries(n.ds || {})) {
       const g = { id: `sv:${n.ncc}:${ma}`, loai: 'sv', key: 'sv', ncc: n.ncc, ma, ten: String(ten), lang: 'vi_VN', tenLang: `Tiếng Việt (${n.ten})`, chatLuong: n.ten, giayPhep: `Theo hợp đồng dịch vụ ${n.ten}`, thuongMai: null };
       GIONG.push(g);

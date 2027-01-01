@@ -20,7 +20,7 @@ def wav(giay=1.0, rate=22050):
     return base64.b64encode(b.getvalue()).decode()
 
 TRANG_THAI = {"dang_nhap": True, "csrf": "ma-1", "gui": [], "get": 0}
-GIONG_GIA = [{"ncc": "viettel_tts", "ten": "Viettel AI", "ds": {"hn-thu": "Giọng thử nữ miền Bắc", "hcm-thu": "Giọng thử nam miền Nam"}}]
+GIONG_GIA = [{"ncc": "openai", "ten": "OpenAI", "ds": {"nova": "Nova thử"}}, {"ncc": "viettel_tts", "ten": "Viettel AI", "ds": {"hn-thu": "Giọng thử nữ miền Bắc", "hcm-thu": "Giọng thử nam miền Nam"}}]
 
 def cau_noi(route):
     r = route.request
@@ -55,12 +55,20 @@ with sync_playwright() as p:
         pg.evaluate(f"location.hash='#{ma}'")
         expect(pg.locator("main h1")).to_have_text(tieu_de)
 
+    # Chuyển trang liên tục trước khi trang kịp vẽ xong: không được báo lỗi, trang cuối phải đúng.
+    pg.evaluate("""async () => {
+      const ds = Object.keys(TRANG);
+      for (let v = 0; v < 6; v++) for (const a of ds) { location.hash = '#' + a; await new Promise(r => setTimeout(r, v)); }
+    }""")
+    pg.wait_for_timeout(800)
+    assert not loi, loi[:5]
     di("kho-giong", "Kho giọng AI")
-    expect(pg.locator("main")).to_contain_text("Có 2 giọng máy chủ (Viettel AI)")
+    expect(pg.locator("main")).to_contain_text("Có 3 giọng máy chủ (OpenAI, Viettel AI)")
     pg.click("#chips [data-k=may-chu]")
-    expect(pg.locator("#ds [data-g]")).to_have_count(2)
+    expect(pg.locator("#ds [data-g]")).to_have_count(3)
     expect(pg.locator("#ds [data-g] >> nth=0")).to_contain_text("Qua máy chủ")
     pg.screenshot(path=ANH + "/may-chu-kho.png")
+    assert pg.eval_on_selector("#lang option[value=vi_VN]", "o=>o.textContent") == "Tiếng Việt (Vietnam)"
     assert pg.eval_on_selector_all("#chips button.chon", "e=>e.map(x=>x.dataset.k)") == ["may-chu"], pg.eval_on_selector_all("#chips button.chon", "e=>e.map(x=>x.dataset.k)")
     xuong_dong = pg.eval_on_selector_all("#ds .nutG button", "e=>e.filter(x=>x.getBoundingClientRect().height>52).map(x=>x.textContent.trim())")
     assert not xuong_dong, ("nut bi xuong dong", xuong_dong)
@@ -93,7 +101,7 @@ with sync_playwright() as p:
     di("tao-audio", "Tạo Audio")
     pg.click("[data-mo=giong] >> nth=0")
     pg.click("#bang [data-tab=may-chu]")
-    expect(pg.locator("#bds .dong")).to_have_count(2)
+    expect(pg.locator("#bds .dong")).to_have_count(3)
     pg.click("#bds .dong >> nth=1 >> [data-b=chon]")
     expect(pg.locator("[data-mo=giong]").first).to_contain_text("nam miền Nam")
     pg.fill("#van", "Xin chào Quý khách. Hẹn gặp lại.")
@@ -124,7 +132,7 @@ with sync_playwright() as p:
     dub.on("pageerror", lambda e: loi.append("pageerror dub: " + str(e)))
     dub.goto("http://127.0.0.1:8002/dubbing/index.html")
     dub.wait_for_function("document.body.dataset.san === '1'")
-    assert dub.evaluate("GIONG.filter(g=>g.loai==='sv' && dungDuoc(g)).length") == 2
+    assert dub.evaluate("GIONG.filter(g=>g.loai==='sv' && dungDuoc(g)).length") == 3
     assert dub.evaluate("aiSoan('Dịch các câu sau sang tiếng Anh: xin chào')").startswith("**An:**")
 
     # Chưa đăng nhập: không hiện giọng máy chủ, nói rõ vì sao.

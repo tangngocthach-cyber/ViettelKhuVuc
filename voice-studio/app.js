@@ -108,6 +108,7 @@ const VE = {};
 
 VE['tong-quan'] = async (m) => {
   const ds = await DB.viec(), tai = await modelDaTai();
+  if (!m.isConnected) return; // đã chuyển sang trang khác trong lúc chờ
   const o = (so, nhan) => `<div class="the"><div class="so-lon">${so}</div><div class="mo">${nhan}</div></div>`;
   const oChuc = ['tao-audio', 'kho-giong', 'tro-ly-ai', 'hoi-thoai', 'podcast', 'long-tieng', 'sach-noi', 'studio', 'thanh-pham'];
   m.innerHTML = `<div class="bia"><img src="icons/icon-192.png" alt=""><div><h1>Tổng quan</h1><p>Biến văn bản thành giọng nói ngay trên thiết bị này, không giới hạn ký tự.${MC.giong.length ? ' Giọng máy chủ có hạn mức ký tự mỗi ngày.' : ''}</p><div class="hang"><a class="nut" href="#tao-audio">${ic('taoAudio')} Tạo audio ngay</a><a class="nut trong" href="#kho-giong">${ic('mic')} Chọn giọng</a></div></div></div>
@@ -126,7 +127,8 @@ const nhanCua = (g) => [...new Set([...(g.coSan || []), ...(NHAN[g.id] || [])])]
 
 VE['kho-giong'] = async (m) => {
   const tai = await modelDaTai();
-  const langs = [...new Map(GIONG.map((g) => [g.lang, g.tenLang.replace(/ \((VieNeu|máy đọc)\)/, ' (Vietnam)')]))];
+  if (!m.isConnected) return; // đã chuyển sang trang khác trong lúc chờ
+  const langs = [...new Map(GIONG.map((g) => [g.lang, g.lang === 'vi_VN' ? 'Tiếng Việt (Vietnam)' : g.tenLang]))];
   m.innerHTML = `<h1>Kho giọng AI</h1><p class="mo">${GIONG.length} giọng, ${langs.length} ngôn ngữ. Đã bỏ các bản trùng người đọc. Giọng VieNeu có sẵn nhãn giới tính, miền, phong cách; giọng khác bạn tự gắn sau khi nghe.</p>
   ${GIONG.some((g) => g.loai === 'sv') ? `<p class="nho">Có ${GIONG.filter((g) => g.loai === 'sv').length} giọng máy chủ (${h([...new Set(MC.giong.map((n) => n.ten))].join(', '))}): chữ được gửi lên máy chủ khi đọc${MC.con != null ? `, hôm nay còn ${MC.con.toLocaleString('vi-VN')} ký tự` : ''}.</p>` : MC.loi ? `<p class="nho mo">${h(MC.loi)}</p>` : ''}
   <div class="hang"><input id="q" placeholder="Tìm tên giọng, nhãn…" value="${h(LOC.q)}">
@@ -427,6 +429,7 @@ VE['thanh-pham'] = (m) => trangDs(m, 'Thành phẩm', (v) => v.trangThai === 'xo
 
 VE.engine = async (m) => {
   const tai = await modelDaTai();
+  if (!m.isConnected) return; // đã chuyển sang trang khác trong lúc chờ
   m.innerHTML = `<h1>Engine & Model</h1>
   <div class="the"><h3>Piper trên trình duyệt <span class="tag tot">Đang dùng</span></h3><div class="nho">WebAssembly: ${typeof WebAssembly === 'object' ? 'có' : 'không'} · ${navigator.hardwareConcurrency || '?'} luồng CPU · RAM khoảng ${navigator.deviceMemory ? navigator.deviceMemory + ' GB trở lên' : 'không rõ'} · WebGPU: ${navigator.gpu ? 'trình duyệt có hỗ trợ, bản này chưa dùng' : 'không'}</div>
   <p class="nho mo">Thư viện: ONNX Runtime Web (MIT), piper-phonemize/eSpeak NG (GPL-3.0). Mô hình giọng: xem giấy phép từng giọng.</p></div>
@@ -452,6 +455,7 @@ VE.engine = async (m) => {
 
 VE['du-lieu'] = async (m) => {
   const u = (await navigator.storage?.estimate?.()) || {};
+  if (!m.isConnected) return; // đã chuyển sang trang khác trong lúc chờ
   m.innerHTML = `<h1>Quản lý dữ liệu</h1><div class="the">Đang dùng <b>${mb(u.usage || 0)}</b> trên khoảng ${mb(u.quota || 0)} trình duyệt cho phép.<div class="nho mo">Xoá dữ liệu trình duyệt sẽ mất thành phẩm. Hãy tải về các bài quan trọng.</div></div>
   <div class="the hang"><button id="giu">Xin giữ dữ liệu lâu dài</button><button id="xuat">Sao lưu cài đặt, từ điển, nhãn</button><label class="nut">Khôi phục<input type="file" id="nhap" accept=".json" hidden></label><button id="xoa">Xoá toàn bộ thành phẩm</button></div>`;
   $('#giu').onclick = async () => bao((await navigator.storage?.persist?.()) ? 'Trình duyệt sẽ giữ dữ liệu' : 'Trình duyệt chưa đồng ý, hãy cài ứng dụng ra màn hình chính rồi thử lại');
@@ -526,7 +530,8 @@ async function ve() {
   veLai = null;
   $('#nav').classList.remove('mo_');
   veNav();
-  veLai = (await VE[k](m)) || null;
+  const veLaiTrang = await VE[k](m);
+  if (m.isConnected) veLai = veLaiTrang || null; // trang cũ vẽ xong muộn không được ghi đè trang đang mở
 }
 
 HANG.nghe.add(() => {
