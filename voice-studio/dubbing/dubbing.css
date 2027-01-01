@@ -1,0 +1,53 @@
+/* Riêng cho Dubbing Studio; màu và nút lấy từ ../style.css. */
+.dub header{gap:8px}
+#buoc{display:flex;gap:6px;list-style:none;margin:0;padding:10px 14px;overflow-x:auto;background:var(--the);border-bottom:1px solid var(--vien)}
+#buoc button{white-space:nowrap}
+#buoc i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:11px;background:var(--vien)}
+#buoc button.chon i{background:var(--nhan);color:var(--nhan-chu)}
+.dung{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:14px;padding:14px;max-width:1400px;margin:0 auto;align-items:start}
+.xem{position:sticky;top:64px;background:var(--the);border:1px solid var(--vien);border-radius:var(--bo);padding:10px}
+.man{position:relative;display:grid;place-items:center;background:#05070a;border-radius:11px;overflow:hidden;min-height:240px}
+#cv{display:block;width:auto;height:auto;max-width:100%;max-height:62vh;border:0;border-radius:0;background:#05070a;touch-action:none}
+.trong{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;color:#cbd5e1;padding:16px}
+.trong[hidden]{display:none}
+#v{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+.dieuKhien{display:flex;gap:10px;align-items:center;margin-top:8px}
+.viec .the{margin:0 0 12px}
+.viec label.dong{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:8px 0}
+.viec label.dong>select,.viec label.dong>input[type=range]{flex:0 1 220px;min-width:0}
+.viec input[type=color]{width:52px;height:34px;padding:2px}
+.viec textarea{min-height:90px}
+.mauSub{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mauSub button{flex-direction:column;padding:8px 4px;font-size:12px}
+.mauSub span{display:block;width:100%;border-radius:8px;background:#334155;padding:8px 2px;font-weight:800;font-size:13px}
+.dsCau{max-width:1400px;margin:0 auto;padding:0 14px 40px}
+.cau{display:grid;grid-template-columns:150px 92px minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:start;background:var(--the);border:1px solid var(--vien);border-radius:12px;padding:8px;margin-bottom:6px}
+.cau.dangPhat{border-color:var(--nhan);box-shadow:0 0 0 2px var(--nhan-nen)}
+.cau textarea{min-height:52px;height:52px}
+.cau .gio{display:flex;flex-direction:column;gap:4px}
+.cau .gio input{padding:4px 8px;font-variant-numeric:tabular-nums;width:100%}
+.cau .gio button{justify-content:flex-start;padding:2px 8px}
+.cau .nutCau{display:flex;gap:4px;flex-wrap:wrap;max-width:132px}
+.cau .nutCau button{width:38px;height:36px;padding:0}
+.cau .canh{grid-column:1/-1;color:#c2710c;font-size:12px}
+.vai{display:flex;gap:8px;align-items:center;margin:8px 0}
+.vai>b{min-width:64px;overflow:hidden;text-overflow:ellipsis}
+.thanhViec{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--the);border-top:1px solid var(--vien);padding:10px 16px;display:flex;gap:12px;align-items:center}
+.thanhViec[hidden]{display:none}
+.thanhViec .thanh{flex:1;margin:0}
+.duAn{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--vien)}
+.duAn>div{flex:1;min-width:0}
+.duAn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){
+  .dung{grid-template-columns:minmax(0,1fr);padding:10px}
+  .xem{position:static}
+  #cv{max-height:46vh}
+  .dsCau{padding:0 10px 40px}
+  .cau{grid-template-columns:minmax(0,1fr) auto}
+  .cau .gio{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .cau .gio input{width:110px}
+  .cau textarea,.cau select{grid-column:1/-1}
+  .cau .nutCau{grid-column:1/-1;max-width:none}
+}
+.viec input[type=file]{min-width:0;max-width:100%}
+.viec label.dong{flex-wrap:wrap}

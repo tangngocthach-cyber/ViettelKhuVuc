@@ -72,7 +72,7 @@ function apGiaoDien() {
   r.dataset.kieu = CD.kieu || 'noi';
   r.style.setProperty('--nhan', (MAU[CD.mau] || MAU.viettel)[1]);
   document.body.classList.toggle('donGian', CD.donGian);
-  $('#cheDo').textContent = CD.donGian ? 'Đơn giản' : 'Nâng cao';
+  if ($('#cheDo')) $('#cheDo').textContent = CD.donGian ? 'Đơn giản' : 'Nâng cao';
   $('meta[name=theme-color]')?.setAttribute('content', (MAU[CD.mau] || MAU.viettel)[1]);
 }
 

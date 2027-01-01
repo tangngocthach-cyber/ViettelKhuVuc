@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thạch Dubbing Studio AI</title>
+<meta name="description" content="Làm phụ đề, dịch, lồng tiếng AI và xuất video ngay trên máy của bạn.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d6002a">
+<link rel="icon" href="../icons/icon-96.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="dubbing.css">
+</head>
+<body class="dub">
+<header>
+  <img class="logo" src="../icons/icon-96.png" alt="">
+  <b>Thạch Dubbing<small>Studio AI</small></b>
+  <span class="day"></span>
+  <a class="nut anNho" href="../">Voice Studio</a>
+  <a class="nut anNho" href="gioi-thieu.html">Hướng dẫn</a>
+  <button id="nutMau" title="Giao diện" aria-label="Chọn giao diện"></button>
+  <button id="sangToi" title="Sáng / tối" aria-label="Sáng hoặc tối"></button>
+</header>
+<ol id="buoc" aria-label="Các bước"></ol>
+<div class="dung">
+  <section class="xem">
+    <div class="man"><canvas id="cv" width="1280" height="720" aria-label="Khung xem trước"></canvas><div id="trong" class="trong"></div></div>
+    <video id="v" playsinline preload="auto"></video>
+    <div class="dieuKhien"><button id="chay" class="tron" aria-label="Phát"></button><input type="range" id="keo" min="0" max="1" step="0.001" value="0" aria-label="Vị trí"><span id="gio" class="nho mo">0:00 / 0:00</span></div>
+  </section>
+  <section class="viec" id="viec"></section>
+</div>
+<section class="dsCau" id="dsCau"></section>
+<div id="bao" role="status"></div>
+<script src="../vn-text.js"></script>
+<script src="../audio.js"></script>
+<script src="../core.js"></script>
+<script src="../ui.js"></script>
+<script src="../phude.js"></script>
+<script src="dubbing.js"></script>
+</body>
+</html>

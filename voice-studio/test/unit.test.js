@@ -47,3 +47,17 @@ test('âm thanh: WAV đúng đầu tệp, cắt lặng, đổi mẫu', () => {
   assert.strictEqual(new DataView(dau).getUint32(40, true), pcm.length * 2);
   assert.strictEqual(A.xoaKhuc(a, 22050, 0, 0.5).length, 11025);
 });
+
+test('catCau tách câu theo khoảng lặng, mốc thời gian đúng', () => {
+  const { catCau, chiaDong } = require('../phude.js');
+  const rate = 16000;
+  const a = new Float32Array(rate * 6);
+  const noi = (tu, den) => { for (let i = tu * rate; i < den * rate; i++) a[i] = 0.3 * Math.sin(i / 7); };
+  noi(0.5, 2); noi(3, 5.5);
+  const k = catCau(a, rate);
+  assert.equal(k.length, 2);
+  assert.ok(Math.abs(k[0].dau - 0.38) < 0.1 && Math.abs(k[1].cuoi - 5.62) < 0.1);
+  assert.deepEqual(catCau(new Float32Array(rate), rate), []);
+  const d = chiaDong([{ dau: 0, cuoi: 10, text: 'một hai ba bốn năm sáu bảy tám chín mười '.repeat(4) }]);
+  assert.ok(d.length > 1 && d.every((x) => x.text.length <= 84) && Math.abs(d.at(-1).cuoi - 10) < 1e-9);
+});

@@ -339,7 +339,7 @@ VE['long-tieng'] = async (m) => {
   m.innerHTML = `<h1>Lồng tiếng Video</h1><p class="mo">Chọn video và tệp phụ đề SRT tiếng Việt. Mỗi câu được đặt đúng mốc thời gian, câu dài sẽ đọc nhanh hơn (tối đa 1,6 lần). Kết quả là rãnh tiếng WAV để ghép vào video bằng phần mềm dựng.</p>
   <div class="the"><div class="hang"><label>Video <input type="file" id="video" accept="video/*"></label><label>Phụ đề SRT <input type="file" id="srt" accept=".srt,.vtt"></label></div>
   ${NHAP.srt ? '<p class="nho">Đang có sẵn phụ đề từ Trợ lý AI; chọn tệp khác nếu muốn thay.</p>' : ''}
-  <div class="hang" style="margin-top:8px"><span>Giọng đọc</span>${chonGiong('giong', CD.giong)}</div><div class="hang" style="margin-top:8px"><button id="tao" class="chinh">${ic('phim')} Tạo rãnh lồng tiếng</button><a class="nut" href="#tro-ly-ai">${ic('phude')} Chưa có phụ đề? Tạo bằng AI</a></div>
+  <div class="hang" style="margin-top:8px"><span>Giọng đọc</span>${chonGiong('giong', CD.giong)}</div><div class="hang" style="margin-top:8px"><button id="tao" class="chinh">${ic('phim')} Tạo rãnh lồng tiếng</button><a class="nut" href="#tro-ly-ai">${ic('phude')} Chưa có phụ đề? Tạo bằng AI</a><a class="nut phu" href="dubbing/">${ic('phim')} Mở Thạch Dubbing Studio (dịch, nhiều giọng, xuất video)</a></div>
   <video id="xem" controls style="max-height:360px;margin-top:8px"></video><div class="nho mo">Sau khi tạo xong, bấm “Xem cùng video” để nghe thử khớp hình.</div></div><div id="ds"></div>`;
   $('#video').onchange = (e) => { $('#xem').src = URL.createObjectURL(e.target.files[0]); };
   $('#tao').onclick = async () => {

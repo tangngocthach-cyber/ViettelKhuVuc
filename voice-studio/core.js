@@ -205,11 +205,12 @@ async function modelDaTai() {
 }
 
 /* ---------- Máy đọc ---------- */
+const GOC_TM = new URL('.', document.currentScript.src).href;
 let tho = null;
 const cho = new Map();
 function goiTho(viec, tham, onTienDo) {
   if (!tho) {
-    tho = new Worker('engine-worker.js');
+    tho = new Worker(GOC_TM + 'engine-worker.js');
     tho.onmessage = (e) => {
       const c = cho.get(e.data.id);
       if (!c) return;

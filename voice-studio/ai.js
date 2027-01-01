@@ -1,14 +1,13 @@
 /* Trợ lý AI: tạo phụ đề từ video/âm thanh và soạn lời thoại từ nội dung. */
 'use strict';
 const AI_MAY_CHU = '../../api/thach-voice/ai.php';
-const NHAN_DANG = [['Xenova/whisper-base', 'Nhanh (tải khoảng 80 MB)'], ['Xenova/whisper-small', 'Chính xác hơn (khoảng 250 MB, nên dùng máy tính)']];
 const AI = { tab: 'phude', srt: '', nguon: '', kq: '', dang: false, mayChu: null };
 
 let thoAI = null;
 const choAI = new Map();
 function goiNhanDang(tham, onTai) {
   if (!thoAI) {
-    thoAI = new Worker('ai-worker.js', { type: 'module' });
+    thoAI = new Worker(GOC_TM + 'ai-worker.js', { type: 'module' });
     thoAI.onmessage = (e) => {
       const c = choAI.get(e.data.id);
       if (!c) return;
@@ -30,66 +29,17 @@ function goiNhanDang(tham, onTai) {
   });
 }
 
-/** Cắt âm thanh 16 kHz thành khúc dưới 30 giây, ngắt ở chỗ nhỏ tiếng nhất để không đứt giữa từ. */
-function catKhuc(a, rate = 16000) {
-  const ra = [];
-  let dau = 0;
-  while (dau < a.length) {
-    let cuoi = a.length;
-    if (a.length - dau > 29 * rate) {
-      const khung = Math.round(0.2 * rate);
-      let nho = Infinity;
-      for (let i = dau + 18 * rate; i + khung <= dau + 29 * rate; i += khung) {
-        let t = 0;
-        for (let j = i; j < i + khung; j++) t += a[j] * a[j];
-        if (t < nho) { nho = t; cuoi = i + (khung >> 1); }
-      }
-    }
-    ra.push({ dau: dau / rate, mau: a.slice(dau, cuoi) });
-    dau = cuoi;
-  }
-  return ra;
-}
-
-/** Câu dài được chia thành nhiều dòng phụ đề, thời gian chia theo số ký tự. */
-function chiaDong(moc, toiDa = 84) {
-  const ra = [];
-  for (const m of moc) {
-    const tu = m.text.trim().split(/\s+/).filter(Boolean);
-    if (!tu.length) continue;
-    const nhom = [''];
-    for (const w of tu) {
-      const cuoi = nhom[nhom.length - 1];
-      if (cuoi && (cuoi.length + w.length + 1 > toiDa || (/[.!?…]$/.test(cuoi) && cuoi.length > 30))) nhom.push(w);
-      else nhom[nhom.length - 1] = cuoi ? cuoi + ' ' + w : w;
-    }
-    const tong = nhom.reduce((t, x) => t + x.length, 0);
-    let t = m.dau;
-    for (const text of nhom) {
-      const het = t + ((m.cuoi - m.dau) * text.length) / tong;
-      ra.push({ dau: t, cuoi: het, text });
-      t = het;
-    }
-  }
-  return ra;
-}
-
 async function taoPhuDe(tep, model, lang, baoTienDo) {
   baoTienDo('Đang tách tiếng…', 0);
   let a;
   try { a = await giaiMa(tep, 16000); } catch { throw new Error('Không đọc được tiếng trong tệp này. Hãy thử tệp MP4, MP3, M4A hoặc WAV.'); }
-  const khuc = catKhuc(a);
+  const khuc = catCau(a);
   const moc = [];
   for (let i = 0; i < khuc.length; i++) {
-    const { dau, mau } = khuc[i];
-    const dai = mau.length / 16000;
-    baoTienDo(`Đang nghe đoạn ${i + 1}/${khuc.length}…`, i / khuc.length);
-    if (AudioTool.dinh(mau) < 0.01) continue; // đoạn im lặng: Whisper hay tự bịa chữ
-    const kq = await goiNhanDang({ model, lang, doan: mau }, ({ nhan, tong }) => baoTienDo(`Đang tải mô hình nhận dạng: ${tong ? Math.round((100 * nhan) / tong) : 0}%`, 0));
-    for (const c of kq.chunks) {
-      const [s, e] = c.timestamp;
-      moc.push({ dau: dau + (s ?? 0), cuoi: dau + Math.min(dai, e ?? dai), text: c.text });
-    }
+    const { dau, cuoi, mau } = khuc[i];
+    baoTienDo(`Đang nghe câu ${i + 1}/${khuc.length}…`, i / khuc.length);
+    const kq = await goiNhanDang({ model: moHinhNghe(model, lang), lang, doan: mau, moc: false }, ({ nhan, tong }) => baoTienDo(`Đang tải mô hình nhận dạng: ${tong ? Math.round((100 * nhan) / tong) : 0}%`, 0));
+    moc.push({ dau, cuoi, text: vietHoaDau(kq.text) });
   }
   return chiaDong(moc);
 }
