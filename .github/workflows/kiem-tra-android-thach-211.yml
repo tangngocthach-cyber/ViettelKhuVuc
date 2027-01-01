@@ -1,0 +1,26 @@
+name: Kiểm tra và ghép bộ cài Android Thạch
+on:
+  push:
+    branches: [bo-cai-android-thach-211-20270101]
+    paths: ['phan-mem/android-thach/Win.part0']
+permissions:
+  contents: write
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ghép bộ cài và đối chiếu SHA-256
+        working-directory: phan-mem/android-thach/
+        run: |
+          set -eu
+          cat Win.part0 Win.part1 > AndroidThach-2.1.1-Windows-x64.exe
+          sha256sum -c SHA256SUMS
+          7z t AndroidThach-2.1.1-Windows-x64.exe
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add AndroidThach-2.1.1-Windows-x64.exe
+          git rm Win.part0 Win.part1
+          git commit -m "Android Thạch 2.1.1 · Bộ cài Windows đã kiểm tra"
+          git push origin HEAD:refs/heads/bo-cai-android-thach-211-20270101
