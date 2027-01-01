@@ -16,7 +16,7 @@ jobs:
       - name: dung vo
         run: |
           set -euo pipefail
-          NEN=$(ls -d "$ANDROID_HOME"/platforms/android-[0-9]* | sort -t- -k2 -V | tail -1)/android.jar
+          NEN="$ANDROID_HOME/platforms/android-36/android.jar"; ls -l "$NEN"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p out
           for d in apps/*; do
