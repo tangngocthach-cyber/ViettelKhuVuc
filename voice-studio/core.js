@@ -206,11 +206,13 @@ async function modelDaTai() {
 
 /* ---------- Máy đọc ---------- */
 const GOC_TM = new URL('.', document.currentScript.src).href;
+// Máy chủ cho trình duyệt giữ tệp JS 7 ngày: mọi tệp phải gọi kèm số bản dựng, nếu không máy cũ sẽ trộn tệp cũ với mới.
+const BAN_DUNG = new URL(document.currentScript.src).search;
 let tho = null;
 const cho = new Map();
 function goiTho(viec, tham, onTienDo) {
   if (!tho) {
-    tho = new Worker(GOC_TM + 'engine-worker.js');
+    tho = new Worker(GOC_TM + 'engine-worker.js' + BAN_DUNG);
     tho.onmessage = (e) => {
       const c = cho.get(e.data.id);
       if (!c) return;

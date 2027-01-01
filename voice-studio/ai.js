@@ -7,7 +7,7 @@ let thoAI = null;
 const choAI = new Map();
 function goiNhanDang(tham, onTai) {
   if (!thoAI) {
-    thoAI = new Worker(GOC_TM + 'ai-worker.js', { type: 'module' });
+    thoAI = new Worker(GOC_TM + 'ai-worker.js' + BAN_DUNG, { type: 'module' });
     thoAI.onmessage = (e) => {
       const c = choAI.get(e.data.id);
       if (!c) return;

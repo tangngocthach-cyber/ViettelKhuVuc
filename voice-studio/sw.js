@@ -1,13 +1,15 @@
 /* Lưu vỏ ứng dụng và thư viện để dùng khi mất mạng. Mô hình giọng do engine-worker tự lưu. */
 'use strict';
-const KHO = 'tvas-vo-1.2.0';
-const VO = ['./', 'index.html', 'style.css', 'ui.js', 'ai.js', 'phude.js', 'ai-worker.js', 'icons/icon-96.png', 'icons/icon-192.png', 'vn-text.js', 'audio.js', 'core.js', 'app.js', 'engine-worker.js', 'manifest.json', 'dubbing/', 'dubbing/index.html', 'dubbing/dubbing.css', 'dubbing/dubbing.js', 'dubbing/manifest.json'];
+const PB = '?v=121'; // đổi cùng số với index.html mỗi lần phát hành
+const KHO = 'tvas-vo-1.2.1';
+const VO = ['./', 'index.html', 'icons/icon-96.png', 'icons/icon-192.png', 'manifest.json', 'dubbing/', 'dubbing/index.html', 'dubbing/manifest.json',
+  ...['style.css', 'ui.js', 'ai.js', 'phude.js', 'ai-worker.js', 'vn-text.js', 'audio.js', 'core.js', 'app.js', 'engine-worker.js', 'dubbing/dubbing.css', 'dubbing/dubbing.js'].map((x) => x + PB)];
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 // Thư viện đọc: lưu sẵn để mất mạng vẫn đọc được giọng đã tải.
 const THU_VIEN = ['onnxruntime-web@1.20.1/dist/ort.wasm.min.js', 'onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.mjs',
   'onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm', '@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.js'].map((x) => CDN + x);
 self.addEventListener('install', (e) => e.waitUntil(caches.open(KHO).then(async (c) => {
-  await c.addAll(VO);
+  await c.addAll(VO.map((u) => new Request(u, { cache: 'reload' })));
   await Promise.all(THU_VIEN.map((u) => c.add(u).catch(() => {})));
 }).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
@@ -20,8 +22,8 @@ self.addEventListener('fetch', (e) => {
   const voApp = u.origin === location.origin && u.pathname.startsWith(new URL('./', location).pathname);
   if (!thuVien && !voApp) return;
   e.respondWith(caches.open(KHO).then(async (c) => {
-    const co = await c.match(e.request, { ignoreSearch: voApp });
-    const moi = () => fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    const co = (await c.match(e.request)) || (voApp ? await c.match(e.request, { ignoreSearch: true }) : undefined);
+    const moi = () => fetch(e.request, voApp ? { cache: 'no-cache' } : undefined).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; });
     if (voApp) return moi().catch(() => co || Response.error()); // ưu tiên bản mới
     return co || moi();
   }));

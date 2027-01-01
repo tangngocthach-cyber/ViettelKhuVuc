@@ -61,3 +61,18 @@ test('catCau tách câu theo khoảng lặng, mốc thời gian đúng', () => {
   const d = chiaDong([{ dau: 0, cuoi: 10, text: 'một hai ba bốn năm sáu bảy tám chín mười '.repeat(4) }]);
   assert.ok(d.length > 1 && d.every((x) => x.text.length <= 84) && Math.abs(d.at(-1).cuoi - 10) < 1e-9);
 });
+
+test('mọi tệp JS/CSS đều gọi kèm số bản dựng, khớp với sw.js', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const doc = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  const pb = doc('sw.js').match(/const PB = '(\?v=\d+)'/)[1];
+  for (const trang of ['index.html', 'dubbing/index.html']) {
+    const ds = [...doc(trang).matchAll(/(?:<script src|rel="stylesheet" href)="([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(ds.length >= 7, trang);
+    for (const u of ds) assert.ok(u.endsWith(pb), `${trang}: ${u} thiếu ${pb}`);
+  }
+  for (const p of ['core.js', 'ai.js', 'dubbing/dubbing.js']) {
+    for (const m of doc(p).matchAll(/new Worker\(([^;]*?)(?:, \{[^}]*\})?\)/g)) assert.ok(m[1].includes('BAN_DUNG'), `${p}: ${m[0]}`);
+  }
+});
