@@ -1,18 +1,13 @@
 /* Giao diện. */
 'use strict';
 const TRANG = {
-  'tong-quan': ['🏠', 'Tổng quan'], 'kho-giong': ['🎙️', 'Kho giọng AI'], 'tao-audio': ['✨', 'Tạo Audio'],
-  'hoi-thoai': ['💬', 'Hội thoại AI'], 'voice-clone': ['🧬', 'Voice Clone'], 'studio': ['🎚️', 'Audio Studio'],
-  'podcast': ['📻', 'Podcast AI'], 'long-tieng': ['🎬', 'Lồng tiếng Video'], 'sach-noi': ['📚', 'Sách nói AI'],
-  'hang-doi': ['⏳', 'Hàng đợi xử lý'], 'thanh-pham': ['🎧', 'Thành phẩm'], 'engine': ['⚙️', 'Engine & Model'],
-  'du-lieu': ['🗄️', 'Quản lý dữ liệu'], 'cai-dat': ['🛠️', 'Cài đặt'], 'huong-dan': ['📖', 'Hướng dẫn sử dụng'],
+  'tong-quan': ['home', 'Tổng quan', '#d6002a'], 'kho-giong': ['mic', 'Kho giọng AI', '#7c3aed'], 'tao-audio': ['taoAudio', 'Tạo Audio', '#ea580c'], 'tro-ly-ai': ['ai', 'Trợ lý AI', '#db2777'],
+  'hoi-thoai': ['chat', 'Hội thoại AI', '#0284c7'], 'voice-clone': ['nguoi', 'Voice Clone', '#475569'], studio: ['chinh', 'Audio Studio', '#0d9488'],
+  podcast: ['radio', 'Podcast AI', '#4338ca'], 'long-tieng': ['phim', 'Lồng tiếng', '#be123c'], 'sach-noi': ['sach', 'Sách nói AI', '#15803d'],
+  'hang-doi': ['gio', 'Hàng đợi', '#92400e'], 'thanh-pham': ['tainghe', 'Thành phẩm', '#1565d8'], engine: ['chip', 'Engine & Model', '#475569'],
+  'du-lieu': ['kho', 'Quản lý dữ liệu', '#475569'], 'cai-dat': ['banhrang', 'Cài đặt & giao diện', '#475569'], 'huong-dan': ['hoi', 'Hướng dẫn', '#475569'],
 };
-const NHOM = [['LÀM VIỆC', ['tong-quan', 'kho-giong', 'tao-audio', 'hoi-thoai', 'voice-clone', 'studio', 'podcast', 'long-tieng', 'sach-noi', 'hang-doi', 'thanh-pham']], ['HỆ THỐNG', ['engine', 'du-lieu', 'cai-dat', 'huong-dan']]];
-const MAU = {
-  viettel: ['Đỏ Viettel', '#d6002a'], 'cong-nghe': ['Xanh công nghệ', '#1565d8'], 'tim-ai': ['Tím AI', '#7c3aed'], 'den-sang': ['Đen sang trọng', '#b08d3c'],
-  'ngoc': ['Xanh ngọc', '#0d9488'], 'la': ['Xanh lá', '#15803d'], 'cam': ['Cam', '#ea580c'], 'hong': ['Hồng', '#db2777'],
-  'cham': ['Chàm', '#4338ca'], 'troi': ['Xanh trời', '#0284c7'], 'nau': ['Nâu đất', '#92400e'], 'xam': ['Xám thép', '#475569'],
-};
+const NHOM = [['LÀM VIỆC', ['tong-quan', 'tao-audio', 'kho-giong', 'tro-ly-ai', 'hoi-thoai', 'podcast', 'long-tieng', 'sach-noi', 'studio', 'voice-clone', 'hang-doi', 'thanh-pham']], ['HỆ THỐNG', ['engine', 'du-lieu', 'cai-dat', 'huong-dan']]];
 const KIEU = {
   'tu-nhien': ['Tự nhiên', 1, 1, 0.25, 0.6], 'ban-tin': ['Bản tin', 1.05, 1, 0.22, 0.55], 'quang-cao': ['Quảng cáo', 1.12, 1.03, 0.15, 0.35],
   'ke-chuyen': ['Kể chuyện', 0.9, 0.98, 0.45, 0.9], 'dao-tao': ['Đào tạo', 0.92, 1, 0.4, 0.8], 'tong-dai': ['Tổng đài', 0.97, 1, 0.3, 0.6],
@@ -27,24 +22,22 @@ const P = Object.assign({ tocDo: 1, cao: 1, amLuong: 1, nghiCau: 0.25, nghiDoan:
 const NHAP = { van: luu.doc('nhap', ''), thoai: 'MC: Chào mừng bà con đến với bản tin chuyển đổi số xã nhà.\nKhách: Cho tôi hỏi, đăng ký 5G ở đâu?\nMC: Dạ, anh chị có thể đăng ký ngay trên Tammi hoặc tại cửa hàng Viettel gần nhất.', vai: {} };
 
 const giongVi = () => GIONG.filter((g) => g.lang.startsWith('vi'));
-const tenGiong = (g) => `${g.ten} — ${g.tenLang}${g.thuongMai === false ? ' · phi thương mại' : ''}${g.loai === 'may' ? ' · cần máy đọc' : ''}`;
-
-/** Ô chọn giọng: tiếng Việt, yêu thích, giọng đang chọn; giọng khác chọn từ Kho giọng. */
-function chonGiong(id, chon) {
-  const nhom = [['Chạy ngay trên trình duyệt', giongVi().filter((g) => g.loai === 'piper')], ['VieNeu (cần máy đọc cài trên máy)', giongVi().filter((g) => g.loai === 'may')], ['Yêu thích và đang chọn', GIONG.filter((g) => !g.lang.startsWith('vi') && (YEU_THICH.has(g.id) || g.id === chon))]];
-  return `<select id="${id}">${nhom.filter((n) => n[1].length).map(([t, ds]) => `<optgroup label="${h(t)}">${ds.map((g) => `<option value="${h(g.id)}"${g.id === chon ? ' selected' : ''}>${h(tenGiong(g))}</option>`).join('')}</optgroup>`).join('')}</select>`;
-}
 
 function truot(k, nhan, min, max, buoc, lop = '') {
   return `<label class="truot ${lop}">${nhan}: <b id="v-${k}">${P[k]}</b><input type="range" data-p="${k}" min="${min}" max="${max}" step="${buoc}" value="${P[k]}"></label>`;
 }
-const bangChinh = () => `<div class="the"><h3>Cách đọc</h3>
-<label>Phong cách <select id="kieu"><option value="">— tùy chỉnh —</option>${Object.entries(KIEU).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
+const bangChinh = () => `<div class="the"><h3>${ic('chinh')} Cách đọc</h3>
+<div class="hang"><label>Phong cách <select id="kieu"><option value="">— tùy chỉnh —</option>${Object.entries(KIEU).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label><button type="button" id="ngheKieu" class="phu">${ic('phat')} Nghe thử</button></div>
 <div class="nho mo">Phong cách chỉnh nhịp và quãng nghỉ, không đổi cảm xúc của giọng.</div>
 ${truot('tocDo', 'Tốc độ', 0.6, 1.6, 0.02)}${truot('cao', 'Cao độ', 0.85, 1.2, 0.01, 'nangCao')}${truot('amLuong', 'Âm lượng', 0.5, 1.8, 0.05)}
 ${truot('nghiCau', 'Nghỉ giữa câu (giây)', 0, 1.5, 0.05, 'nangCao')}${truot('nghiDoan', 'Nghỉ giữa đoạn (giây)', 0, 3, 0.1, 'nangCao')}</div>`;
 function noiChinh() {
   $$('[data-p]').forEach((e) => { e.oninput = () => { P[e.dataset.p] = Number(e.value); $('#v-' + e.dataset.p).textContent = e.value; luu.ghi('giongdoc', P); }; });
+  if ($('#ngheKieu')) $('#ngheKieu').onclick = (e) => {
+    const id = $('#giong')?.value || $('#vai0')?.value || CD.giong;
+    const cau = $('#van') ? VnText.chiaDoan($('#van').value)[0]?.text : '';
+    ngheThu(id, e.currentTarget, cau);
+  };
   if ($('#kieu')) $('#kieu').onchange = (e) => {
     const k = KIEU[e.target.value];
     if (!k) return;
@@ -52,31 +45,6 @@ function noiChinh() {
     luu.ghi('giongdoc', P);
     $$('[data-p]').forEach((x) => { x.value = P[x.dataset.p]; $('#v-' + x.dataset.p).textContent = P[x.dataset.p]; });
   };
-}
-
-/* ---------- Nghe thử ---------- */
-let dangPhat = null;
-function phat(audio, rate) {
-  dangPhat?.close();
-  dangPhat = new AudioContext();
-  const b = dangPhat.createBuffer(1, Math.max(1, audio.length), rate);
-  b.copyToChannel(audio, 0);
-  const s = dangPhat.createBufferSource();
-  s.buffer = b;
-  s.connect(dangPhat.destination);
-  s.start();
-  return s;
-}
-async function ngheThu(id, nut, cau) {
-  const g = GIONG_THEO_ID.get(id);
-  const mau = g.lang.startsWith('vi') ? 'Xin chào, đây là giọng đọc thử của Thạch Voice AI Studio.' : g.lang.startsWith('en') ? 'Hello, this is a sample of this voice.' : g.ten;
-  const cu = nut?.textContent;
-  if (nut) { nut.disabled = true; nut.textContent = 'Đang đọc…'; }
-  try {
-    const kq = await docMotDoan(id, chuanCho(id, cau || mau), P, ({ nhan, tong }) => { if (nut && tong) nut.textContent = 'Tải ' + Math.round((100 * nhan) / tong) + '%'; });
-    phat(kq.audio, kq.rate);
-  } catch (e) { bao(e.message, 7000); }
-  if (nut) { nut.disabled = false; nut.textContent = cu; }
 }
 
 /* ---------- Danh sách công việc ---------- */
@@ -90,10 +58,10 @@ function theViec(v) {
   ${HANG.dangChay === v.id && HANG.taiGiong != null ? `<div class="nho">Đang tải mô hình giọng lần đầu: ${Math.round(HANG.taiGiong * 100)}%</div>` : ''}
   ${v.loi ? `<div class="nho" style="color:#d97706">${h(v.loi)}</div>` : ''}
   <div class="hang" style="margin-top:6px">
-  ${v.trangThai === 'xong' ? '<button data-v="nghe">▶ Nghe</button><button data-v="wav">WAV</button><button data-v="mp3">MP3</button><button data-v="srt" class="nangCao">SRT</button><button data-v="vtt" class="nangCao">VTT</button><button data-v="studio">Sửa trong Studio</button><button data-v="ten" class="nangCao">Đổi tên</button>' : ''}
-  ${v.trangThai === 'chay' || v.trangThai === 'cho' ? '<button data-v="dung">Tạm dừng</button>' : ''}
-  ${v.trangThai === 'tam-dung' || v.trangThai === 'loi' ? '<button data-v="tiep">Tiếp tục</button>' : ''}
-  <button data-v="xoa">Xoá</button></div><div data-may></div></div>`;
+  ${v.trangThai === 'xong' ? `<button data-v="nghe" class="chinh">${ic('phat')} Nghe</button><button data-v="wav">${ic('tai')} WAV</button><button data-v="mp3">${ic('tai')} MP3</button><button data-v="srt" class="nangCao">${ic('phude')} SRT</button><button data-v="vtt" class="nangCao">${ic('phude')} VTT</button><button data-v="studio">${ic('chinh')} Sửa</button><button data-v="ten" class="nangCao">${ic('sua')} Đổi tên</button>` : ''}
+  ${v.trangThai === 'chay' || v.trangThai === 'cho' ? `<button data-v="dung">${ic('ngung')} Tạm dừng</button>` : ''}
+  ${v.trangThai === 'tam-dung' || v.trangThai === 'loi' ? `<button data-v="tiep">${ic('phat')} Tiếp tục</button>` : ''}
+  <button data-v="xoa">${ic('xoa')} Xoá</button></div><div data-may></div></div>`;
 }
 
 async function veDanhSach(el, loc, trong, toiDa = 100) {
@@ -140,10 +108,11 @@ const VE = {};
 
 VE['tong-quan'] = async (m) => {
   const ds = await DB.viec(), tai = await modelDaTai();
-  const o = (so, nhan) => `<div class="the"><div style="font-size:26px;font-weight:700;color:var(--nhan)">${so}</div><div class="mo">${nhan}</div></div>`;
-  m.innerHTML = `<h1>Tổng quan</h1><p class="mo">Văn bản được đọc ngay trên thiết bị này, không gửi nội dung lên máy chủ.</p>
-  <div class="luoi">${o(GIONG.filter((g) => g.loai === 'piper').length, 'giọng chạy trên trình duyệt (mọi ngôn ngữ)')}${o(giongVi().filter((g) => g.loai === 'piper').length + ' + ' + giongVi().filter((g) => g.loai === 'may').length, 'giọng Việt: trên trình duyệt + qua máy đọc VieNeu')}${o(KIEM_DINH.size, 'giọng đã đọc thử thành công trên máy này')}${o(tai.size, 'mô hình đã tải về')}${o(ds.filter((v) => v.trangThai === 'xong').length, 'thành phẩm')}${o(thoiLuong(ds.reduce((t, v) => t + giayViec(v), 0)), 'thời lượng đã tạo')}</div>
-  <div class="hang"><a class="nut" href="#tao-audio">✨ Tạo audio</a><a class="nut" href="#kho-giong">🎙️ Chọn giọng</a><a class="nut" href="#sach-noi">📚 Sách nói</a><a class="nut" href="#long-tieng">🎬 Lồng tiếng</a></div>
+  const o = (so, nhan) => `<div class="the"><div class="so-lon">${so}</div><div class="mo">${nhan}</div></div>`;
+  const oChuc = ['tao-audio', 'kho-giong', 'tro-ly-ai', 'hoi-thoai', 'podcast', 'long-tieng', 'sach-noi', 'studio', 'thanh-pham'];
+  m.innerHTML = `<div class="bia"><img src="icons/icon-192.png" alt=""><div><h1>Tổng quan</h1><p>Biến văn bản thành giọng nói ngay trên thiết bị này, không giới hạn ký tự.</p><div class="hang"><a class="nut" href="#tao-audio">${ic('taoAudio')} Tạo audio ngay</a><a class="nut trong" href="#kho-giong">${ic('mic')} Chọn giọng</a></div></div></div>
+  <div class="o-luoi">${oChuc.map((k) => `<a class="o" href="#${k}" style="--m:${TRANG[k][2]}"><i>${ic(TRANG[k][0])}</i>${TRANG[k][1]}</a>`).join('')}</div>
+  <div class="luoi">${o(giongVi().filter((g) => g.loai === 'piper').length, `giọng Việt đọc ngay trên máy (${giongVi().filter((g) => g.loai === 'piper' && g.thuongMai === true).length} dùng cho kinh doanh được)`)}${o(GIONG.filter((g) => g.loai === 'piper').length, 'giọng trên trình duyệt (mọi ngôn ngữ)')}${o(KIEM_DINH.size, 'giọng đã nghe thử thành công')}${o(tai.size, 'mô hình đã tải về')}${o(ds.filter((v) => v.trangThai === 'xong').length, 'thành phẩm')}${o(thoiLuong(ds.reduce((t, v) => t + giayViec(v), 0)), 'thời lượng đã tạo')}</div>
   <h3 style="margin-top:14px">Gần đây</h3><div id="ds"></div>`;
   const ve = () => veDanhSach($('#ds'), () => true, 'Chưa có bài nào. Vào Tạo Audio để bắt đầu.', 5);
   $('#ds').onclick = lamViec;
@@ -151,7 +120,7 @@ VE['tong-quan'] = async (m) => {
   return ve;
 };
 
-const LOC = { q: '', lang: 'vi_VN', kieu: 'tat-ca', so: 60, mo: null };
+const LOC = { q: '', lang: 'vi_VN', kieu: 'dung-ngay', so: 60, mo: null };
 const NHAN_GIONG = ['Nam', 'Nữ', 'Trẻ em', 'Người cao tuổi', 'Miền Bắc', 'Miền Trung', 'Miền Nam', 'MC - Thời sự', 'Quảng cáo', 'Kể chuyện', 'Đào tạo', 'Tổng đài', 'Lồng tiếng'];
 const nhanCua = (g) => [...new Set([...(g.coSan || []), ...(NHAN[g.id] || [])])];
 
@@ -161,28 +130,28 @@ VE['kho-giong'] = async (m) => {
   m.innerHTML = `<h1>Kho giọng AI</h1><p class="mo">${GIONG.length} giọng, ${langs.length} ngôn ngữ. Đã bỏ các bản trùng người đọc. Giọng VieNeu có sẵn nhãn giới tính, miền, phong cách; giọng khác bạn tự gắn sau khi nghe.</p>
   <div class="hang"><input id="q" placeholder="Tìm tên giọng, nhãn…" value="${h(LOC.q)}">
   <select id="lang"><option value="">Mọi ngôn ngữ</option>${langs.map(([c, t]) => `<option value="${c}"${c === LOC.lang ? ' selected' : ''}>${h(t)}</option>`).join('')}</select></div>
-  <div class="hang" id="chips" style="margin:8px 0">${[['tat-ca', 'Tất cả'], ['yeu-thich', 'Yêu thích'], ['da-tai', 'Đã tải'], ['kiem-dinh', 'Đã đọc thử'], ['trinh-duyet', 'Chạy trên trình duyệt'], ['may', 'Cần máy đọc'], ['thuong-mai', 'Dùng thương mại được'], ...NHAN_GIONG.map((n) => ['nhan:' + n, n])].map(([k, t]) => `<button data-k="${h(k)}" class="${LOC.kieu === k ? 'chon' : ''}">${t}</button>`).join('')}</div>
+  <div class="hang" id="chips" style="margin:8px 0">${[['dung-ngay', 'Dùng được ngay'], ['tat-ca', 'Tất cả'], ['yeu-thich', 'Yêu thích'], ['da-tai', 'Đã tải'], ['kiem-dinh', 'Đã đọc thử'], ['trinh-duyet', 'Chạy trên trình duyệt'], ['may', 'Cần máy đọc'], ['thuong-mai', 'Dùng thương mại được'], ...NHAN_GIONG.map((n) => ['nhan:' + n, n])].map(([k, t]) => `<button data-k="${h(k)}" class="${LOC.kieu === k ? 'chon' : ''}">${t}</button>`).join('')}</div>
   <div class="hai"><div><div id="dem" class="nho mo"></div><div class="luoi" id="ds"></div><button id="them">Xem thêm</button></div><div id="ct"></div></div>`;
   const loc = () => GIONG.filter((g) => (!LOC.lang || g.lang === LOC.lang)
     && (!LOC.q || (g.ten + ' ' + g.tenLang + ' ' + nhanCua(g).join(' ')).toLowerCase().includes(LOC.q.toLowerCase()))
-    && (LOC.kieu === 'tat-ca' || (LOC.kieu === 'yeu-thich' && YEU_THICH.has(g.id)) || (LOC.kieu === 'da-tai' && tai.has(g.key)) || (LOC.kieu === 'kiem-dinh' && KIEM_DINH.has(g.id))
+    && (LOC.kieu === 'tat-ca' || (LOC.kieu === 'dung-ngay' && dungDuoc(g)) || (LOC.kieu === 'yeu-thich' && YEU_THICH.has(g.id)) || (LOC.kieu === 'da-tai' && tai.has(g.key)) || (LOC.kieu === 'kiem-dinh' && KIEM_DINH.has(g.id))
       || (LOC.kieu === 'trinh-duyet' && g.loai === 'piper') || (LOC.kieu === 'may' && g.loai === 'may') || (LOC.kieu === 'thuong-mai' && g.thuongMai === true) || (LOC.kieu.startsWith('nhan:') && nhanCua(g).includes(LOC.kieu.slice(5)))));
   const tags = (g) => `<span class="tag">${h(g.chatLuong)}</span>${g.loai === 'may' ? '<span class="tag canh">Cần máy đọc</span>' : `<span class="tag ${tai.has(g.key) ? 'tot' : ''}">${tai.has(g.key) ? 'Đã tải' : 'Cần tải ' + mb(g.dungLuong)}</span>`}${KIEM_DINH.has(g.id) ? '<span class="tag tot">Đã đọc thử</span>' : ''}${g.thuongMai === false ? '<span class="tag canh">Phi thương mại</span>' : ''}${nhanCua(g).map((n) => `<span class="tag">${h(n)}</span>`).join('')}`;
   const veDs = () => {
     const ds = loc();
     $('#dem').textContent = ds.length + ' giọng phù hợp';
-    $('#ds').innerHTML = ds.slice(0, LOC.so).map((g) => `<div class="the" data-g="${h(g.id)}"><div class="hang"><b>${h(g.ten)}</b><span style="flex:1"></span><button data-a="thich" title="Yêu thích">${YEU_THICH.has(g.id) ? '♥' : '♡'}</button></div><div class="nho mo">${h(g.tenLang)}</div><div>${tags(g)}</div><div class="hang" style="margin-top:8px"><button data-a="nghe">Nghe thử</button><button data-a="dung" class="chinh">Dùng giọng</button><button data-a="ct">Chi tiết</button></div></div>`).join('');
+    $('#ds').innerHTML = ds.slice(0, LOC.so).map((g) => `<div class="the" data-g="${h(g.id)}"><div class="hang" style="flex-wrap:nowrap">${anhGiong(g)}<div style="flex:1;min-width:0"><b>${h(g.ten)}</b><div class="nho mo">${h(g.tenLang)}</div></div><button class="tron${YEU_THICH.has(g.id) ? ' dang' : ''}" data-a="thich" title="Yêu thích" aria-label="Yêu thích">${ic('tim')}</button></div><div>${tags(g)}</div><div class="hang" style="margin-top:10px">${dungDuoc(g) ? `<button data-a="nghe" class="phu">${ic('phat')} Nghe thử</button><button data-a="dung" class="chinh">${ic('ok')} Dùng giọng</button>` : `<a class="nut" href="#engine">${ic('chip')} Bật máy đọc để nghe</a>`}<button data-a="ct">${ic('hoi')} Chi tiết</button></div></div>`).join('');
     $('#them').style.display = ds.length > LOC.so ? '' : 'none';
   };
   const veCt = async () => {
     const g = GIONG_THEO_ID.get(LOC.mo);
     if (!g) { $('#ct').innerHTML = '<div class="the mo">Bấm “Chi tiết” để xem giấy phép, gắn nhãn và đọc thử câu riêng.</div>'; return; }
     $('#ct').innerHTML = `<div class="the"><h3>${h(g.ten)}</h3><div class="nho mo">${h(g.tenLang)} · ${g.loai === 'may' ? 'VieNeu-TTS v3 Turbo' : 'Piper (VITS)'}</div>
-    <p class="nho">Giấy phép: <b id="gp">${h(g.giayPhep || 'đang đọc thẻ mô hình…')}</b>${g.loai === 'piper' ? ` · <a href="https://huggingface.co/rhasspy/piper-voices/blob/main/${h(g.card)}" target="_blank" rel="noopener">thẻ mô hình</a>` : ''}</p>
+    <p class="nho">Giấy phép: <b id="gp">${h(g.giayPhep || 'đang đọc thẻ mô hình…')}</b>${g.loai === 'piper' ? ` · <a href="${h(g.trang || 'https://huggingface.co/rhasspy/piper-voices/blob/main/' + g.card)}" target="_blank" rel="noopener">thẻ mô hình</a>` : ''}</p>${g.trang ? '<p class="nho mo">Giọng tổng hợp bằng AI; tác giả mô hình không công bố việc xin đồng ý của người có giọng gốc.</p>' : ''}
     ${g.thuongMai === false ? '<p class="nho" style="color:#d97706">Giọng này không được dùng cho quảng cáo, bán hàng hay mục đích kinh doanh.</p>' : ''}
     <div class="hang">${NHAN_GIONG.map((n) => `<label class="nho"><input type="checkbox" data-n="${h(n)}"${(NHAN[g.id] || []).includes(n) ? ' checked' : ''}>${n}</label>`).join('')}</div>
-    <textarea id="cau" style="min-height:70px">Xin chào Quý khách, cảm ơn đã sử dụng dịch vụ Viettel.</textarea><button id="thu">Đọc thử câu này</button></div>`;
-    $('#thu').onclick = (e) => ngheThu(g.id, e.target, $('#cau').value);
+    <textarea id="cau" style="min-height:70px">Xin chào Quý khách, cảm ơn đã sử dụng dịch vụ Viettel.</textarea><button id="thu" class="phu">${ic('phat')} Đọc thử câu này</button></div>`;
+    $('#thu').onclick = (e) => ngheThu(g.id, e.currentTarget, $('#cau').value);
     $$('#ct [data-n]').forEach((c) => { c.onchange = () => { NHAN[g.id] = $$('#ct [data-n]:checked').map((x) => x.dataset.n); luu.ghi('nhan', NHAN); veDs(); }; });
     if (!g.giayPhep && g.loai === 'piper') {
       let t = 'chưa đọc được, xem thẻ mô hình';
@@ -211,18 +180,17 @@ const LA_VIET = /[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻ�
 let TAB = 'mot';
 
 VE['tao-audio'] = async (m) => {
-  if (!GIONG_THEO_ID.has(CD.giong)) CD.giong = giongVi()[0]?.id;
   m.innerHTML = `<h1>Tạo Audio</h1>
-  <div class="hang"><button data-tab="mot" class="${TAB === 'mot' ? 'chon' : ''}">Một giọng</button><a class="nut" href="#hoi-thoai">Nhiều người</a><button data-tab="ngu" class="${TAB === 'ngu' ? 'chon' : ''}">Đa ngôn ngữ</button><a class="nut" href="#voice-clone">Clone giọng</a></div>
+  <div class="hang"><button data-tab="mot" class="${TAB === 'mot' ? 'chon' : ''}">${ic('mic')} Một giọng</button><a class="nut" href="#hoi-thoai">${ic('chat')} Nhiều người</a><button data-tab="ngu" class="${TAB === 'ngu' ? 'chon' : ''}">${ic('phude')} Đa ngôn ngữ</button><a class="nut" href="#tro-ly-ai">${ic('ai')} Trợ lý AI</a></div>
   <div class="hai"><div><div class="the">
-  <div class="hang"><label class="nut">📄 Chọn tệp<input type="file" id="tep" accept=".txt,.md,.csv,.docx,.pdf,.xlsx,.epub,.srt,.vtt" hidden></label>
+  <div class="hang"><label class="nut">${ic('tep')} Chọn tệp<input type="file" id="tep" accept=".txt,.md,.csv,.docx,.pdf,.xlsx,.epub,.srt,.vtt" hidden></label>
   <select id="maucau"><option value="">Câu mẫu…</option>${Object.keys(MAU_CAU).map((k) => `<option>${k}</option>`).join('')}</select>
-  <button id="xoaVan">Xoá trắng</button></div>
+  <button id="xoaVan">${ic('xoa')} Xoá trắng</button></div>
   <textarea id="van" placeholder="Dán hoặc gõ nội dung cần đọc…">${h(NHAP.van)}</textarea>
   <div class="nho mo" id="dem"></div>
-  <div class="hang" style="margin-top:8px"><label>${TAB === 'ngu' ? 'Giọng tiếng Việt' : 'Giọng'} ${chonGiong('giong', CD.giong)}</label>
-  ${TAB === 'ngu' ? `<label>Giọng cho đoạn không dấu <select id="giong2">${GIONG.filter((g) => g.lang === 'en_US' && !g.ten.includes('·')).map((g) => `<option value="${h(g.id)}">${h(g.ten)}</option>`).join('')}</select></label>` : ''}
-  <button id="thu">Nghe thử đoạn đầu</button><button id="tao" class="chinh">Tạo audio (Ctrl+Enter)</button></div></div>
+  <div class="hang" style="margin-top:8px"><span>${TAB === 'ngu' ? 'Giọng tiếng Việt' : 'Giọng đọc'}</span>${chonGiong('giong', CD.giong)}</div>
+  ${TAB === 'ngu' ? `<div class="hang" style="margin-top:8px"><span>Đoạn không dấu</span>${chonGiong('giong2', (GIONG.find((g) => g.lang === 'en_US' && !g.ten.includes('·')) || GIONG[0]).id)}</div>` : ''}
+  <div class="hang" style="margin-top:10px"><button id="thu" class="phu">${ic('phat')} Nghe thử đoạn đầu</button><button id="tao" class="chinh">${ic('taoAudio')} Tạo audio</button></div></div>
   <h3>Lịch sử</h3><div id="ds"></div></div><div>${bangChinh()}</div></div>`;
   const van = $('#van');
   const dem = () => {
@@ -248,7 +216,7 @@ VE['tao-audio'] = async (m) => {
     } catch (err) { bao(err.message, 6000); }
     e.target.value = '';
   };
-  $('#thu').onclick = (e) => { const d = VnText.chiaDoan(van.value)[0]; if (d) ngheThu(CD.giong, e.target, d.text); else bao('Chưa có nội dung'); };
+  $('#thu').onclick = (e) => { const d = VnText.chiaDoan(van.value)[0]; if (d) ngheThu(CD.giong, e.currentTarget, d.text); else bao('Chưa có nội dung'); };
   const tao = () => {
     const ten = van.value.trim().split('\n')[0].slice(0, 50);
     const luot = TAB === 'ngu'
@@ -266,22 +234,20 @@ VE['tao-audio'] = async (m) => {
 
 async function trangThoai(m, podcast) {
   // Chỉ tự gán giọng chắc chắn đọc được và được dùng thương mại.
-  const viMacDinh = giongVi().filter((g) => g.thuongMai === true && (g.loai === 'piper' || CD.mayOK));
+  const viMacDinh = giongVi().filter((g) => g.thuongMai === true && dungDuoc(g));
   m.innerHTML = `<h1>${podcast ? 'Podcast AI' : 'Hội thoại AI'}</h1><p class="mo">Mỗi lượt một dòng theo mẫu <b>Tên: lời thoại</b>. ${podcast ? 'Có thể thêm nhạc nền, nhạc tự nhỏ lại khi có lời.' : ''}</p>
-  ${CD.mayOK ? '' : '<p class="nho mo">Trên trình duyệt chỉ có một giọng Việt được dùng thương mại. Muốn mỗi vai một giọng, hãy cài máy đọc VieNeu ở mục <a href="#engine">Engine & Model</a> hoặc chỉnh cao độ từng vai.</p>'}
   <div class="hai"><div><div class="the"><textarea id="thoai">${h(NHAP.thoai)}</textarea><div id="vai"></div>
-  <div class="hang" style="margin-top:8px">${podcast ? '<label>Nhạc nền (tệp bạn có quyền dùng) <input type="file" id="nhac" accept="audio/*"></label>' : ''}<button id="tao" class="chinh">Tạo ${podcast ? 'podcast' : 'hội thoại'}</button></div></div><div id="ds"></div></div><div>${bangChinh()}</div></div>`;
+  <div class="hang" style="margin-top:8px">${podcast ? '<label>Nhạc nền (tệp bạn có quyền dùng) <input type="file" id="nhac" accept="audio/*"></label>' : ''}<button id="tao" class="chinh">${ic(podcast ? 'radio' : 'chat')} Tạo ${podcast ? 'podcast' : 'hội thoại'}</button><a class="nut" href="#tro-ly-ai">${ic('ai')} Soạn thoại bằng AI</a></div></div><div id="ds"></div></div><div>${bangChinh()}</div></div>`;
   noiChinh();
   const veVai = () => {
     NHAP.thoai = $('#thoai').value;
     const { vai } = VnText.phanVai(NHAP.thoai);
-    vai.forEach((v, i) => { if (!GIONG_THEO_ID.has(NHAP.vai[v])) NHAP.vai[v] = viMacDinh[i % viMacDinh.length]?.id; });
-    $('#vai').innerHTML = vai.map((v, i) => `<div class="hang" style="margin-top:6px"><b style="min-width:90px">${h(v)}</b>${chonGiong('vai' + i, NHAP.vai[v])}<select id="cao${i}" title="Cao độ của vai">${[[0.92, 'Trầm'], [1, 'Vừa'], [1.1, 'Cao']].map(([c, t]) => `<option value="${c}"${(NHAP.cao?.[v] ?? 1) === c ? ' selected' : ''}>${t}</option>`).join('')}</select><button data-i="${i}">Nghe</button></div>`).join('');
+    vai.forEach((v, i) => { if (!GIONG_THEO_ID.has(NHAP.vai[v]) || !dungDuoc(GIONG_THEO_ID.get(NHAP.vai[v]))) NHAP.vai[v] = viMacDinh[i % viMacDinh.length]?.id; });
+    $('#vai').innerHTML = vai.map((v, i) => `<div class="hang" style="margin-top:6px"><b style="min-width:90px">${h(v)}</b>${chonGiong('vai' + i, NHAP.vai[v])}<select id="cao${i}" title="Cao độ của vai">${[[0.92, 'Trầm'], [1, 'Vừa'], [1.1, 'Cao']].map(([c, t]) => `<option value="${c}"${(NHAP.cao?.[v] ?? 1) === c ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`).join('');
     vai.forEach((v, i) => {
       $('#vai' + i).onchange = (e) => { NHAP.vai[v] = e.target.value; };
       $('#cao' + i).onchange = (e) => { (NHAP.cao ||= {})[v] = Number(e.target.value); };
     });
-    $$('#vai button').forEach((b) => { b.onclick = () => ngheThu(NHAP.vai[vai[b.dataset.i]], b); });
   };
   $('#thoai').onchange = veVai;
   veVai();
@@ -311,11 +277,11 @@ const STUDIO = { a: null, rate: 22050, ten: 'studio', lui: [], tu: 0, den: 0 };
 STUDIO.nap = async (a, rate, ten) => Object.assign(STUDIO, { a, rate, ten, lui: [], tu: 0, den: 0 });
 
 VE.studio = (m) => {
-  m.innerHTML = `<h1>Audio Studio</h1><div class="the"><div class="hang"><label class="nut">📂 Mở tệp âm thanh<input type="file" id="tep" accept="audio/*,video/*" hidden></label><a class="nut" href="#thanh-pham">Mở từ Thành phẩm</a><span class="mo" id="tt"></span></div>
+  m.innerHTML = `<h1>Audio Studio</h1><div class="the"><div class="hang"><label class="nut">${ic('tep')} Mở tệp âm thanh<input type="file" id="tep" accept="audio/*,video/*" hidden></label><a class="nut" href="#thanh-pham">${ic('tainghe')} Mở từ Thành phẩm</a><span class="mo" id="tt"></span></div>
   <canvas id="song" width="1200" height="160"></canvas><div class="nho mo">Kéo trên sóng âm để chọn một đoạn.</div>
-  <div class="hang" style="margin-top:8px">${[['phat', '▶ Phát'], ['ngung', '■ Dừng'], ['cat', 'Xoá đoạn chọn'], ['giu', 'Chỉ giữ đoạn chọn'], ['lang', 'Cắt khoảng lặng'], ['chuan', 'Chuẩn hóa âm lượng'], ['nhieu', 'Lọc nhiễu'], ['vao', 'Nhỏ dần đầu'], ['ra', 'Nhỏ dần cuối'], ['lui', '↶ Hoàn tác']].map(([k, t]) => `<button data-s="${k}">${t}</button>`).join('')}</div>
+  <div class="hang" style="margin-top:8px">${[['phat', 'phat', 'Phát'], ['ngung', 'dung', 'Dừng'], ['cat', 'keo', 'Xoá đoạn chọn'], ['giu', 'ok', 'Chỉ giữ đoạn chọn'], ['lang', 'ngung', 'Cắt khoảng lặng'], ['chuan', 'chinh', 'Chuẩn hóa âm lượng'], ['nhieu', 'ai', 'Lọc nhiễu'], ['vao', 'len', 'Nhỏ dần đầu'], ['ra', 'tai', 'Nhỏ dần cuối'], ['lui', 'lui', 'Hoàn tác']].map(([k, i, t]) => `<button data-s="${k}">${ic(i)} ${t}</button>`).join('')}</div>
   <div class="hang" style="margin-top:8px"><label>Trộn nhạc nền <input type="file" id="nhac" accept="audio/*"></label></div>
-  <div class="hang" style="margin-top:8px"><button data-s="wav" class="chinh">Xuất WAV</button><button data-s="mp3">Xuất MP3</button></div></div>`;
+  <div class="hang" style="margin-top:8px"><button data-s="wav" class="chinh">${ic('tai')} Xuất WAV</button><button data-s="mp3">${ic('tai')} Xuất MP3</button></div></div>`;
   const cv = $('#song'), g = cv.getContext('2d');
   const ve_ = () => {
     g.clearRect(0, 0, cv.width, cv.height);
@@ -372,18 +338,19 @@ VE.studio = (m) => {
 VE['long-tieng'] = async (m) => {
   m.innerHTML = `<h1>Lồng tiếng Video</h1><p class="mo">Chọn video và tệp phụ đề SRT tiếng Việt. Mỗi câu được đặt đúng mốc thời gian, câu dài sẽ đọc nhanh hơn (tối đa 1,6 lần). Kết quả là rãnh tiếng WAV để ghép vào video bằng phần mềm dựng.</p>
   <div class="the"><div class="hang"><label>Video <input type="file" id="video" accept="video/*"></label><label>Phụ đề SRT <input type="file" id="srt" accept=".srt,.vtt"></label></div>
-  <div class="hang" style="margin-top:8px"><label>Giọng ${chonGiong('giong', CD.giong)}</label><button id="tao" class="chinh">Tạo rãnh lồng tiếng</button></div>
+  ${NHAP.srt ? '<p class="nho">Đang có sẵn phụ đề từ Trợ lý AI; chọn tệp khác nếu muốn thay.</p>' : ''}
+  <div class="hang" style="margin-top:8px"><span>Giọng đọc</span>${chonGiong('giong', CD.giong)}</div><div class="hang" style="margin-top:8px"><button id="tao" class="chinh">${ic('phim')} Tạo rãnh lồng tiếng</button><a class="nut" href="#tro-ly-ai">${ic('phude')} Chưa có phụ đề? Tạo bằng AI</a></div>
   <video id="xem" controls style="max-height:360px;margin-top:8px"></video><div class="nho mo">Sau khi tạo xong, bấm “Xem cùng video” để nghe thử khớp hình.</div></div><div id="ds"></div>`;
   $('#video').onchange = (e) => { $('#xem').src = URL.createObjectURL(e.target.files[0]); };
   $('#tao').onclick = async () => {
     const f = $('#srt').files[0];
-    if (!f) return bao('Chọn tệp phụ đề SRT');
+    if (!f && !NHAP.srt) return bao('Chọn tệp phụ đề SRT');
     const giay = (s) => s.replace(',', '.').split(':').reduce((t, x) => t * 60 + Number(x), 0);
-    const luot = (await f.text()).replace(/\r/g, '').split(/\n\n+/).map((k) => {
+    const luot = (f ? await f.text() : NHAP.srt).replace(/\r/g, '').split(/\n\n+/).map((k) => {
       const mm = k.match(/([\d:]+[.,]\d+)\s*-->\s*([\d:]+[.,]\d+).*\n([\s\S]+)/);
       return mm && { text: mm[3].replace(/<[^>]+>/g, '').replace(/\n/g, ' ').trim(), giong: $('#giong').value, p: { ...P }, moc: giay(mm[1]), han: giay(mm[2]), giuNguyen: true };
     }).filter((x) => x && x.text);
-    themViec(taoViec(f.name.replace(/\.[^.]+$/, ''), 'Lồng tiếng', luot));
+    themViec(taoViec(f ? f.name.replace(/\.[^.]+$/, '') : 'Phụ đề AI', 'Lồng tiếng', luot));
   };
   let am = null;
   const xem = $('#xem');
@@ -416,7 +383,7 @@ let SACH = [];
 VE['sach-noi'] = async (m) => {
   m.innerHTML = `<h1>Sách nói AI</h1><p class="mo">Mở EPUB, DOCX, PDF hoặc TXT. Mỗi chương thành một bài trong hàng đợi, đóng trình duyệt giữa chừng vẫn đọc tiếp được.</p>
   <div class="the"><input type="file" id="tep" accept=".epub,.docx,.pdf,.txt,.md"><div id="chuong"></div>
-  <div class="hang" style="margin-top:8px"><label>Giọng ${chonGiong('giong', CD.giong)}</label><button id="tao" class="chinh">Tạo các chương đã chọn</button></div></div><div id="ds"></div>`;
+  <div class="hang" style="margin-top:8px"><span>Giọng đọc</span>${chonGiong('giong', CD.giong)}</div><div class="hang" style="margin-top:8px"><button id="tao" class="chinh">${ic('sach')} Tạo các chương đã chọn</button></div></div><div id="ds"></div>`;
   const veChuong = () => { $('#chuong').innerHTML = SACH.length ? `<table>${SACH.map((c, i) => `<tr><td><input type="checkbox" data-c="${i}" checked></td><td>${h(c.ten)}</td><td class="nho mo">${c.text.length.toLocaleString('vi-VN')} ký tự</td></tr>`).join('')}</table>` : ''; };
   veChuong();
   $('#tep').onchange = async (e) => {
@@ -498,14 +465,27 @@ VE['du-lieu'] = async (m) => {
 };
 
 VE['cai-dat'] = (m) => {
-  m.innerHTML = `<h1>Cài đặt</h1><div class="the"><h3>Giao diện (${Object.keys(MAU).length * 2} kiểu: ${Object.keys(MAU).length} màu, sáng và tối)</h3><div class="hang">${Object.entries(MAU).map(([k, v]) => `<button data-mau="${k}" class="${CD.mau === k ? 'chon' : ''}"><span style="color:${v[1]}">●</span> ${v[0]}</button>`).join('')}</div></div>
+  const r = document.documentElement.dataset;
+  const nutChon = (nhom, k, t, dang) => `<button data-${nhom}="${k}" class="${dang ? 'chon' : ''}">${t}</button>`;
+  const xem = ([, bo, , mau, toi]) => `<span class="xem-truoc" data-b="${bo}" style="--n:${toi ? '#0d1117' : '#eef0f5'};--t:${toi ? '#222b3b' : '#fff'};--c:${MAU[mau][1]}"><u></u><i></i><s></s></span>`;
+  m.innerHTML = `<h1>Cài đặt &amp; giao diện</h1>
+  <div class="the"><h3>${ic('mau')} Chọn mẫu giao diện</h3><div class="mau-gd">${Object.entries(MAU_GD).map(([k, v]) => `<button data-gd="${k}" class="${CD.bo === v[1] && CD.kieu === v[2] && CD.mau === v[3] && CD.toi === v[4] ? 'chon' : ''}">${xem(v)}<span>${v[0]}</span></button>`).join('')}</div></div>
+  <div class="the"><h3>${ic('chinh')} Tự phối</h3><p class="nho mo">Bố cục</p><div class="hang">${Object.entries(BO_CUC).map(([k, t]) => nutChon('bo', k, t, r.bo === k)).join('')}</div>
+  <p class="nho mo">Kiểu khối</p><div class="hang">${Object.entries(KHOI).map(([k, t]) => nutChon('kieu', k, t, r.kieu === k)).join('')}</div>
+  <p class="nho mo">Màu</p><div class="hang">${Object.entries(MAU).map(([k, v]) => `<button data-mau="${k}" class="cham${CD.mau === k ? ' chon' : ''}" style="--c:${v[1]}" title="${v[0]}" aria-label="${v[0]}"></button>`).join('')}</div>
+  <p class="nho mo">Nền</p><div class="hang">${nutChon('toi', '0', ic('nang') + ' Sáng', !CD.toi)}${nutChon('toi', '1', 'Tối', CD.toi)}</div></div>
   <div class="the"><h3>Tạo audio</h3><label>Tần số mẫu <select id="rate"><option value="22050">22,05 kHz</option><option value="48000">48 kHz</option></select></label> <label><input type="checkbox" id="tuTiep"${CD.tuTiep ? ' checked' : ''}> Tự đọc tiếp việc dang dở khi mở lại</label></div>
   <div class="the"><h3>Từ điển phát âm</h3><p class="nho mo">Mỗi dòng: <b>từ = cách đọc</b>. Áp dụng cho giọng tiếng Việt.</p><textarea id="td">${h(TU_DIEN.map((x) => x[0] + ' = ' + x[1]).join('\n'))}</textarea>
-  <div class="hang"><button id="luuTd" class="chinh">Lưu từ điển</button><button id="goc">Khôi phục mặc định</button></div></div>`;
+  <div class="hang"><button id="luuTd" class="chinh">${ic('ok')} Lưu từ điển</button><button id="goc">${ic('lui')} Khôi phục mặc định</button></div></div>`;
   $('#rate').value = CD.rate;
   $('#rate').onchange = (e) => { CD.rate = Number(e.target.value); luuCD(); };
   $('#tuTiep').onchange = (e) => { CD.tuTiep = e.target.checked; luuCD(); };
-  $$('[data-mau]').forEach((b) => { b.onclick = () => { CD.mau = b.dataset.mau; luuCD(); apGiaoDien(); ve(); }; });
+  const doi = (chon, lam) => $$(chon, m).forEach((b) => { b.onclick = () => { lam(b.dataset); luuCD(); apGiaoDien(); ve(); }; });
+  doi('[data-gd]', (d) => apMau(d.gd));
+  doi('[data-mau]', (d) => { CD.mau = d.mau; });
+  doi('[data-bo]', (d) => { CD.bo = d.bo; });
+  doi('[data-kieu]', (d) => { CD.kieu = d.kieu; });
+  doi('[data-toi]', (d) => { CD.toi = d.toi === '1'; });
   $('#luuTd').onclick = () => {
     TU_DIEN = $('#td').value.split('\n').map((d) => d.split('=').map((x) => x.trim())).filter((x) => x[0] && x[1]).map((x) => [x[0], x[1]]);
     luu.ghi('tudien', TU_DIEN);
@@ -523,21 +503,17 @@ VE['huong-dan'] = (m) => {
 
 /* ---------- Khung ---------- */
 let veLai = null, henVe = null;
-function apGiaoDien() {
-  const r = document.documentElement;
-  r.dataset.toi = CD.toi ? '1' : '';
-  r.style.setProperty('--nhan', (MAU[CD.mau] || MAU.viettel)[1]);
-  document.body.classList.toggle('donGian', CD.donGian);
-  $('#cheDo').textContent = CD.donGian ? 'Đơn giản' : 'Nâng cao';
-}
 async function veNav() {
   const cho_ = (await DB.viec()).filter((v) => v.trangThai !== 'xong').length;
   const chon = location.hash.slice(1) || 'tong-quan';
-  $('#nav').innerHTML = NHOM.map(([t, ds]) => `<h4>${t}</h4>${ds.map((k) => `<a href="#${k}" class="${k === chon ? 'chon' : ''}">${TRANG[k][0]} ${TRANG[k][1]}${k === 'hang-doi' && cho_ ? `<span class="so">${cho_}</span>` : ''}</a>`).join('')}`).join('');
+  $('#nav').innerHTML = NHOM.map(([t, ds]) => `<h4>${t}</h4>${ds.map((k) => `<a href="#${k}" class="${k === chon ? 'chon' : ''}">${ic(TRANG[k][0])} ${TRANG[k][1]}${k === 'hang-doi' && cho_ ? `<span class="so">${cho_}</span>` : ''}</a>`).join('')}`).join('');
+  $('#duoi').innerHTML = [['tong-quan', 'Trang chủ'], ['kho-giong', 'Kho giọng'], ['tao-audio', 'Tạo audio'], ['tro-ly-ai', 'Trợ lý AI']].map(([k, t]) => `<a href="#${k}" class="${k === chon ? 'chon' : ''}${k === 'tao-audio' ? ' giua' : ''}">${k === 'tao-audio' ? `<i>${ic(TRANG[k][0])}</i>` : ic(TRANG[k][0])}${t}</a>`).join('') + `<button type="button" id="themMenu">${ic('menu')}Thêm</button>`;
+  $('#themMenu').onclick = () => $('#nav').classList.toggle('mo_');
   $('#trangThai').textContent = HANG.dangChay ? 'Đang tạo audio…' : navigator.onLine ? 'Sẵn sàng' : 'Đang ngoại tuyến';
 }
 async function ve() {
   const k = TRANG[location.hash.slice(1)] ? location.hash.slice(1) : 'tong-quan';
+  dungPhat();
   const cu = $('#main'), m = cu.cloneNode(false); // khung mới để bỏ trình xử lý của trang trước
   cu.replaceWith(m);
   veLai = null;
@@ -556,12 +532,17 @@ HANG.nghe.add(() => {
   $('#menu').onclick = () => $('#nav').classList.toggle('mo_');
   $('#cheDo').onclick = () => { CD.donGian = !CD.donGian; luuCD(); apGiaoDien(); };
   $('#sangToi').onclick = () => { CD.toi = !CD.toi; luuCD(); apGiaoDien(); };
+  $('#nutMau').onclick = () => { location.hash = '#cai-dat'; };
+  $('#menu').innerHTML = ic('menu'); $('#sangToi').innerHTML = ic('nang'); $('#nutMau').innerHTML = ic('mau');
   addEventListener('hashchange', ve);
   addEventListener('online', veNav);
   addEventListener('offline', veNav);
   const day = await napDanhMuc();
   // Việc đang chạy lúc đóng trang: đưa lại vào hàng.
   for (const v of await DB.viec()) if (v.trangThai === 'chay') { v.trangThai = CD.tuTiep ? 'cho' : 'tam-dung'; await DB.ghiViec(v); }
+  if (CD.mayOK) { try { await hoiMayDoc(); } catch { CD.mayOK = false; luuCD(); } }
+  const gMacDinh = GIONG_THEO_ID.get(CD.giong);
+  if (!gMacDinh || !dungDuoc(gMacDinh)) { CD.giong = 'piper:vi_VN-vais1000-medium#0'; luuCD(); }
   await ve();
   if (!day) bao('Chưa tải được danh mục đầy đủ, đang dùng danh sách giọng Việt dự phòng', 6000);
   chayHang();

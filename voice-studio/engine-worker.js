@@ -55,8 +55,9 @@ async function napGiong(model, onTienDo) {
   const co = phien.get(model.key);
   if (co) { phien.delete(model.key); phien.set(model.key, co); return co; }
   while (phien.size >= 2) { const [k, v] = phien.entries().next().value; await v.session.release(); phien.delete(k); }
-  const config = JSON.parse(new TextDecoder().decode(await taiCoCache(HF + model.path + '.json')));
-  const onnx = await taiCoCache(HF + model.path, onTienDo);
+  const url = model.path.startsWith('https://') ? model.path : HF + model.path;
+  const config = JSON.parse(new TextDecoder().decode(await taiCoCache(url + '.json')));
+  const onnx = await taiCoCache(url, onTienDo);
   const session = await ort.InferenceSession.create(onnx, { executionProviders: ['wasm'] });
   const g = { session, config };
   phien.set(model.key, g);

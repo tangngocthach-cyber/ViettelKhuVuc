@@ -104,7 +104,8 @@ with sync_playwright() as p:
     chup("studio")
 
     di("hoi-thoai", "Hội thoại AI")
-    assert pg.locator("#vai select[id^=vai]").count() == 2
+    assert pg.locator("#vai input[id^=vai]").count() == 2
+    assert len(set(pg.evaluate("Object.values(NHAP.vai)"))) == 2, "hai vai phai khac giong"
     pg.click("#tao")
     cho_xong("Hội thoại")
 
@@ -131,15 +132,70 @@ with sync_playwright() as p:
         pg.set_input_files("#tep", files=[{"name": "a.docx", "mimeType": "application/octet-stream", "buffer": z.getvalue()}])
         expect(pg.locator("#van")).to_have_value("Nội dung trong Word")
 
-    for ma, td in [("thanh-pham", "Thành phẩm"), ("hang-doi", "Hàng đợi xử lý"), ("podcast", "Podcast AI"), ("voice-clone", "Voice Clone"), ("engine", "Engine & Model"), ("du-lieu", "Quản lý dữ liệu"), ("cai-dat", "Cài đặt"), ("huong-dan", "Hướng dẫn sử dụng")]:
+    # Bảng chọn giọng: mở, nghe thử, chọn.
+    di("tao-audio", "Tạo Audio")
+    pg.click("[data-mo=giong]")
+    expect(pg.locator("#bang")).to_be_visible()
+    assert pg.locator("#bds [data-g]").count() >= 20
+    assert pg.evaluate("[...document.querySelectorAll('#bds [data-g]')].every(e=>!e.dataset.g.startsWith('may:'))") or os.environ.get("MAY") == "1"
+    pg.locator("#bds [data-b=nghe]").nth(1).click()
+    expect(pg.locator("#bds [data-b=nghe]").nth(1)).to_have_class("tron dang", timeout=240000)
+    chup("chon-giong")
+    gid = pg.locator("#bds [data-g]").nth(1).get_attribute("data-g")
+    pg.locator("#bds [data-b=chon]").nth(1).click()
+    assert pg.locator("#giong").input_value() == gid and pg.evaluate("CD.giong") == gid
+    pg.click("[data-nghe=giong]")
+    expect(pg.locator("[data-nghe=giong]")).to_have_class("tron dang", timeout=240000)
+    pg.click("#ngheKieu")
+    expect(pg.locator("#ngheKieu")).to_contain_text("Dừng", timeout=240000)
+    pg.click("#ngheKieu")
+    expect(pg.locator("#ngheKieu")).to_contain_text("Nghe thử")
+
+    # Trong app Android: tệp phải đi qua kênh FlutterLuuFile, ghép lại đúng nguyên vẹn.
+    kq = pg.evaluate("""async () => {
+      const nhan = []; window.FlutterLuuFile = { postMessage: (s) => nhan.push(JSON.parse(s)) };
+      const goc = new Uint8Array(600001).map((_, i) => i % 251);
+      taiVe(new Blob([goc], { type: 'audio/wav' }), 'Bài thử: số 1.wav');
+      await new Promise((r) => setTimeout(r, 500));
+      delete window.FlutterLuuFile;
+      const ra = nhan.flatMap((m) => [...atob(m.data)].map((c) => c.charCodeAt(0)));
+      return { so: nhan.length, dung: ra.length === goc.length && ra.every((x, i) => x === goc[i]), ten: nhan[0].ten, i: nhan.map((m) => m.i) };
+    }""")
+    assert kq["dung"] and kq["so"] == 3 and kq["i"] == [0, 1, 2] and kq["ten"] == "Bài thử  số 1.wav", kq
+
+    # Soạn lời thoại khi máy chủ chưa nối AI: có nút chép lời nhắc, dán kết quả rồi đọc thành hội thoại.
+    di("tro-ly-ai", "Trợ lý AI")
+    chup("tro-ly-ai")
+    pg.click("[data-tab=thoai]")
+    expect(pg.locator("#chep")).to_be_visible()
+    assert pg.locator("#soan").count() == 0
+    pg.fill("#kqs", "**MC:** Xin chào bà con.\nKhách: Chào anh.")
+    pg.click("[data-k=hoi-thoai]")
+    expect(pg.locator("main h1")).to_have_text("Hội thoại AI")
+    expect(pg.locator("#vai input[id^=vai]")).to_have_count(2)
+    chup("hoi-thoai")
+
+    for ma, td in [("thanh-pham", "Thành phẩm"), ("hang-doi", "Hàng đợi xử lý"), ("podcast", "Podcast AI"), ("voice-clone", "Voice Clone"), ("engine", "Engine & Model"), ("du-lieu", "Quản lý dữ liệu"), ("cai-dat", "Cài đặt & giao diện"), ("huong-dan", "Hướng dẫn sử dụng"), ("tro-ly-ai", "Trợ lý AI")]:
         di(ma, td)
-    di("cai-dat", "Cài đặt")
+    di("cai-dat", "Cài đặt & giao diện")
     pg.click("[data-mau=cong-nghe]"); pg.click("#sangToi")
     chup("cai-dat")
     pg.reload()
-    expect(pg.locator("main h1")).to_have_text("Cài đặt")
+    expect(pg.locator("main h1")).to_have_text("Cài đặt & giao diện")
     assert pg.evaluate("document.documentElement.dataset.toi") == "1"
+    for mau in ["ung-dung", "studio", "phong-thu", "aurora", "van-phong", "sang-trong", "ngoc-bich", "toi-gian"]:
+        pg.evaluate("location.hash='#cai-dat'")
+        pg.click(f"[data-gd={mau}]")
+        di("tong-quan", "Tổng quan")
+        chup("mau-" + mau)
+    pg.evaluate("apMau('ung-dung'); apGiaoDien()")
     pg.set_viewport_size({"width": 390, "height": 800})
+    for ma in ["tong-quan", "kho-giong", "tao-audio", "hoi-thoai", "tro-ly-ai", "long-tieng", "sach-noi", "studio", "cai-dat", "engine"]:
+        pg.evaluate(f"location.hash='#{ma}'")
+        pg.wait_for_timeout(500)
+        chup("dt-" + ma)
+        assert pg.evaluate("document.documentElement.scrollWidth <= 392"), (ma, pg.evaluate("document.documentElement.scrollWidth"))
+    expect(pg.locator("#duoi")).to_be_visible()
     di("tao-audio", "Tạo Audio")
     rong = pg.evaluate("[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>395).slice(0,6).map(e=>[e.tagName,e.id,e.className,Math.round(e.getBoundingClientRect().width)])")
     assert pg.evaluate("document.documentElement.scrollWidth <= 392"), (pg.evaluate("document.documentElement.scrollWidth"), rong)
@@ -153,6 +209,19 @@ with sync_playwright() as p:
             assert kq[0] > 0.5 and kq[1] > 0.05
         # Lưu mẫu từng giọng Việt để cho máy nghe lại.
         luu_mau = "async ([g]) => { const t = 'Xin chào quý khách, mời bà con đến cửa hàng trong khu vực để đăng ký.'; const k = await docMotDoan(g, chuanCho(g,t), {}); const b = new Blob(AudioTool.wavParts([AudioTool.pcm16(k.audio)], k.rate)); return Array.from(new Uint8Array(await b.arrayBuffer())); }"
+        CAKE = "piper:vi_VN-csa-voice-piper-v3-medium#"
+        for i in range(5):
+            open(f"{ANH}/giong-cake{i}.wav", "wb").write(bytes(pg.evaluate(luu_mau, [CAKE + str(i)])))
+        # Làm phụ đề từ tệp ghi âm thật (Whisper chạy trong trình duyệt).
+        pg.evaluate("location.hash='#tro-ly-ai'")
+        pg.evaluate("AI.tab='phude'; ve()")
+        pg.set_input_files("#media", f"{ANH}/giong-vais1000.wav") if os.path.exists(f"{ANH}/giong-vais1000.wav") else pg.set_input_files("#media", f"{ANH}/mau-vais1000.wav")
+        pg.click("#chay")
+        pg.wait_for_function("document.querySelector('#td') && (document.querySelector('#td').textContent.startsWith('Xong') || (!document.querySelector('#chay').disabled))", timeout=600000)
+        srt = pg.locator("#srtra").input_value()
+        print("PHU DE:", srt.replace("\n", " | "), "| thong bao:", pg.locator("#bao").text_content())
+        assert "-->" in srt, "khong tao duoc phu de"
+        chup("phu-de")
         for ten, gid in [("vais1000", "piper:vi_VN-vais1000-medium#0"), ("25hours", "piper:vi_VN-25hours_single-low#0"), ("vivos", "piper:vi_VN-vivos-x_low#3")]:
             open(f"{ANH}/giong-{ten}.wav", "wb").write(bytes(pg.evaluate(luu_mau, [gid])))
         if os.environ.get("MAY") == "1":

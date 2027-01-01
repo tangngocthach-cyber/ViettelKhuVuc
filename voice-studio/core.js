@@ -103,9 +103,21 @@ const VIENEU = [
 ];
 const NHAN_PHONG_CACH = { 'Tin tức': 'MC - Thời sự', 'Kể chuyện': 'Kể chuyện', 'Đọc truyện': 'Kể chuyện' };
 
+/* Bộ 5 giọng Việt CakeByVPBank/piper-v3 (MIT). Theo thẻ mô hình, đây là giọng tổng hợp bằng AI. [tên, giới tính, miền, phong cách] */
+const CAKE_KHO = 'https://huggingface.co/CakeByVPBank/piper-v3-vietnamese-5speakers';
+const CAKE_KEY = 'vi_VN-csa-voice-piper-v3-medium';
+const CAKE = [['Ngọc Lan', 'Nữ', 'Bắc'], ['Minh Anh', 'Nữ', 'Bắc'], ['Quang Huy', 'Nam', 'Bắc'], ['Thu Hà', 'Nữ', 'Bắc', 'Tổng đài'], ['Yến Nhi', 'Nữ', 'Nam', 'Quảng cáo']];
+
 let GIONG = [];
 const GIONG_THEO_ID = new Map();
 const CHAT_LUONG = { high: 4, medium: 3, low: 2, x_low: 1 };
+
+const tenGon = (v, nguoi) => {
+  if (v.name === 'vais1000') return 'Mai VAIS';
+  if (v.name === 'vivos') return 'VIVOS ' + (nguoi.replace(/^VIVOSSPK/i, '') || '1');
+  if (v.name === '25hours_single') return '25 Hours';
+  return v.name + (nguoi ? ' · ' + nguoi : '');
+};
 
 function dungDanhMuc(voices, mayDoc) {
   const chon = new Map(); // bỏ trùng: cùng người đọc ở nhiều chất lượng chỉ tính một lần
@@ -125,7 +137,8 @@ function dungDanhMuc(voices, mayDoc) {
     for (const [ten, sid] of nguoi) {
       ds.push({
         id: `piper:${v.key}#${sid}`, loai: 'piper', key: v.key, sid, path: onnx,
-        ten: v.name + (ten ? ' · ' + ten : ''), lang: v.language.code,
+        ten: tenGon(v, ten), lang: v.language.code,
+        coSan: v.key === 'vi_VN-vais1000-medium' ? ['Nữ', 'Miền Bắc'] : undefined,
         tenLang: v.language.name_native + ' (' + v.language.country_english + ')',
         chatLuong: v.quality, dungLuong: v.files[onnx].size_bytes,
         giayPhep: gp ? gp.ten : null, thuongMai: gp ? gp.thuongMai : null,
@@ -133,13 +146,18 @@ function dungDanhMuc(voices, mayDoc) {
       });
     }
   }
+  CAKE.forEach(([ten, gioi, vung, kieu], sid) => ds.push({
+    id: `piper:${CAKE_KEY}#${sid}`, loai: 'piper', key: CAKE_KEY, sid, path: `${CAKE_KHO}/resolve/main/${CAKE_KEY}.onnx`,
+    ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (Vietnam)', chatLuong: 'medium', dungLuong: 77100991, coSan: [gioi, 'Miền ' + vung, kieu].filter(Boolean), giayPhep: 'MIT', thuongMai: true, trang: CAKE_KHO,
+  }));
   for (const [ten, gioi, vung, kieu] of VIENEU) {
     ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (VieNeu)', chatLuong: '48 kHz', coSan: [gioi, 'Miền ' + vung, NHAN_PHONG_CACH[kieu]].filter(Boolean), giayPhep: 'Apache 2.0', thuongMai: true });
   }
   for (const ten of mayDoc || []) {
     if (!ds.some((x) => x.id === 'may:' + ten)) ds.push({ id: 'may:' + ten, loai: 'may', key: 'vieneu', ten, lang: 'vi_VN', tenLang: 'Tiếng Việt (máy đọc)', chatLuong: '48 kHz', giayPhep: null, thuongMai: null });
   }
-  ds.sort((a, b) => (b.lang === 'vi_VN') - (a.lang === 'vi_VN') || a.lang.localeCompare(b.lang) || (b.id === 'piper:vi_VN-vais1000-medium#0') - (a.id === 'piper:vi_VN-vais1000-medium#0'));
+  const hang = (g) => (g.id === 'piper:vi_VN-vais1000-medium#0' ? 0 : g.key === CAKE_KEY ? 1 : g.loai === 'may' ? 3 : 2);
+  ds.sort((a, b) => (b.lang === 'vi_VN') - (a.lang === 'vi_VN') || a.lang.localeCompare(b.lang) || hang(a) - hang(b));
   GIONG = ds;
   GIONG_THEO_ID.clear();
   ds.forEach((g) => GIONG_THEO_ID.set(g.id, g));
@@ -283,6 +301,7 @@ async function chayHang() {
   if (!ds.length || HANG.dangChay) return;
   const v = ds[0];
   HANG.dangChay = v.id;
+  dangXuLy(true);
   HANG.dung = false;
   v.trangThai = 'chay';
   await DB.ghiViec(v);
@@ -330,6 +349,7 @@ async function chayHang() {
   } finally {
     HANG.dangChay = null;
     HANG.taiGiong = null;
+    dangXuLy(false);
     baoDoi();
     chayHang();
   }
@@ -418,13 +438,32 @@ async function mp3Tu(dsPcm, rate) {
   return new Blob(AudioTool.mp3Parts(window.lamejs, dsPcm, rate), { type: 'audio/mpeg' });
 }
 
+async function guiVaoApp(blob, ten) {
+  const CO = 262143; // chia hết cho 3
+  const id = uid(), n = Math.max(1, Math.ceil(blob.size / CO));
+  bao('Đang chuyển tệp sang ứng dụng…');
+  for (let i = 0; i < n; i++) {
+    const u = new Uint8Array(await blob.slice(i * CO, (i + 1) * CO).arrayBuffer());
+    let s = '';
+    for (let j = 0; j < u.length; j += 32768) s += String.fromCharCode(...u.subarray(j, j + 32768));
+    window.FlutterLuuFile.postMessage(JSON.stringify({ id, ten, mime: blob.type || 'application/octet-stream', i, n, data: btoa(s) }));
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
+}
+
 function taiVe(blob, ten) {
+  const duoi = (ten.match(/\.[a-z0-9]{2,5}$/i) || [''])[0];
+  const than = ten.slice(0, ten.length - duoi.length).replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'audio';
+  if (window.FlutterLuuFile) { guiVaoApp(blob, than + duoi).catch(() => bao('Không chuyển được tệp sang ứng dụng')); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = ten.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'audio';
+  a.download = than + duoi;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+
+/** Báo cho app Android đừng tải lại trang trong lúc đang xử lý nặng. */
+const dangXuLy = (co) => window.FlutterDangXuLy?.postMessage(co ? '1' : '0');
 
 function mocPhuDe(v) {
   let t = 0;

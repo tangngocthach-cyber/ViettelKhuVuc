@@ -1,7 +1,7 @@
 /* Lưu vỏ ứng dụng và thư viện để dùng khi mất mạng. Mô hình giọng do engine-worker tự lưu. */
 'use strict';
-const KHO = 'tvas-vo-1.0.0';
-const VO = ['./', 'index.html', 'vn-text.js', 'audio.js', 'core.js', 'app.js', 'engine-worker.js', 'manifest.json', 'icon.svg'];
+const KHO = 'tvas-vo-1.1.0';
+const VO = ['./', 'index.html', 'style.css', 'ui.js', 'ai.js', 'ai-worker.js', 'icons/icon-96.png', 'icons/icon-192.png', 'vn-text.js', 'audio.js', 'core.js', 'app.js', 'engine-worker.js', 'manifest.json'];
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 // Thư viện đọc: lưu sẵn để mất mạng vẫn đọc được giọng đã tải.
 const THU_VIEN = ['onnxruntime-web@1.20.1/dist/ort.wasm.min.js', 'onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.mjs',
