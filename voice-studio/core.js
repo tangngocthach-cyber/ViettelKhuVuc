@@ -161,6 +161,7 @@ function dungDanhMuc(voices, mayDoc) {
   GIONG = ds;
   GIONG_THEO_ID.clear();
   ds.forEach((g) => GIONG_THEO_ID.set(g.id, g));
+  themGiongMayChu();
 }
 
 function danhMucDuPhong() {
@@ -206,6 +207,65 @@ async function modelDaTai() {
 
 /* ---------- Máy đọc ---------- */
 const GOC_TM = new URL('.', document.currentScript.src).href;
+
+/* ---------- Máy chủ viettelkhuvuc.com: giọng máy chủ (Viettel AI…) và AI soạn thảo ---------- */
+const MC_URL = new URL('../../api/thach-voice/ai.php', GOC_TM).href;
+const MC = { san: false, soan: false, loi: '', csrf: '', con: null, giong: [] };
+const MC_NHO = new Map(); // âm thanh đã đọc trong phiên: nghe lại không tốn thêm hạn mức
+
+async function hoiMayChu() {
+  let d = null;
+  try {
+    const r = await fetch(MC_URL, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    d = await r.json();
+  } catch { /* không có máy chủ (chạy riêng hoặc mất mạng) */ }
+  MC.san = !!d?.san;
+  MC.soan = !!d?.soan;
+  MC.loi = d?.loi || '';
+  MC.csrf = d?.csrf || '';
+  MC.con = d?.ky_tu_con_lai ?? null;
+  MC.giong = Array.isArray(d?.giong) ? d.giong : [];
+  themGiongMayChu();
+}
+function themGiongMayChu() {
+  for (let i = GIONG.length - 1; i >= 0; i--) if (GIONG[i].loai === 'sv') { GIONG_THEO_ID.delete(GIONG[i].id); GIONG.splice(i, 1); }
+  for (const n of MC.giong) {
+    for (const [ma, ten] of Object.entries(n.ds || {})) {
+      const g = { id: `sv:${n.ncc}:${ma}`, loai: 'sv', key: 'sv', ncc: n.ncc, ma, ten: String(ten), lang: 'vi_VN', tenLang: `Tiếng Việt (${n.ten})`, chatLuong: n.ten, giayPhep: `Theo hợp đồng dịch vụ ${n.ten}`, thuongMai: null };
+      GIONG.push(g);
+      GIONG_THEO_ID.set(g.id, g);
+    }
+  }
+}
+async function guiMayChu(viec, than, thuLai = true) {
+  const r = await fetch(MC_URL, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': MC.csrf }, body: JSON.stringify({ viec, ...than }), signal: AbortSignal.timeout(180000) });
+  const d = await r.json().catch(() => ({}));
+  const hetPhien = r.status === 401 || r.status === 403;
+  // Mã chống giả mạo đổi khi đăng nhập lại: lấy mã mới rồi gửi lại một lần.
+  if (hetPhien && thuLai) { await hoiMayChu(); if (MC.csrf) return guiMayChu(viec, than, false); }
+  if (!r.ok || !d.ok) throw new Error(d.loi || (hetPhien ? 'Phiên đăng nhập đã hết, hãy đăng nhập lại viettelkhuvuc.com' : 'Máy chủ AI chưa trả lời được'));
+  return d;
+}
+const aiSoan = async (prompt) => (await guiMayChu('soan', { prompt })).text;
+
+/** Đọc bằng giọng máy chủ. Trả về {audio, rate, toc: tốc độ máy chủ đã đọc}. */
+async function docMayChu(g, text, tocDo) {
+  const toc = Math.round(Math.max(0.7, Math.min(1.3, tocDo)) * 100) / 100;
+  const khoa = `${g.id}|${toc}|${text}`;
+  let kq = MC_NHO.get(khoa);
+  if (!kq) {
+    if (text.length > 1500) throw new Error('Giọng máy chủ đọc tối đa 1.500 ký tự mỗi đoạn, hãy ngắt thành các câu ngắn hơn.');
+    await xinDongYMayChu();
+    const d = await guiMayChu('tts', { van_ban: text, ncc: g.ncc, giong: g.ma, toc_do: toc });
+    if (d.ky_tu_con_lai != null) MC.con = d.ky_tu_con_lai;
+    const bytes = Uint8Array.from(atob(d.am_thanh), (c) => c.charCodeAt(0));
+    const am = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(bytes.buffer);
+    kq = { audio: am.getChannelData(0).slice(), rate: am.sampleRate };
+    MC_NHO.set(khoa, kq);
+    if (MC_NHO.size > 200) MC_NHO.delete(MC_NHO.keys().next().value);
+  }
+  return { audio: kq.audio.slice(), rate: kq.rate, toc };
+}
 // Máy chủ cho trình duyệt giữ tệp JS 7 ngày: mọi tệp phải gọi kèm số bản dựng, nếu không máy cũ sẽ trộn tệp cũ với mới.
 const BAN_DUNG = new URL(document.currentScript.src).search;
 let tho = null;
@@ -243,10 +303,14 @@ async function hoiMayDoc() {
 /** Đọc một đoạn đã chuẩn hóa. Trả về {audio, rate}. */
 async function docMotDoan(idGiong, text, p, onTienDo) {
   const g = GIONG_THEO_ID.get(idGiong);
-  if (!g) throw new Error('Không tìm thấy giọng đã chọn');
+  if (!g) throw new Error(idGiong.startsWith('sv:') ? 'Giọng máy chủ chỉ dùng được khi đã đăng nhập viettelkhuvuc.com' : 'Không tìm thấy giọng đã chọn');
   const cao = p.cao || 1, tocDo = p.tocDo || 1;
   let audio, rate;
-  if (g.loai === 'may') {
+  if (g.loai === 'sv') {
+    const kq = await docMayChu(g, text, tocDo / cao);
+    rate = kq.rate;
+    audio = AudioTool.laiMau(kq.audio, tocDo / kq.toc); // bù phần máy chủ không chỉnh: cao độ và tốc độ ngoài 0,7–1,3
+  } else if (g.loai === 'may') {
     let res;
     try {
       res = await fetch(CD.mayUrl + '/doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, giong: g.ten }) });

@@ -543,10 +543,7 @@ const dichMayChu = () => lamViec('Dịch bằng AI máy chủ', async () => {
   for (let i = 0; i < ds.length; i += 60) {
     kiemHuy();
     thanhViec(`Đang dịch ${i}/${ds.length}…`, i / ds.length, dungViecNay);
-    const r = await fetch(GOC_TM + '../../api/thach-voice/ai.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Thach-Voice': '1' }, body: JSON.stringify({ viec: 'soan', prompt: loiNhacDich(ds.slice(i, i + 60)) }) });
-    const d = await r.json();
-    if (!d.text) throw new Error(d.loi || 'máy chủ không trả kết quả');
-    nhanBanDich(d.text);
+    nhanBanDich(await aiSoan(loiNhacDich(ds.slice(i, i + 60))));
   }
 });
 
@@ -811,7 +808,8 @@ const VIEC = {
     };
     $('#nhan').onclick = () => { const n = nhanBanDich($('#dan').value); bao(n ? `Đã nhận ${n} câu` : 'Không nhận ra dòng nào dạng “số| bản dịch”'); if (n) veViec(); };
     if (R.mayChu === null) {
-      R.mayChu = await fetch(GOC_TM + '../../api/thach-voice/ai.php', { credentials: 'same-origin', signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then((d) => !!d.san).catch(() => false);
+      await hoiMayChu();
+      R.mayChu = MC.soan;
     }
     const b = $('#dMayChu');
     if (b) b.hidden = !R.mayChu;
@@ -1023,7 +1021,7 @@ async function moDuAn(x) {
   veBuoc();
   veViec();
   datKhung();
-  await napDanhMuc();
+  await Promise.all([napDanhMuc(), hoiMayChu()]);
   if (CD.mayOK) { try { await hoiMayDoc(); } catch { CD.mayOK = false; } }
   document.body.dataset.san = '1';
   if ('serviceWorker' in navigator) navigator.serviceWorker.register(GOC_TM + 'sw.js').catch(() => {});

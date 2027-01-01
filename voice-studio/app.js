@@ -128,15 +128,16 @@ VE['kho-giong'] = async (m) => {
   const tai = await modelDaTai();
   const langs = [...new Map(GIONG.map((g) => [g.lang, g.tenLang.replace(/ \((VieNeu|máy đọc)\)/, ' (Vietnam)')]))];
   m.innerHTML = `<h1>Kho giọng AI</h1><p class="mo">${GIONG.length} giọng, ${langs.length} ngôn ngữ. Đã bỏ các bản trùng người đọc. Giọng VieNeu có sẵn nhãn giới tính, miền, phong cách; giọng khác bạn tự gắn sau khi nghe.</p>
+  ${GIONG.some((g) => g.loai === 'sv') ? `<p class="nho">Có ${GIONG.filter((g) => g.loai === 'sv').length} giọng máy chủ (${h([...new Set(MC.giong.map((n) => n.ten))].join(', '))}): chữ được gửi lên máy chủ khi đọc${MC.con != null ? `, hôm nay còn ${MC.con.toLocaleString('vi-VN')} ký tự` : ''}.</p>` : MC.loi ? `<p class="nho mo">${h(MC.loi)}</p>` : ''}
   <div class="hang"><input id="q" placeholder="Tìm tên giọng, nhãn…" value="${h(LOC.q)}">
   <select id="lang"><option value="">Mọi ngôn ngữ</option>${langs.map(([c, t]) => `<option value="${c}"${c === LOC.lang ? ' selected' : ''}>${h(t)}</option>`).join('')}</select></div>
-  <div class="hang" id="chips" style="margin:8px 0">${[['dung-ngay', 'Dùng được ngay'], ['tat-ca', 'Tất cả'], ['yeu-thich', 'Yêu thích'], ['da-tai', 'Đã tải'], ['kiem-dinh', 'Đã đọc thử'], ['trinh-duyet', 'Chạy trên trình duyệt'], ['may', 'Cần máy đọc'], ['thuong-mai', 'Dùng thương mại được'], ...NHAN_GIONG.map((n) => ['nhan:' + n, n])].map(([k, t]) => `<button data-k="${h(k)}" class="${LOC.kieu === k ? 'chon' : ''}">${t}</button>`).join('')}</div>
+  <div class="hang" id="chips" style="margin:8px 0">${[['dung-ngay', 'Dùng được ngay'], ...(GIONG.some((g) => g.loai === 'sv') ? [['may-chu', 'Giọng máy chủ']] : []), ['tat-ca', 'Tất cả'], ['yeu-thich', 'Yêu thích'], ['da-tai', 'Đã tải'], ['kiem-dinh', 'Đã đọc thử'], ['trinh-duyet', 'Chạy trên trình duyệt'], ['may', 'Cần máy đọc'], ['thuong-mai', 'Dùng thương mại được'], ...NHAN_GIONG.map((n) => ['nhan:' + n, n])].map(([k, t]) => `<button data-k="${h(k)}" class="${LOC.kieu === k ? 'chon' : ''}">${t}</button>`).join('')}</div>
   <div class="hai"><div><div id="dem" class="nho mo"></div><div class="luoi" id="ds"></div><button id="them">Xem thêm</button></div><div id="ct"></div></div>`;
   const loc = () => GIONG.filter((g) => (!LOC.lang || g.lang === LOC.lang)
     && (!LOC.q || (g.ten + ' ' + g.tenLang + ' ' + nhanCua(g).join(' ')).toLowerCase().includes(LOC.q.toLowerCase()))
     && (LOC.kieu === 'tat-ca' || (LOC.kieu === 'dung-ngay' && dungDuoc(g)) || (LOC.kieu === 'yeu-thich' && YEU_THICH.has(g.id)) || (LOC.kieu === 'da-tai' && tai.has(g.key)) || (LOC.kieu === 'kiem-dinh' && KIEM_DINH.has(g.id))
-      || (LOC.kieu === 'trinh-duyet' && g.loai === 'piper') || (LOC.kieu === 'may' && g.loai === 'may') || (LOC.kieu === 'thuong-mai' && g.thuongMai === true) || (LOC.kieu.startsWith('nhan:') && nhanCua(g).includes(LOC.kieu.slice(5)))));
-  const tags = (g) => `<span class="tag">${h(g.chatLuong)}</span>${g.loai === 'may' ? '<span class="tag canh">Cần máy đọc</span>' : `<span class="tag ${tai.has(g.key) ? 'tot' : ''}">${tai.has(g.key) ? 'Đã tải' : 'Cần tải ' + mb(g.dungLuong)}</span>`}${KIEM_DINH.has(g.id) ? '<span class="tag tot">Đã đọc thử</span>' : ''}${g.thuongMai === false ? '<span class="tag canh">Phi thương mại</span>' : ''}${nhanCua(g).map((n) => `<span class="tag">${h(n)}</span>`).join('')}`;
+      || (LOC.kieu === 'may-chu' && g.loai === 'sv') || (LOC.kieu === 'trinh-duyet' && g.loai === 'piper') || (LOC.kieu === 'may' && g.loai === 'may') || (LOC.kieu === 'thuong-mai' && g.thuongMai === true) || (LOC.kieu.startsWith('nhan:') && nhanCua(g).includes(LOC.kieu.slice(5)))));
+  const tags = (g) => `<span class="tag">${h(g.chatLuong)}</span>${g.loai === 'sv' ? '<span class="tag canh">Qua máy chủ</span>' : g.loai === 'may' ? '<span class="tag canh">Cần máy đọc</span>' : `<span class="tag ${tai.has(g.key) ? 'tot' : ''}">${tai.has(g.key) ? 'Đã tải' : 'Cần tải ' + mb(g.dungLuong)}</span>`}${KIEM_DINH.has(g.id) ? '<span class="tag tot">Đã đọc thử</span>' : ''}${g.thuongMai === false ? '<span class="tag canh">Phi thương mại</span>' : ''}${nhanCua(g).map((n) => `<span class="tag">${h(n)}</span>`).join('')}`;
   const veDs = () => {
     const ds = loc();
     $('#dem').textContent = ds.length + ' giọng phù hợp';
@@ -146,7 +147,7 @@ VE['kho-giong'] = async (m) => {
   const veCt = async () => {
     const g = GIONG_THEO_ID.get(LOC.mo);
     if (!g) { $('#ct').innerHTML = '<div class="the mo">Bấm “Chi tiết” để xem giấy phép, gắn nhãn và đọc thử câu riêng.</div>'; return; }
-    $('#ct').innerHTML = `<div class="the"><h3>${h(g.ten)}</h3><div class="nho mo">${h(g.tenLang)} · ${g.loai === 'may' ? 'VieNeu-TTS v3 Turbo' : 'Piper (VITS)'}</div>
+    $('#ct').innerHTML = `<div class="the"><h3>${h(g.ten)}</h3><div class="nho mo">${h(g.tenLang)} · ${g.loai === 'sv' ? 'Dịch vụ giọng đọc trên máy chủ' : g.loai === 'may' ? 'VieNeu-TTS v3 Turbo' : 'Piper (VITS)'}</div>
     <p class="nho">Giấy phép: <b id="gp">${h(g.giayPhep || 'đang đọc thẻ mô hình…')}</b>${g.loai === 'piper' ? ` · <a href="${h(g.trang || 'https://huggingface.co/rhasspy/piper-voices/blob/main/' + g.card)}" target="_blank" rel="noopener">thẻ mô hình</a>` : ''}</p>${g.trang ? '<p class="nho mo">Giọng tổng hợp bằng AI; tác giả mô hình không công bố việc xin đồng ý của người có giọng gốc.</p>' : ''}
     ${g.thuongMai === false ? '<p class="nho" style="color:#d97706">Giọng này không được dùng cho quảng cáo, bán hàng hay mục đích kinh doanh.</p>' : ''}
     <div class="hang">${NHAN_GIONG.map((n) => `<label class="nho"><input type="checkbox" data-n="${h(n)}"${(NHAN[g.id] || []).includes(n) ? ' checked' : ''}>${n}</label>`).join('')}</div>
@@ -429,6 +430,7 @@ VE.engine = async (m) => {
   m.innerHTML = `<h1>Engine & Model</h1>
   <div class="the"><h3>Piper trên trình duyệt <span class="tag tot">Đang dùng</span></h3><div class="nho">WebAssembly: ${typeof WebAssembly === 'object' ? 'có' : 'không'} · ${navigator.hardwareConcurrency || '?'} luồng CPU · RAM khoảng ${navigator.deviceMemory ? navigator.deviceMemory + ' GB trở lên' : 'không rõ'} · WebGPU: ${navigator.gpu ? 'trình duyệt có hỗ trợ, bản này chưa dùng' : 'không'}</div>
   <p class="nho mo">Thư viện: ONNX Runtime Web (MIT), piper-phonemize/eSpeak NG (GPL-3.0). Mô hình giọng: xem giấy phép từng giọng.</p></div>
+  <div class="the"><h3>Giọng máy chủ (Viettel AI…) ${MC.giong.length ? '<span class="tag tot">Đã nối</span>' : '<span class="tag">Chưa dùng được</span>'}</h3><p class="nho">${MC.giong.length ? `${h(MC.giong.map((n) => `${n.ten}: ${Object.keys(n.ds).length} giọng`).join(' · '))}. Xem tại Kho giọng, mục “Giọng máy chủ”.${MC.con != null ? ` Hôm nay còn ${MC.con.toLocaleString('vi-VN')} ký tự.` : ''}` : h(MC.loi || (MC.san ? 'Máy chủ chưa bật nhà cung cấp giọng đọc (Quản trị › Công cụ xử lý File › Nhà cung cấp AI).' : 'Chưa kết nối được máy chủ.'))}</p></div>
   <div class="the"><h3>Máy đọc VieNeu trên máy này (25 giọng Việt, 48 kHz, Apache 2.0)</h3>
   <p class="nho">Dành cho máy tính Windows. 1) Cài Python 3.10 trở lên từ python.org. 2) Tải <a href="may-doc/may-doc-thach-voice.zip" download>bộ máy đọc (.zip)</a> và giải nén. 3) Bấm đúp <b>chay-may-doc.bat</b>, giữ cửa sổ đó mở. Lần đầu cần mạng và chờ vài phút để tải mô hình.</p>
   <div class="hang"><input id="url" value="${h(CD.mayUrl)}" size="28"><button id="thu">Kiểm tra kết nối</button><span id="kq" class="nho"></span></div></div>
@@ -542,7 +544,7 @@ HANG.nghe.add(() => {
   addEventListener('hashchange', ve);
   addEventListener('online', veNav);
   addEventListener('offline', veNav);
-  const day = await napDanhMuc();
+  const [day] = await Promise.all([napDanhMuc(), hoiMayChu()]);
   // Việc đang chạy lúc đóng trang: đưa lại vào hàng.
   for (const v of await DB.viec()) if (v.trangThai === 'chay') { v.trangThai = CD.tuTiep ? 'cho' : 'tam-dung'; await DB.ghiViec(v); }
   if (CD.mayOK) { try { await hoiMayDoc(); } catch { CD.mayOK = false; luuCD(); } }

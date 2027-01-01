@@ -1,7 +1,6 @@
 /* Trợ lý AI: tạo phụ đề từ video/âm thanh và soạn lời thoại từ nội dung. */
 'use strict';
-const AI_MAY_CHU = '../../api/thach-voice/ai.php';
-const AI = { tab: 'phude', srt: '', nguon: '', kq: '', dang: false, mayChu: null };
+const AI = { tab: 'phude', srt: '', nguon: '', kq: '', dang: false };
 
 let thoAI = null;
 const choAI = new Map();
@@ -59,19 +58,6 @@ NỘI DUNG:
 ${noiDung}`;
 }
 
-async function hoiMayChuAI() {
-  try {
-    const r = await fetch(AI_MAY_CHU, { credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
-    const d = await r.json();
-    AI.mayChu = d.san ? d : (d.loi ? { loi: d.loi } : null);
-  } catch { AI.mayChu = null; }
-}
-async function aiSoan(prompt) {
-  const r = await fetch(AI_MAY_CHU, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Thach-Voice': '1' }, body: JSON.stringify({ viec: 'soan', prompt }) });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok || !d.text) throw new Error(d.loi || 'Máy chủ AI chưa trả lời được');
-  return d.text;
-}
 /** Bỏ ký hiệu markdown để máy đọc không đọc thành lời. */
 const donThoai = (s) => s.replace(/\*\*|__|^#+\s*|^```.*$|^\s*[-*]\s+/gm, '').replace(/\n{2,}/g, '\n').trim();
 
@@ -124,15 +110,15 @@ function trangPhuDe(t) {
 }
 
 async function trangSoan(t) {
-  await hoiMayChuAI();
+  await hoiMayChu();
   if (!t.isConnected) return;
-  const may = AI.mayChu?.san;
+  const may = MC.soan;
   t.innerHTML = `<div class="the"><h3>${ic('tep')} Nội dung đưa vào</h3><div class="hang"><label class="nut">${ic('len')} Chọn báo cáo, bài viết<input type="file" id="tep" accept=".txt,.md,.csv,.docx,.pdf,.xlsx,.epub,.srt,.vtt" hidden></label><span class="nho mo">Video hoặc ghi âm: dùng thẻ Làm phụ đề trước.</span></div>
   <textarea id="nguon" placeholder="Dán nội dung báo cáo, bài viết… hoặc chọn tệp">${h(AI.nguon)}</textarea>
   <div class="hang" style="margin-top:8px"><label>Dạng <select id="kieus">${Object.entries(KIEU_SOAN).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Số người <select id="sn"><option>2</option><option>3</option><option>4</option></select></label><label>Độ dài <select id="ph"><option value="1">1 phút</option><option value="3" selected>3 phút</option><option value="5">5 phút</option><option value="10">10 phút</option></select></label></div>
   <div class="hang" style="margin-top:8px"><input id="cd" placeholder="Chủ đề, góc nhìn muốn nhấn (không bắt buộc)" style="flex:1 1 100%"></div>
   <div class="hang" style="margin-top:10px">${may ? `<button id="soan" class="chinh">${ic('ai')} AI soạn ngay</button>` : ''}<button id="chep" class="${may ? '' : 'chinh'}">${ic('tep')} Chép lời nhắc cho AI khác</button><span id="tts" class="nho mo"></span></div>
-  <p class="nho mo">${may ? 'Khi bấm “AI soạn ngay”, nội dung trên được gửi tới dịch vụ AI của máy chủ. Không đưa dữ liệu mật hoặc thông tin khách hàng.' : h(AI.mayChu?.loi || 'AI trên máy chủ chưa được nối. Anh có thể chép lời nhắc, dán vào Gemini hoặc ChatGPT, rồi dán kết quả vào ô dưới.')}</p></div>
+  <p class="nho mo">${may ? 'Khi bấm “AI soạn ngay”, nội dung trên được gửi tới dịch vụ AI của máy chủ. Không đưa dữ liệu mật hoặc thông tin khách hàng.' : h(MC.loi || 'AI soạn thảo trên máy chủ chưa bật. Anh có thể chép lời nhắc, dán vào Gemini hoặc ChatGPT, rồi dán kết quả vào ô dưới.')}</p></div>
   <div class="the"><h3>${ic('sua')} Lời thoại (sửa được)</h3><textarea id="kqs" placeholder="MC: …&#10;Khách: …">${h(AI.kq)}</textarea>
   <div class="hang" style="margin-top:8px"><button data-k="hoi-thoai" class="chinh">${ic('chat')} Đọc thành hội thoại</button><button data-k="podcast">${ic('radio')} Làm podcast</button></div></div>`;
   $('#nguon').oninput = (e) => { AI.nguon = e.target.value; };

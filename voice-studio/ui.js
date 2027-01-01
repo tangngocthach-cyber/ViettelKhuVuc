@@ -133,10 +133,28 @@ async function ngheThu(id, nut, cau, p) {
 }
 
 /* ---------- Ô chọn giọng ---------- */
-const dungDuoc = (g) => g.loai === 'piper' || !!CD.mayOK;
+const dungDuoc = (g) => g.loai === 'piper' || g.loai === 'sv' || !!CD.mayOK;
+
+/** Hỏi một lần trước khi gửi chữ lên máy chủ để đọc. */
+let DANG_XIN = null;
+function xinDongYMayChu() {
+  if (CD.dongYMayChu) return Promise.resolve();
+  return DANG_XIN ||= new Promise((ok, loi) => {
+    const d = document.createElement('dialog');
+    d.id = 'hoiMay';
+    d.innerHTML = `<form method="dialog"><h3>Dùng giọng máy chủ?</h3><p>Nội dung cần đọc sẽ được gửi qua máy chủ viettelkhuvuc.com tới dịch vụ giọng đọc (ví dụ Viettel AI), tính vào hạn mức ký tự mỗi ngày và có thể phát sinh cước của nhà cung cấp.</p><p class="nho mo">Không dùng cho dữ liệu mật hoặc thông tin khách hàng. Chỉ hỏi một lần trên trình duyệt này.</p><div class="hang"><button value="khong">Huỷ</button><button value="co" class="chinh">Đồng ý gửi</button></div></form>`;
+    d.addEventListener('close', () => {
+      d.remove();
+      DANG_XIN = null;
+      if (d.returnValue === 'co') { CD.dongYMayChu = true; luuCD(); ok(); } else loi(new Error('Chưa đồng ý gửi nội dung lên máy chủ nên chưa đọc'));
+    });
+    document.body.append(d);
+    d.showModal();
+  });
+}
 const mauAnh = (s) => [...s].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 360, 7);
 const anhGiong = (g) => `<span class="anh" style="--h:${mauAnh(g.id)}">${h((g.ten.trim().split(/\s+/).pop() || '?')[0].toUpperCase())}</span>`;
-const moTaGiong = (g) => [g.lang.startsWith('vi') ? 'Tiếng Việt' : g.tenLang, ...(g.coSan || []), g.loai === 'may' ? 'qua máy đọc' : '', g.thuongMai === false ? 'phi thương mại' : ''].filter(Boolean).join(' · ');
+const moTaGiong = (g) => [g.lang.startsWith('vi') ? 'Tiếng Việt' : g.tenLang, ...(g.coSan || []), g.loai === 'may' ? 'qua máy đọc' : g.loai === 'sv' ? 'qua máy chủ' : '', g.thuongMai === false ? 'phi thương mại' : ''].filter(Boolean).join(' · ');
 const ruotGiong = (g) => `${anhGiong(g)}<span><b>${h(g.ten)}</b><small>${h(moTaGiong(g))}</small></span>${ic('xuong')}`;
 
 function chonGiong(id, chon) {
@@ -158,10 +176,10 @@ function moBang(oNhap) {
   }
   d.innerHTML = `<div class="bang"><header><b>Chọn giọng đọc</b><span class="day"></span><button type="button" id="dongBang">${ic('dong')} Đóng</button></header>
   <div class="loc"><input id="bq" placeholder="Tìm tên giọng, miền, giới tính…" autocomplete="off">
-  <div class="hang">${[['vi', 'Tiếng Việt'], ['thich', 'Yêu thích'], ['khac', 'Ngôn ngữ khác']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${BANG.tab === k ? 'chon' : ''}">${t}</button>`).join('')}</div></div><div class="ds" id="bds"></div></div>`;
+  <div class="hang">${[['vi', 'Tiếng Việt'], ...(GIONG.some((g) => g.loai === 'sv') ? [['may-chu', 'Giọng máy chủ']] : []), ['thich', 'Yêu thích'], ['khac', 'Ngôn ngữ khác']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${BANG.tab === k ? 'chon' : ''}">${t}</button>`).join('')}</div></div><div class="ds" id="bds"></div></div>`;
   const ve_ = () => {
     const q = BANG.q.toLowerCase();
-    const ds = GIONG.filter((g) => dungDuoc(g) && (BANG.tab === 'vi' ? g.lang.startsWith('vi') : BANG.tab === 'thich' ? YEU_THICH.has(g.id) : !g.lang.startsWith('vi'))
+    const ds = GIONG.filter((g) => dungDuoc(g) && (BANG.tab === 'vi' ? g.lang.startsWith('vi') : BANG.tab === 'may-chu' ? g.loai === 'sv' : BANG.tab === 'thich' ? YEU_THICH.has(g.id) : !g.lang.startsWith('vi'))
       && (!q || `${g.ten} ${g.tenLang} ${nhanCua(g).join(' ')}`.toLowerCase().includes(q)))
       .sort((a, b) => (a.thuongMai === false) - (b.thuongMai === false));
     const an = !CD.mayOK && BANG.tab === 'vi' ? '<p class="nho mo">25 giọng VieNeu cần máy đọc chạy trên máy tính nên đang được ẩn. Bật tại mục Engine &amp; Model.</p>' : '';
