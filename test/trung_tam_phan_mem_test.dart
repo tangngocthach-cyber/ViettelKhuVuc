@@ -10,6 +10,12 @@ void main() {
     expect(Uri.parse(WorkspaceWeb.embedded(link, false)).queryParameters['app'], '1');
     expect(WorkspaceWeb.title(Uri.parse('https://example.org/huong-dan/')), isNull);
   });
+  test('Liên kết DEB phiên bản thử từ Trung tâm phần mềm', () {
+    const link = 'https://viettelkhuvuc.com/phan-mem/tai.php?pm=thachlink&v=1.0.0-beta.8&tep=thachlink-pro_1.0.0~beta.8_amd64.deb';
+    expect(WorkspaceWeb.installer(Uri.parse(link)), isTrue);
+    expect(WorkspaceWeb.installer(Uri.parse('$link&token=x')), isFalse);
+    expect(WorkspaceWeb.installer(Uri.parse(link.replaceAll('~', '/'))), isFalse);
+  });
   const center = AppConfig.urlTrungTamPhanMem;
   test('Mở Trung tâm phần mềm trên tên miền chính thức', () {
     expect(center, 'https://viettelkhuvuc.com/phan-mem/index.php');
@@ -17,9 +23,11 @@ void main() {
     expect(WorkspaceWeb.title(Uri.parse('${AppConfig.baseUrl}/phan-mem/')), 'Trung tâm phần mềm');
   });
 
-  test('Ba trang phần mềm có tiêu đề riêng', () {
+  test('Năm trang phần mềm có tiêu đề riêng', () {
     const titles = {
       'thachlink': 'ThachLink Pro',
+      'thachvoice': 'Thạch Voice AI Studio',
+      'thachvoice/dubbing': 'Thạch Dubbing Studio AI',
       'thachmedia': 'ThachMedia Pro',
       'androidthach': 'Android Thạch',
     };

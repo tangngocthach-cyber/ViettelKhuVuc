@@ -13,9 +13,9 @@ class AndroidThachDownload extends StatelessWidget {
   static const title = 'Android Thạch';
   static const site = '${AppConfig.baseUrl}/tai-android-thach.php';
   static const apk =
-      'https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/5c75395b64392d67e795d6d1aa7b9b635a8a1d28/phan-mem/android-thach/AndroidThach-2.0.4.apk';
+      'https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/7beec8c95535636b8d55d18c425e771b0eba4048/phan-mem/android-thach/AndroidThach-2.0.5.apk';
   static const github =
-      'https://github.com/tangngocthach-cyber/ViettelKhuVuc/tree/tai-android-thach-204/phan-mem/android-thach';
+      'https://github.com/tangngocthach-cyber/ViettelKhuVuc/tree/bo-cai-android-thach-211-20270101/phan-mem/android-thach';
 
   static Future<void> show(BuildContext context) async {
     await showModalBottomSheet<void>(
@@ -90,7 +90,7 @@ class AndroidThachDownload extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Text('2.0.4 · Bản thử nghiệm tiếng Việt'),
+                      const Text('2.0.5 · Bản thử nghiệm tiếng Việt'),
                     ],
                   ),
                 ),
@@ -103,7 +103,7 @@ class AndroidThachDownload extends StatelessWidget {
             if (phone) ...[
               const SizedBox(height: 12),
               const Text(
-                'APK trên điện thoại hỗ trợ hồ sơ công việc và điều khiển máy ảo qua USB. Mở tệp đã tải và xác nhận để cài.',
+                'APK thử 2.0.5 dùng chữ ký mới, không cài đè lên 2.0.4. Hãy sao lưu hồ sơ công việc trước khi gỡ bản cũ. Nếu đang sử dụng ổn định, anh chị có thể giữ bản hiện tại.',
               ),
               const SizedBox(height: 18),
               FilledButton.icon(

@@ -12,7 +12,7 @@ void main() {
       expect(apk.host, 'raw.githubusercontent.com');
       expect(
         apk.path,
-        endsWith('/phan-mem/android-thach/AndroidThach-2.0.4.apk'),
+        endsWith('/phan-mem/android-thach/AndroidThach-2.0.5.apk'),
       );
       expect(apk.hasQuery, isFalse);
       expect(apk.userInfo, isEmpty);

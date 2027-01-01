@@ -20,6 +20,10 @@ class WorkspaceWeb {
     '/phan-mem/': 'Trung tâm phần mềm',
     '/phan-mem/thachlink/': 'ThachLink Pro',
     '/phan-mem/thachmedia/': 'ThachMedia Pro',
+    '/phan-mem/thachvoice/': 'Thạch Voice AI Studio',
+    '/phan-mem/thachvoice/index.html': 'Thạch Voice AI Studio',
+    '/phan-mem/thachvoice/dubbing/': 'Thạch Dubbing Studio AI',
+    '/phan-mem/thachvoice/dubbing/index.html': 'Thạch Dubbing Studio AI',
     '/phan-mem/androidthach/': 'Android Thạch',
     '/viec-cua-toi.php': 'Việc của tôi',
     '/bang-tin.php': 'Bảng tin điều hành',
@@ -197,7 +201,7 @@ class WorkspaceWeb {
     for (final k in const ['pm', 'v', 'tep']) {
       final values = params[k];
       if (values == null || values.length != 1 ||
-          !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,219}$').hasMatch(values.single)) {
+          !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._+~-]{0,219}$').hasMatch(values.single)) {
         return false;
       }
     }
