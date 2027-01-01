@@ -47,18 +47,32 @@
     return docSo(nguyen) + ' phẩy ' + phanLe;
   }
 
+  const DON_VI = { Mbps: 'mê ga bít trên giây', Gbps: 'gi ga bít trên giây', Kbps: 'ki lô bít trên giây', GB: 'gi ga bai', MB: 'mê ga bai', TB: 'tê ra bai', 'km²': 'ki lô mét vuông', km2: 'ki lô mét vuông', 'm²': 'mét vuông', m2: 'mét vuông', km: 'ki lô mét', kg: 'ki lô gam', cm: 'xăng ti mét', mm: 'mi li mét', tr: 'triệu', k: 'nghìn' };
+  const thang = (m) => (Number(m) === 4 ? 'tư' : docSo(m));
+  const NGAY = '(0?[1-9]|[12]\\d|3[01])';
+  const THANG = '(0?[1-9]|1[0-2])';
+
   /** Viết số, ngày, giờ, tiền, phần trăm thành chữ. */
   function chuanHoaSo(text) {
     let s = String(text);
-    s = s.replace(/(ngày\s+)?\b(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\/((?:19|20)\d\d)\b/gi,
-      (_, _n, d, m, y) => `ngày ${docSo(d)} tháng ${Number(m) === 4 ? 'tư' : docSo(m)} năm ${docSo(y)}`);
-    s = s.replace(/(tháng\s+)?\b(0?[1-9]|1[0-2])\/((?:19|20)\d\d)\b/gi,
-      (_, _t, m, y) => `tháng ${Number(m) === 4 ? 'tư' : docSo(m)} năm ${docSo(y)}`);
+    s = s.replace(new RegExp(`(?:ngày\\s+)?(?<![\\d/.\\-])${NGAY}([/.\\-])${THANG}\\2((?:19|20)\\d\\d)(?!\\d)`, 'giu'),
+      (_, d, _c, m, y) => `ngày ${docSo(d)} tháng ${thang(m)} năm ${docSo(y)}`);
+    s = s.replace(/(tháng\s+)?(?<![\d/]|[Ss]ố )(0?[1-9]|1[0-2])\/((?:19|20)\d\d)(?!\d)/gi,
+      (_, _t, m, y) => `tháng ${thang(m)} năm ${docSo(y)}`);
+    // Ngày không ghi năm chỉ nhận khi có chữ "ngày", "mùng" đứng trước, kể cả vế sau của một khoảng ngày.
+    s = s.replace(new RegExp(`(ngày|mùng|mồng)\\s+${NGAY}/${THANG}(\\s*(?:đến|tới|–|-)\\s*)${NGAY}/${THANG}(?![/\\d])`, 'giu'),
+      (_, n, d, m, noi, d2, m2) => `${n} ${docSo(d)} tháng ${thang(m)}${/[–-]/.test(noi) ? ' đến ' : noi}${docSo(d2)} tháng ${thang(m2)}`);
+    s = s.replace(new RegExp(`(ngày|mùng|mồng)\\s+${NGAY}/${THANG}(?![/\\d])`, 'giu'), (_, n, d, m) => `${n} ${docSo(d)} tháng ${thang(m)}`);
     s = s.replace(/\b([01]?\d|2[0-3])[h:]([0-5]\d)\b/g,
       (_, h, m) => `${docSo(h)} giờ${Number(m) ? ' ' + docSo(m) + ' phút' : ''}`);
     s = s.replace(/\b([01]?\d|2[0-3])h\b/g, (_, h) => `${docSo(h)} giờ`);
     // Số điện thoại: đọc từng chữ số.
     s = s.replace(/(?<![\d.,])(?:\+84|0)(?:[\s.]?\d){8,10}(?![\d.,]*\d)/g, (m) => docTungSo(m.replace('+84', '0')));
+    // Số phiên bản, số viết dấu chấm thập phân: đọc "chấm". Nhóm ba chữ số là dấu phân cách hàng nghìn.
+    s = s.replace(/(?<![\d.])\d+(?:\.\d+)+(?![\d]|\.\d)/g, (m) => (/^\d{1,3}(?:\.\d{3})+$/.test(m) ? m : m.split('.').join(' chấm ')));
+    s = s.replace(/(\d)\s?\/\s?(?=\d)/g, '$1 trên ');
+    s = s.replace(/(\d)\s?(Mbps|Gbps|Kbps|GB|MB|TB|km²|km2|m²|m2|km|kg|cm|mm)(?![\p{L}\d])/gu, (_, n, dv) => `${n} ${DON_VI[dv]}`);
+    s = s.replace(/(\d)(k|tr)(?![\p{L}\d])/gu, (_, n, dv) => `${n} ${DON_VI[dv]}`);
     const so = '(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d+))?';
     const doc = (n, le) => (le ? docThapPhan(n.replace(/\./g, ''), le) : docSo(n.replace(/\./g, '')));
     s = s.replace(new RegExp(so + '\\s?%', 'g'), (_, n, le) => doc(n, le) + ' phần trăm');
@@ -68,6 +82,8 @@
       if (/^0\d/.test(n)) return docTungSo(n) + (le ? ' phẩy ' + docTungSo(le) : '');
       return doc(n, le);
     });
+    // "90.000đ/tháng" đọc là "… đồng một tháng".
+    s = s.replace(/(đồng|nghìn|triệu|tỷ|bai|phút|đô la)\s?\/\s?(tháng|ngày|năm|tuần|giờ|người|hộ|thuê bao)(?![\p{L}])/giu, '$1 một $2');
     return s;
   }
 
@@ -100,20 +116,33 @@
     return s.replace(/[*_#>`|]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  // Dấu chấm sau chữ viết tắt ("TP. Hồ Chí Minh", "Nguyễn V. An") không phải hết câu.
+  const VIET_TAT = /(?:^|[\s(])(?:TP|Tp|TT|TX|ThS|TS|PGS|GS|BS|KS|Mr|Mrs|Dr|[A-ZĐ])\.$/;
+
+  /** Chỉ ngắt câu khi sau dấu câu có khoảng trắng, để không cắt giữa số "1.000.000", địa chỉ web, số phiên bản. */
+  function tachCau(p) {
+    const ra = [];
+    for (const manh of p.split(/(?<=[.!?…;]["”')\]]*)\s+|(?<=[。！？])/)) {
+      if (ra.length && VIET_TAT.test(ra[ra.length - 1])) ra[ra.length - 1] += ' ' + manh;
+      else ra.push(manh);
+    }
+    return ra;
+  }
+
   /** Chia văn bản dài thành đoạn đọc (theo câu), đánh dấu chỗ hết đoạn văn. */
   function chiaDoan(text, toiDa = 280) {
     const ra = [];
     for (const para of String(text).split(/\n+/)) {
       const p = para.trim();
       if (!p) continue;
-      const cau = p.match(/[^.!?…;]+(?:[.!?…;]+["”')\]]*|$)(?=\s|$)|[^.!?…;]+[.!?…;]+/g) || [p];
+      const cau = tachCau(p);
       let dem = '';
       const day = () => { if (dem.trim()) ra.push({ text: dem.trim(), hetDoan: false }); dem = ''; };
       for (let c of cau) {
         c = c.trim();
         if (!c) continue;
         while (c.length > toiDa) {
-          let cat = c.lastIndexOf(',', toiDa);
+          let cat = c.lastIndexOf(', ', toiDa - 1); // dấu phẩy có khoảng trắng: không cắt giữa "2,5"
           if (cat < toiDa / 3) cat = c.lastIndexOf(' ', toiDa);
           if (cat <= 0) cat = toiDa;
           day();

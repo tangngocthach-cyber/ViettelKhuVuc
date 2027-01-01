@@ -87,3 +87,23 @@ test('phụ đề: dòng chia đều, đưa sang đọc thì nối lại thành 
   assert.equal(VnText.docSrt(VnText.phuDe(d, 'srt')), cau);
   assert.equal(VnText.docSrt('1\n00:00:00,000 --> 00:00:01,000\nXin chào.\n\n2\n00:00:01,000 --> 00:00:02,000\nMC: mời anh\n'), 'Xin chào.\nMC: mời anh');
 });
+
+test('số có dấu chấm không bị cắt làm nhiều đoạn đọc', () => {
+  const doc = (s) => V.chiaDoan(s).map((x) => V.chuanHoa(x.text));
+  assert.deepStrictEqual(doc('Giá 1.000.000 đồng.'), ['Giá một triệu đồng.']);
+  assert.deepStrictEqual(doc('Tổng đài 096.8888.005 hỗ trợ.'), ['Tổng đài không chín sáu tám tám tám tám không không năm hỗ trợ.']);
+  assert.deepStrictEqual(doc('Phiên bản 1.2.0 tại viettelkhuvuc.com đã lên.'), ['Phiên bản một chấm hai chấm không tại viettelkhuvuc.com đã lên.']);
+  assert.strictEqual(V.chiaDoan('Đoàn về TP. Hồ Chí Minh công tác dài ngày trong tuần này.').length, 1);
+  assert.deepStrictEqual(V.chiaDoan('Câu thứ nhất khá dài để không bị gộp. Câu thứ hai cũng dài để đứng riêng một đoạn.').length, 2);
+  const dai = V.chiaDoan('a '.repeat(95) + 'đạt 82,5 phần trăm ' + 'b '.repeat(100), 200);
+  assert.ok(dai.every((x) => !/\d,$/.test(x.text)));
+});
+
+test('ngày không ghi năm, phân số, đơn vị, giá theo tháng', () => {
+  assert.strictEqual(V.chuanHoaSo('từ ngày 5/1 đến 10/2'), 'từ ngày năm tháng một đến mười tháng hai');
+  assert.strictEqual(V.chuanHoaSo('hỗ trợ 24/7'), 'hỗ trợ hai mươi tư trên bảy');
+  assert.strictEqual(V.chuanHoaSo('đạt 8.5%'), 'đạt tám chấm năm phần trăm');
+  assert.strictEqual(V.chuanHoaSo('gói 90k/tháng, 4GB/ngày, 150Mbps'), 'gói chín mươi nghìn một tháng, bốn gi ga bai một ngày, một trăm năm mươi mê ga bít trên giây');
+  assert.strictEqual(V.chuanHoaSo('ngày 01-01-2027'), 'ngày một tháng một năm hai nghìn không trăm hai mươi bảy');
+  assert.strictEqual(V.chuanHoaSo('giá 90.000đ/tháng'), 'giá chín mươi nghìn đồng một tháng');
+});

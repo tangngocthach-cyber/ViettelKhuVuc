@@ -15,6 +15,17 @@ function bao(t, lau = 3500) {
   bao.hen = setTimeout(() => { e.style.display = 'none'; }, lau);
 }
 
+/** Lỗi của trình duyệt và thư viện là tiếng Anh: đổi sang câu người dùng hiểu được. */
+function loiViet(e) {
+  const t = String(e?.message || e || '');
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError' || /timed out|signal is aborted|operation was aborted/i.test(t)) return 'Chờ quá lâu chưa có phản hồi, hãy thử lại';
+  if (/failed to fetch|networkerror|load failed|network error|importscripts|dynamically imported module/i.test(t)) return 'Không kết nối được mạng. Kiểm tra mạng rồi thử lại';
+  if (e?.name === 'QuotaExceededError' || /quota.*exceeded/i.test(t)) return 'Bộ nhớ trình duyệt đã đầy. Xoá bớt thành phẩm trong Quản lý dữ liệu';
+  if (/out of memory|allocation failed|memory access out of bounds|invalid typed array length/i.test(t)) return 'Thiết bị không đủ bộ nhớ cho việc này. Hãy chia nhỏ nội dung';
+  if (e?.name === 'EncodingError' || /decodeaudiodata|unable to decode/i.test(t)) return 'Không đọc được tiếng trong tệp này';
+  return t || 'Có lỗi, hãy thử lại';
+}
+
 const luu = {
   doc(k, md) { try { const v = localStorage.getItem('tvas.' + k); return v === null ? md : JSON.parse(v); } catch { return md; } },
   ghi(k, v) { try { localStorage.setItem('tvas.' + k, JSON.stringify(v)); } catch { bao('Trình duyệt không cho lưu cài đặt'); } },
@@ -23,6 +34,7 @@ const luu = {
 const CD = Object.assign({ mau: 'viettel', toi: false, donGian: true, rate: 22050, tuTiep: true, giong: 'piper:vi_VN-vais1000-medium#0', mayUrl: 'http://127.0.0.1:8777' }, luu.doc('caidat', {}));
 const luuCD = () => luu.ghi('caidat', CD);
 let TU_DIEN = luu.doc('tudien', VnText.TU_DIEN_VIETTEL);
+if (!Array.isArray(TU_DIEN)) TU_DIEN = VnText.TU_DIEN_VIETTEL;
 const YEU_THICH = new Set(luu.doc('yeuthich', []));
 const KIEM_DINH = new Set(luu.doc('kiemdinh', []));
 const NHAN = luu.doc('nhan', {});
@@ -239,7 +251,10 @@ function themGiongMayChu() {
   }
 }
 async function guiMayChu(viec, than, thuLai = true) {
-  const r = await fetch(MC_URL, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': MC.csrf }, body: JSON.stringify({ viec, ...than }), signal: AbortSignal.timeout(180000) });
+  let r;
+  try {
+    r = await fetch(MC_URL, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': MC.csrf }, body: JSON.stringify({ viec, ...than }), signal: AbortSignal.timeout(180000) });
+  } catch (e) { throw new Error(loiViet(e)); }
   const d = await r.json().catch(() => ({}));
   const hetPhien = r.status === 401 || r.status === 403;
   // Mã chống giả mạo đổi khi đăng nhập lại: lấy mã mới rồi gửi lại một lần.
@@ -372,8 +387,8 @@ async function chayHang() {
   dangXuLy(true);
   HANG.dung = false;
   v.trangThai = 'chay';
-  await DB.ghiViec(v);
   try {
+    await DB.ghiViec(v);
     let viTri = v.mau.slice(0, v.xong).reduce((a, b) => a + b, 0);
     for (let i = v.xong; i < v.doan.length; i++) {
       if (HANG.dung) break;
@@ -405,15 +420,19 @@ async function chayHang() {
     if (HANG.dung === 'xoa') { await DB.xoa(v.id); }
     else {
       v.trangThai = v.xong >= v.doan.length ? 'xong' : 'tam-dung';
-      if (v.trangThai === 'xong' && v.nhacNen) await tronNhacNen(v);
+      let loiNhac = '';
+      if (v.trangThai === 'xong' && v.nhacNen) {
+        // Nhạc hỏng không được làm mất phần lời đã đọc xong.
+        try { await tronNhacNen(v); } catch { delete v.nhacNen; loiNhac = 'Không đọc được tệp nhạc nền, bài được giữ không có nhạc: '; }
+      }
       await DB.ghiViec(v);
-      if (v.trangThai === 'xong') bao('Đã tạo xong: ' + v.ten);
+      if (v.trangThai === 'xong') bao((loiNhac || 'Đã tạo xong: ') + v.ten, loiNhac ? 8000 : 3500);
     }
   } catch (e) {
     v.trangThai = 'loi';
-    v.loi = e.message;
+    v.loi = loiViet(e);
     await DB.ghiViec(v);
-    bao('Lỗi: ' + e.message, 7000);
+    bao('Lỗi: ' + v.loi, 7000);
   } finally {
     HANG.dangChay = null;
     HANG.taiGiong = null;
@@ -426,12 +445,13 @@ async function chayHang() {
 async function dungViec(id, xoa) {
   if (HANG.dangChay === id) { HANG.dung = xoa ? 'xoa' : true; return; }
   if (xoa) await DB.xoa(id);
-  else { const v = await DB.layViec(id); v.trangThai = 'tam-dung'; await DB.ghiViec(v); }
+  else { const v = await DB.layViec(id); if (v) { v.trangThai = 'tam-dung'; await DB.ghiViec(v); } }
   baoDoi();
 }
 
 async function tiepViec(id) {
   const v = await DB.layViec(id);
+  if (!v) return baoDoi();
   v.trangThai = 'cho';
   delete v.loi;
   await DB.ghiViec(v);
@@ -459,8 +479,11 @@ async function tronNhacNen(v) {
   const loi = await mauCua(v.id);
   const nhac = AudioTool.laiMau(await giaiMa(v.nhacNen, v.rate), 1);
   const tron = AudioTool.tronNhac(loi, nhac, v.rate);
-  await tx('khuc', 'readwrite', (s) => s.delete(IDBKeyRange.bound([v.id, 0], [v.id, Infinity])));
-  await DB.ghiKhuc(v.id, 0, AudioTool.pcm16(tron));
+  // Xoá và ghi trong cùng một giao dịch: hết bộ nhớ thì bản không nhạc vẫn còn nguyên.
+  await tx('khuc', 'readwrite', (s) => {
+    s.delete(IDBKeyRange.bound([v.id, 0], [v.id, Infinity]));
+    s.put({ viec: v.id, i: 0, pcm: new Blob([AudioTool.pcm16(tron)]) });
+  });
   delete v.nhacNen;
 }
 
@@ -555,12 +578,33 @@ const boThe = (xml) => {
   return (d.body.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 };
 
+/** Tệp chữ lưu kiểu UTF-16 (Notepad "Unicode") vẫn đọc đúng. */
+async function docChu(f) {
+  const b = new Uint8Array(await f.arrayBuffer());
+  const kieu = b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(kieu).decode(b);
+}
+
 /** Trả về [{ten, text}] — mỗi phần tử là một chương (tệp thường chỉ có một). */
 async function docTep(f) {
+  let ds;
+  try {
+    ds = (await tachTep(f)).filter((c) => c.text.trim());
+  } catch (e) {
+    if (e?.name === 'PasswordException') throw new Error('Tệp PDF có mật khẩu. Hãy gỡ mật khẩu rồi chọn lại.');
+    const t = loiViet(e);
+    // Câu tiếng Việt là lỗi mình chủ động báo; còn lại là lỗi của thư viện khi gặp tệp hỏng.
+    throw new Error(/[ăâđêôơưạảấầậắặẹẻẽếềệịỉọỏốồộớờợụủứừựỳỵỷ]/i.test(t) ? t : 'Không đọc được tệp này. Tệp có thể bị hỏng hoặc đặt mật khẩu.');
+  }
+  if (!ds.length) throw new Error('Tệp này không có chữ để đọc');
+  return ds;
+}
+
+async function tachTep(f) {
   const duoi = f.name.split('.').pop().toLowerCase();
   const ten = f.name.replace(/\.[^.]+$/, '');
-  if (['txt', 'md', 'csv'].includes(duoi)) return [{ ten, text: await f.text() }];
-  if (['srt', 'vtt'].includes(duoi)) return [{ ten, text: VnText.docSrt(await f.text()) }];
+  if (['txt', 'md', 'csv'].includes(duoi)) return [{ ten, text: await docChu(f) }];
+  if (['srt', 'vtt'].includes(duoi)) return [{ ten, text: VnText.docSrt(await docChu(f)) }];
   if (duoi === 'pdf') {
     await napJs(PDFJS);
     pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS.replace('pdf.min', 'pdf.worker.min');
@@ -590,6 +634,7 @@ async function docTep(f) {
       }));
     }
     const opfPath = (chu('META-INF/container.xml').match(/full-path="([^"]+)"/) || [])[1];
+    if (!opfPath || !zip[opfPath]) throw new Error('Tệp EPUB thiếu mục lục, không đọc được');
     const opf = new DOMParser().parseFromString(chu(opfPath), 'application/xml');
     const goc = opfPath.replace(/[^/]*$/, '');
     const muc = new Map([...opf.getElementsByTagName('item')].map((e) => [e.getAttribute('id'), e.getAttribute('href')]));

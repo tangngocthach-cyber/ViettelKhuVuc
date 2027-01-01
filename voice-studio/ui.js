@@ -88,8 +88,10 @@ function trangNut(nut, trang, chu) {
   if (nut.dataset.goc === undefined) nut.dataset.goc = nut.innerHTML;
   nut.classList.toggle('dang', trang !== 'nghi');
   if (trang === 'nghi') { nut.innerHTML = nut.dataset.goc; return; }
-  const nhan = nut.classList.contains('tron') ? '' : trang === 'tai' ? ` ${chu || 'Đang đọc…'}` : ' Dừng';
-  nut.innerHTML = trang === 'tai' ? `<span class="nho">${nut.classList.contains('tron') ? chu || '…' : ''}</span>${nhan}` : ic('dung') + nhan;
+  // Nút chỉ có biểu tượng (nút tròn, nút trong bảng câu) không đủ chỗ cho chữ.
+  const chiHinh = nut.classList.contains('tron') || !nut.dataset.goc.replace(/<[^>]*>/g, '').trim();
+  const nhan = chiHinh ? '' : trang === 'tai' ? ` ${chu || 'Đang đọc…'}` : ' Dừng';
+  nut.innerHTML = trang === 'tai' ? `<span class="nho">${chiHinh ? chu || '…' : ''}</span>${nhan}` : ic('dung') + nhan;
 }
 function dungPhat() {
   PHAT.lan++;
@@ -128,7 +130,7 @@ async function ngheThu(id, nut, cau, p) {
     phat(kq.audio, kq.rate, nut);
     window.dispatchEvent(new CustomEvent('tvas-da-doc', { detail: g }));
   } catch (e) {
-    if (lan === PHAT.lan) { dungPhat(); bao(e.message, 7000); }
+    if (lan === PHAT.lan) { dungPhat(); bao(loiViet(e), 7000); }
   }
 }
 

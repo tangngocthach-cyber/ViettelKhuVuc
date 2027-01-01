@@ -32,7 +32,7 @@ const bangChinh = () => `<div class="the"><h3>${ic('chinh')} Cách đọc</h3>
 ${truot('tocDo', 'Tốc độ', 0.6, 1.6, 0.02)}${truot('cao', 'Cao độ', 0.85, 1.2, 0.01, 'nangCao')}${truot('amLuong', 'Âm lượng', 0.5, 1.8, 0.05)}
 ${truot('nghiCau', 'Nghỉ giữa câu (giây)', 0, 1.5, 0.05, 'nangCao')}${truot('nghiDoan', 'Nghỉ giữa đoạn (giây)', 0, 3, 0.1, 'nangCao')}</div>`;
 function noiChinh() {
-  $$('[data-p]').forEach((e) => { e.oninput = () => { P[e.dataset.p] = Number(e.value); $('#v-' + e.dataset.p).textContent = e.value; luu.ghi('giongdoc', P); }; });
+  $$('[data-p]').forEach((e) => { e.oninput = () => { P[e.dataset.p] = Number(e.value); $('#v-' + e.dataset.p).textContent = e.value; luu.ghi('giongdoc', P); $('#van')?.oninput?.(); }; });
   if ($('#ngheKieu')) $('#ngheKieu').onclick = (e) => {
     const id = $('#giong')?.value || $('#vai0')?.value || CD.giong;
     const cau = $('#van') ? VnText.chiaDoan($('#van').value)[0]?.text : '';
@@ -44,12 +44,14 @@ function noiChinh() {
     Object.assign(P, { tocDo: k[1], cao: k[2], nghiCau: k[3], nghiDoan: k[4] });
     luu.ghi('giongdoc', P);
     $$('[data-p]').forEach((x) => { x.value = P[x.dataset.p]; $('#v-' + x.dataset.p).textContent = P[x.dataset.p]; });
+    $('#van')?.oninput?.();
   };
 }
 
 /* ---------- Danh sách công việc ---------- */
 const TT = { cho: 'Đang chờ', chay: 'Đang tạo', xong: 'Hoàn thành', loi: 'Lỗi', 'tam-dung': 'Tạm dừng' };
 const giayViec = (v) => v.mau.reduce((a, b) => a + b, 0) / v.rate;
+const CHO_XOA = new Set(); // bài đang chờ bấm xoá lần hai; giữ ngoài giao diện vì danh sách vẽ lại liên tục
 function theViec(v) {
   const pc = Math.round((100 * v.xong) / v.doan.length);
   return `<div class="the" data-viec="${v.id}">
@@ -61,7 +63,7 @@ function theViec(v) {
   ${v.trangThai === 'xong' ? `<button data-v="nghe" class="chinh">${ic('phat')} Nghe</button><button data-v="wav">${ic('tai')} WAV</button><button data-v="mp3">${ic('tai')} MP3</button><button data-v="srt" class="nangCao">${ic('phude')} SRT</button><button data-v="vtt" class="nangCao">${ic('phude')} VTT</button><button data-v="studio">${ic('chinh')} Sửa</button><button data-v="ten" class="nangCao">${ic('sua')} Đổi tên</button>` : ''}
   ${v.trangThai === 'chay' || v.trangThai === 'cho' ? `<button data-v="dung">${ic('ngung')} Tạm dừng</button>` : ''}
   ${v.trangThai === 'tam-dung' || v.trangThai === 'loi' ? `<button data-v="tiep">${ic('phat')} Tiếp tục</button>` : ''}
-  <button data-v="xoa">${ic('xoa')} Xoá</button></div><div data-may></div></div>`;
+  <button data-v="xoa">${ic('xoa')} ${CHO_XOA.has(v.id) ? 'Bấm lần nữa để xoá' : 'Xoá'}</button></div><div data-may></div></div>`;
 }
 
 async function veDanhSach(el, loc, trong, toiDa = 100) {
@@ -77,14 +79,16 @@ async function lamViec(e) {
   if (!nut) return;
   const id = nut.closest('[data-viec]').dataset.viec, lenh = nut.dataset.v;
   if (lenh === 'xoa') {
-    if (nut.dataset.chac) return dungViec(id, true);
-    nut.dataset.chac = 1;
+    if (CHO_XOA.delete(id)) return dungViec(id, true);
+    CHO_XOA.add(id);
     nut.textContent = 'Bấm lần nữa để xoá';
+    setTimeout(() => { if (CHO_XOA.delete(id)) baoDoi(); }, 6000);
     return;
   }
   if (lenh === 'dung') return dungViec(id, false);
   if (lenh === 'tiep') return tiepViec(id);
   const v = await DB.layViec(id);
+  if (!v) return baoDoi();
   try {
     if (lenh === 'nghe') {
       const o = $('[data-may]', nut.closest('[data-viec]'));
@@ -100,7 +104,7 @@ async function lamViec(e) {
       $('input', o).value = v.ten;
       $('button', o).onclick = async () => { v.ten = $('input', o).value.trim() || v.ten; o.innerHTML = ''; await DB.ghiViec(v); baoDoi(); };
     }
-  } catch (err) { bao(err.message, 6000); }
+  } catch (err) { bao(loiViet(err), 6000); }
 }
 
 /* ---------- Các trang ---------- */
@@ -216,12 +220,15 @@ VE['tao-audio'] = async (m) => {
   $('#maucau').onchange = (e) => { if (e.target.value) { van.value = MAU_CAU[e.target.value]; dem(); } };
   $('#xoaVan').onclick = () => { van.value = ''; dem(); };
   $('#tep').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    bao('Đang đọc tệp…', 60000);
     try {
-      const c = await docTep(e.target.files[0]);
+      const c = await docTep(f);
       van.value = c.map((x) => x.text).join('\n\n');
       dem();
       bao('Đã đọc tệp');
-    } catch (err) { bao(err.message, 6000); }
+    } catch (err) { bao(loiViet(err), 6000); }
     e.target.value = '';
   };
   $('#thu').onclick = (e) => { const d = VnText.chiaDoan(van.value)[0]; if (d) ngheThu(CD.giong, e.currentTarget, d.text); else bao('Chưa có nội dung'); };
@@ -314,12 +321,16 @@ VE.studio = (m) => {
   cv.onpointerup = () => { neo = null; };
   $('#tep').onchange = async (e) => {
     const f = e.target.files[0];
+    if (!f) return;
     try { await STUDIO.nap(await giaiMa(f, 48000), 48000, f.name.replace(/\.[^.]+$/, '')); ve_(); } catch { bao('Không đọc được tệp âm thanh này'); }
+    e.target.value = '';
   };
   $('#nhac').onchange = async (e) => {
-    if (!STUDIO.a) return bao('Mở tệp lời trước');
-    try { doi(AudioTool.tronNhac(STUDIO.a, await giaiMa(e.target.files[0], STUDIO.rate), STUDIO.rate)); } catch { bao('Không đọc được tệp nhạc'); }
+    const f = e.target.files[0];
+    if (!f) return;
     e.target.value = '';
+    if (!STUDIO.a) return bao('Mở tệp lời trước');
+    try { doi(AudioTool.tronNhac(STUDIO.a, await giaiMa(f, STUDIO.rate), STUDIO.rate)); } catch { bao('Không đọc được tệp nhạc'); }
   };
   let nguon = null;
   m.onclick = async (e) => {
@@ -331,14 +342,19 @@ VE.studio = (m) => {
     if (!a) return bao('Chưa mở tệp');
     const chon = den - tu > 0.05;
     if (k === 'phat') nguon = phat(chon ? AudioTool.cat(a, rate, tu, den) : a, rate);
-    else if (k === 'cat' || k === 'giu') { if (!chon) return bao('Kéo chọn một đoạn trước'); doi(k === 'cat' ? AudioTool.xoaKhuc(a, rate, tu, den) : AudioTool.cat(a, rate, tu, den)); }
+    else if (k === 'cat' || k === 'giu') {
+      if (!chon) return bao('Kéo chọn một đoạn trước');
+      const ra = k === 'cat' ? AudioTool.xoaKhuc(a, rate, tu, den) : AudioTool.cat(a, rate, tu, den);
+      if (ra.length < rate * 0.05) return bao('Đoạn còn lại quá ngắn, hãy chọn lại');
+      doi(ra);
+    }
     else if (k === 'lang') doi(AudioTool.boLang(a, rate));
     else if (k === 'chuan') doi(AudioTool.chuanHoa(a));
     else if (k === 'nhieu') doi(AudioTool.locNhieu(a, rate));
     else if (k === 'vao') doi(AudioTool.moDan(a, rate, 1.5, 0));
     else if (k === 'ra') doi(AudioTool.moDan(a, rate, 0, 1.5));
     else if (k === 'wav') taiVe(new Blob(AudioTool.wavParts([AudioTool.pcm16(a)], rate), { type: 'audio/wav' }), STUDIO.ten + '.wav');
-    else if (k === 'mp3') { try { taiVe(await mp3Tu([AudioTool.pcm16(a)], rate), STUDIO.ten + '.mp3'); } catch (err) { bao(err.message); } }
+    else if (k === 'mp3') { try { taiVe(await mp3Tu([AudioTool.pcm16(a)], rate), STUDIO.ten + '.mp3'); } catch (err) { bao(loiViet(err)); } }
   };
   ve_();
 };
@@ -349,7 +365,7 @@ VE['long-tieng'] = async (m) => {
   ${NHAP.srt ? '<p class="nho">Đang có sẵn phụ đề từ Trợ lý AI; chọn tệp khác nếu muốn thay.</p>' : ''}
   <div class="hang" style="margin-top:8px"><span>Giọng đọc</span>${chonGiong('giong', CD.giong)}</div><div class="hang" style="margin-top:8px"><button id="tao" class="chinh">${ic('phim')} Tạo rãnh lồng tiếng</button><a class="nut" href="#tro-ly-ai">${ic('phude')} Chưa có phụ đề? Tạo bằng AI</a><a class="nut phu" href="dubbing/">${ic('phim')} Mở Thạch Dubbing Studio (dịch, nhiều giọng, xuất video)</a></div>
   <video id="xem" controls style="max-height:360px;margin-top:8px"></video><div class="nho mo">Sau khi tạo xong, bấm “Xem cùng video” để nghe thử khớp hình.</div></div><div id="ds"></div>`;
-  $('#video').onchange = (e) => { $('#xem').src = URL.createObjectURL(e.target.files[0]); };
+  $('#video').onchange = (e) => { const f = e.target.files[0]; if (f) $('#xem').src = URL.createObjectURL(f); };
   $('#tao').onclick = async () => {
     const f = $('#srt').files[0];
     if (!f && !NHAP.srt) return bao('Chọn tệp phụ đề SRT');
@@ -358,6 +374,7 @@ VE['long-tieng'] = async (m) => {
       const mm = k.match(/([\d:]+[.,]\d+)\s*-->\s*([\d:]+[.,]\d+).*\n([\s\S]+)/);
       return mm && { text: mm[3].replace(/<[^>]+>/g, '').replace(/\n/g, ' ').trim(), giong: $('#giong').value, p: { ...P }, moc: giay(mm[1]), han: giay(mm[2]), giuNguyen: true };
     }).filter((x) => x && x.text);
+    if (!luot.length) return bao('Không đọc được dòng phụ đề nào. Hãy chọn tệp SRT hoặc VTT đúng định dạng.', 6000);
     themViec(taoViec(f ? f.name.replace(/\.[^.]+$/, '') : 'Phụ đề AI', 'Lồng tiếng', luot));
   };
   let am = null;
@@ -395,14 +412,18 @@ VE['sach-noi'] = async (m) => {
   const veChuong = () => { $('#chuong').innerHTML = SACH.length ? `<table>${SACH.map((c, i) => `<tr><td><input type="checkbox" data-c="${i}" checked></td><td>${h(c.ten)}</td><td class="nho mo">${c.text.length.toLocaleString('vi-VN')} ký tự</td></tr>`).join('')}</table>` : ''; };
   veChuong();
   $('#tep').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    bao('Đang đọc tệp…', 60000);
     try {
-      SACH = await docTep(e.target.files[0]);
+      SACH = await docTep(f);
       if (SACH.length === 1) { // tệp không chia chương sẵn: tách theo tiêu đề "Chương N"
         const phan = SACH[0].text.split(/\n(?=\s*(?:Chương|CHƯƠNG|Chapter)\s+[\dIVXLC]+)/);
         if (phan.length > 1) SACH = phan.map((t) => ({ ten: t.trim().split('\n')[0].slice(0, 70), text: t }));
       }
       veChuong();
-    } catch (err) { bao(err.message, 6000); }
+      bao('Đã đọc tệp');
+    } catch (err) { SACH = []; veChuong(); bao(loiViet(err), 6000); }
   };
   $('#tao').onclick = async () => {
     const ds = $$('[data-c]:checked').map((c) => SACH[c.dataset.c]);
@@ -448,7 +469,7 @@ VE.engine = async (m) => {
   $$('[data-x]').forEach((b) => { b.onclick = async () => {
     const kho = await caches.open('tvas-models-v1');
     for (const r of await kho.keys()) if (decodeURIComponent(r.url).includes('/' + b.dataset.x + '.onnx')) await kho.delete(r);
-    await goiTho('giai-phong', {});
+    if (tho) await goiTho('giai-phong', {}).catch(() => {});
     ve();
   }; });
 };
@@ -461,11 +482,17 @@ VE['du-lieu'] = async (m) => {
   $('#giu').onclick = async () => bao((await navigator.storage?.persist?.()) ? 'Trình duyệt sẽ giữ dữ liệu' : 'Trình duyệt chưa đồng ý, hãy cài ứng dụng ra màn hình chính rồi thử lại');
   $('#xuat').onclick = () => taiVe(new Blob([JSON.stringify({ caidat: CD, tudien: TU_DIEN, yeuthich: [...YEU_THICH], nhan: NHAN, giongdoc: P }, null, 2)]), 'sao-luu-thach-voice.json');
   $('#nhap').onchange = async (e) => {
-    try {
-      const d = JSON.parse(await e.target.files[0].text());
-      ['caidat', 'tudien', 'yeuthich', 'nhan', 'giongdoc'].forEach((k) => { if (d[k]) luu.ghi(k, d[k]); });
-      location.reload();
-    } catch { bao('Tệp sao lưu không hợp lệ'); }
+    const f = e.target.files[0];
+    if (!f) return;
+    e.target.value = '';
+    const doiTuong = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+    const dung = { caidat: doiTuong, tudien: (x) => Array.isArray(x) && x.every((c) => Array.isArray(c) && c.length === 2), yeuthich: Array.isArray, nhan: doiTuong, giongdoc: doiTuong };
+    let d = null;
+    try { d = JSON.parse(await f.text()); } catch { /* không phải JSON */ }
+    const co = Object.keys(dung).filter((k) => d?.[k] !== undefined);
+    if (!co.length || !co.every((k) => dung[k](d[k]))) return bao('Tệp sao lưu không hợp lệ');
+    co.forEach((k) => luu.ghi(k, d[k]));
+    location.reload();
   };
   $('#xoa').onclick = async (e) => {
     if (!e.target.dataset.chac) { e.target.dataset.chac = 1; e.target.textContent = 'Bấm lần nữa để xoá hết'; return; }
@@ -509,13 +536,14 @@ VE['huong-dan'] = (m) => {
   m.innerHTML = `<h1>Hướng dẫn sử dụng</h1>
   <div class="the"><h3>Bắt đầu nhanh</h3><ol><li>Vào <a href="#kho-giong">Kho giọng</a>, bấm <b>Nghe thử</b>. Lần đầu cần mạng để tải mô hình (khoảng 28–63 MB).</li><li>Vào <a href="#tao-audio">Tạo Audio</a>, dán nội dung, bấm <b>Tạo audio</b>.</li><li>Tải WAV, MP3 hoặc phụ đề trong danh sách bên dưới.</li></ol></div>
   <div class="the"><h3>Cài như ứng dụng</h3><p>Chrome/Edge (máy tính, Android): menu ⋮ → <b>Cài đặt ứng dụng</b> / <b>Thêm vào màn hình chính</b>. iPhone, iPad: Safari → Chia sẻ → <b>Thêm vào MH chính</b>. Sau khi đã tải thư viện và giọng, có thể đọc khi mất mạng.</p></div>
-  <div class="the"><h3>Giới hạn cần biết</h3><ul><li>Không giới hạn ký tự, nhưng tốc độ và dung lượng phụ thuộc máy. Bài rất dài nên chia chương.</li><li>Giọng VIVOS chỉ dùng phi thương mại.</li><li>Chưa có: sao chép giọng, OCR, đọc từ địa chỉ web, tóm tắt/dịch/viết kịch bản bằng AI, xuất FLAC/AAC/OGG/M4A, ghép tiếng thẳng vào video, giao diện tiếng Anh.</li></ul></div>`;
+  <div class="the"><h3>Giới hạn cần biết</h3><ul><li>Không giới hạn ký tự, nhưng tốc độ và dung lượng phụ thuộc máy. Bài rất dài nên chia chương.</li><li>Giọng VIVOS chỉ dùng phi thương mại.</li><li>Chưa có: sao chép giọng, OCR, đọc từ địa chỉ web, tóm tắt và dịch văn bản trong bản này, xuất FLAC/AAC/OGG/M4A, giao diện tiếng Anh.</li></ul></div>
+  <div class="the"><h3>Trợ lý AI và video</h3><ul><li><a href="#tro-ly-ai">Trợ lý AI</a>: tạo phụ đề từ video hoặc ghi âm, soạn lời thoại từ bài viết.</li><li><a href="dubbing/">Thạch Dubbing Studio</a>: dịch phụ đề, lồng tiếng nhiều giọng và xuất video.</li></ul></div>`;
 };
 
 /* ---------- Khung ---------- */
 let veLai = null, henVe = null;
 async function veNav() {
-  const cho_ = (await DB.viec()).filter((v) => v.trangThai !== 'xong').length;
+  const cho_ = (await DB.viec().catch(() => [])).filter((v) => v.trangThai !== 'xong').length;
   const chon = location.hash.slice(1) || 'tong-quan';
   $('#nav').innerHTML = NHOM.map(([t, ds]) => `<h4>${t}</h4>${ds.map((k) => `<a href="#${k}" class="${k === chon ? 'chon' : ''}">${ic(TRANG[k][0])} ${TRANG[k][1]}${k === 'hang-doi' && cho_ ? `<span class="so">${cho_}</span>` : ''}</a>`).join('')}`).join('');
   $('#duoi').innerHTML = [['tong-quan', 'Trang chủ'], ['kho-giong', 'Kho giọng'], ['tao-audio', 'Tạo audio'], ['tro-ly-ai', 'Trợ lý AI']].map(([k, t]) => `<a href="#${k}" class="${k === chon ? 'chon' : ''}${k === 'tao-audio' ? ' giua' : ''}">${k === 'tao-audio' ? `<i>${ic(TRANG[k][0])}</i>` : ic(TRANG[k][0])}${t}</a>`).join('') + `<button type="button" id="themMenu">${ic('menu')}Thêm</button>`;
@@ -529,9 +557,14 @@ async function ve() {
   cu.replaceWith(m);
   veLai = null;
   $('#nav').classList.remove('mo_');
+  $('#bang')?.close(); // bảng chọn giọng của trang cũ không được ở lại
   veNav();
-  const veLaiTrang = await VE[k](m);
-  if (m.isConnected) veLai = veLaiTrang || null; // trang cũ vẽ xong muộn không được ghi đè trang đang mở
+  try {
+    const veLaiTrang = await VE[k](m);
+    if (m.isConnected) veLai = veLaiTrang || null; // trang cũ vẽ xong muộn không được ghi đè trang đang mở
+  } catch (e) {
+    if (m.isConnected) m.innerHTML = `<h1>${h(TRANG[k][1])}</h1><div class="the">Không mở được trang này: ${h(loiViet(e))}. Hãy tải lại; nếu đang dùng chế độ ẩn danh, hãy mở cửa sổ thường.</div>`;
+  }
 }
 
 HANG.nghe.add(() => {
@@ -551,12 +584,15 @@ HANG.nghe.add(() => {
   addEventListener('offline', veNav);
   const [day] = await Promise.all([napDanhMuc(), hoiMayChu()]);
   // Việc đang chạy lúc đóng trang: đưa lại vào hàng.
-  for (const v of await DB.viec()) if (v.trangThai === 'chay') { v.trangThai = CD.tuTiep ? 'cho' : 'tam-dung'; await DB.ghiViec(v); }
+  let coKho = true;
+  try {
+    for (const v of await DB.viec()) if (v.trangThai === 'chay') { v.trangThai = CD.tuTiep ? 'cho' : 'tam-dung'; await DB.ghiViec(v); }
+  } catch { coKho = false; }
   if (CD.mayOK) { try { await hoiMayDoc(); } catch { CD.mayOK = false; luuCD(); } }
   const gMacDinh = GIONG_THEO_ID.get(CD.giong);
   if (!gMacDinh || !dungDuoc(gMacDinh)) { CD.giong = 'piper:vi_VN-vais1000-medium#0'; luuCD(); }
   await ve();
   if (!day) bao('Chưa tải được danh mục đầy đủ, đang dùng danh sách giọng Việt dự phòng', 6000);
-  chayHang();
+  if (coKho) chayHang(); else bao('Trình duyệt đang chặn lưu dữ liệu nên chưa tạo và lưu được bài', 9000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

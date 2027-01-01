@@ -41,6 +41,9 @@ const ngan = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 const dai = () => (D.video && v.duration && Number.isFinite(v.duration) ? v.duration : Math.max(0, ...D.segs.map((s) => s.datCuoi ?? s.cuoi)) + 0.5);
 const vanDoc = (s) => (s.dich || '').trim() || (D.cai.nguon && D.cai.nguon !== D.cai.dich ? '' : (s.goc || '').trim());
 const coHinh = () => !!(D.video && v.videoWidth);
+/** Đang chạy việc dài thì không cho thay dự án, video hay phụ đề: kết quả sẽ ghi nhầm chỗ. */
+const dangBan = () => { if (R.dangLam) bao('Đang xử lý, hãy đợi xong hoặc bấm Dừng'); return R.dangLam; };
+const hoiThay = () => !D.segs.length || confirm(`Thay toàn bộ ${D.segs.length} câu đang có (kể cả bản dịch, giọng đã lồng) bằng phụ đề mới?`);
 
 function thanhViec(chu, tyLe, huy) {
   let t = $('#thanhViec');
@@ -67,7 +70,7 @@ async function lamViec(ten, f) {
   try {
     await f();
   } catch (e) {
-    bao(`${ten}: ${e.message || e}`, 8000);
+    bao(`${ten}: ${loiViet(e)}`, 8000);
   } finally {
     R.dangLam = false;
     dangXuLy(false);
@@ -104,7 +107,11 @@ function luuDuAn() {
   henLuu = setTimeout(luuNgay, 900);
 }
 async function luuNgay() {
-  if (!D.video && !D.segs.length) return;
+  clearTimeout(henLuu);
+  henLuu = null;
+  // Dự án đã từng lưu thì lưu cả khi vừa xoá hết câu, nếu không lần mở sau câu cũ sống lại.
+  if (!D.video && !D.segs.length && !D.daLuu) return;
+  D.daLuu = true;
   try {
     await kho('readwrite', (s) => s.put(banLuu()));
   } catch {
@@ -126,6 +133,13 @@ async function napVideo(tep) {
     v.onerror = () => loi(new Error('Trình duyệt không mở được tệp này. Hãy dùng MP4 (H.264), WebM, MP3 hoặc WAV.'));
     v.src = URL.createObjectURL(tep);
     v.load();
+  });
+  // Tệp quay màn hình thường không ghi thời lượng: tua tới cuối để trình duyệt tự tính.
+  if (!Number.isFinite(v.duration)) await new Promise((ok) => {
+    const xong = () => { if (!Number.isFinite(v.duration)) return; v.removeEventListener('durationchange', xong); clearTimeout(hen); ok(); };
+    const hen = setTimeout(() => { v.removeEventListener('durationchange', xong); ok(); }, 8000);
+    v.addEventListener('durationchange', xong);
+    v.currentTime = 1e101;
   });
   datKhung();
   v.currentTime = 0.01;
@@ -323,6 +337,7 @@ function dungAm() {
   R.nguonAm = null;
 }
 function dungPhatVideo() {
+  if (R.dangXuat) return; // đang ghi video: chỉ nút Dừng mới được huỷ
   dungAm();
   if (v.src) v.pause();
   R.choi = false;
@@ -331,8 +346,17 @@ function dungPhatVideo() {
 async function phatVideo() {
   dungPhat();
   const loa = moLoa();
-  if (!v.src) return bao('Chọn video trước');
-  if (R.ban && D.segs.some((s) => s.audio)) await tronTieng();
+  const coLong = D.segs.some((s) => s.audio);
+  if (!v.src && !coLong) return bao('Chọn video hoặc lồng tiếng trước');
+  if (R.ban) { R.tron = null; if (coLong) await tronTieng(); } // không giữ bản trộn cũ
+  if (!v.src) { // chỉ có phụ đề: phát riêng rãnh lồng tiếng
+    if (R.vt >= R.tron.duration - 0.05) R.vt = 0;
+    R.choi = true;
+    $('#chay').innerHTML = ic('dung');
+    await loa.resume?.();
+    batAm(loa);
+    return veLienTuc();
+  }
   if (v.currentTime >= v.duration - 0.05) v.currentTime = 0;
   v.muted = !!R.tron;
   v.volume = 1;
@@ -344,21 +368,29 @@ async function phatVideo() {
 }
 function batAm(loa = moLoa()) {
   dungAm();
-  if (!R.tron || v.currentTime >= R.tron.duration) return;
+  const t = v.src ? v.currentTime : R.vt;
+  if (!R.tron || t >= R.tron.duration) return;
   const s = loa.createBufferSource();
   s.buffer = R.tron;
   s.connect(loa.destination);
-  s.start(0, v.currentTime);
+  s.start(0, t);
   R.nguonAm = s;
-  R.lech = loa.currentTime - v.currentTime;
+  R.lech = loa.currentTime - t;
 }
 function veLienTuc() {
+  cancelAnimationFrame(R.vong);
   if (!R.choi || R.dangXuat) return;
+  if (!v.src) {
+    R.vt = Math.max(0, PHAT.ctx.currentTime - R.lech);
+    if (!R.tron || R.vt >= R.tron.duration) { dungPhatVideo(); R.vt = 0; ve(); return capNhatGio(); }
+  }
   ve();
   capNhatGio();
-  if (R.nguonAm && Math.abs(PHAT.ctx.currentTime - R.lech - v.currentTime) > 0.3) batAm();
-  if (v.ended) return dungPhatVideo();
-  requestAnimationFrame(veLienTuc);
+  if (v.src) {
+    if (R.nguonAm && Math.abs(PHAT.ctx.currentTime - R.lech - v.currentTime) > 0.3) batAm();
+    if (v.ended) return dungPhatVideo();
+  }
+  R.vong = requestAnimationFrame(veLienTuc);
 }
 let cauDang = null;
 function capNhatGio() {
@@ -373,18 +405,23 @@ function capNhatGio() {
   }
 }
 function toi(t) {
+  if (R.dangXuat) return capNhatGio();
   R.vt = Math.max(0, Math.min(dai(), t));
-  if (v.src) v.currentTime = R.vt; else { ve(); capNhatGio(); }
+  if (v.src) v.currentTime = R.vt; else { ve(); capNhatGio(); if (R.choi) batAm(); }
 }
 v.onseeked = () => { ve(); capNhatGio(); if (R.choi && !R.dangXuat) batAm(); };
 v.onloadeddata = () => ve();
-$('#chay').onclick = () => (R.choi ? dungPhatVideo() : phatVideo());
+$('#chay').onclick = () => {
+  if (R.dangXuat) return bao('Đang ghi video. Bấm “Dừng” nếu muốn huỷ.');
+  return R.choi ? dungPhatVideo() : phatVideo();
+};
 $('#keo').oninput = (e) => toi(Number(e.target.value) * dai());
 
 // Kéo phụ đề lên xuống, hoặc kéo khung che mờ, ngay trên khung xem trước.
 let keo = null;
 const toaDo = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
 cv.onpointerdown = (e) => {
+  if (R.dangXuat) return;
   const [x, y] = toaDo(e);
   const c = D.cai.che;
   if (c.bat && x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) keo = { che: true, dx: x - c.x, dy: y - c.y };
@@ -428,8 +465,11 @@ function goiAI(tham, onTai) {
 }
 const pt = ({ nhan, tong }) => (tong ? Math.round((100 * nhan) / tong) : 0);
 
-const taoPhuDe = () => lamViec('Tạo phụ đề', async () => {
-  if (!D.video) throw new Error('chưa chọn video');
+const taoPhuDe = () => {
+  if (dangBan()) return;
+  if (!D.video) return bao('Chọn video trước (bước 1)');
+  if (!hoiThay()) return;
+  return lamViec('Tạo phụ đề', async () => {
   thanhViec('Đang tách tiếng…', 0, dungViecNay);
   let a;
   try { a = await giaiMa(D.video, 16000); } catch { throw new Error('không đọc được tiếng trong tệp này'); }
@@ -444,11 +484,14 @@ const taoPhuDe = () => lamViec('Tạo phụ đề', async () => {
     ra.push({ dau, cuoi, text: vietHoaDau(kq.text) });
   }
   D.segs = chiaDong(ra).map((x) => ({ dau: x.dau, cuoi: x.cuoi, goc: x.text, dich: '', nguoi: 'A' }));
+  R.tron = null;
+  R.dsDich = null;
   dauHieuDoi();
   veDsCau();
   veViec();
   bao(`Xong: ${D.segs.length} câu. Hãy đọc lại tên riêng và số liệu trước khi dịch hoặc lồng tiếng.`, 7000);
-});
+  });
+};
 
 /* ---------- Tệp phụ đề ---------- */
 function docPhuDeTep(chu) {
@@ -472,8 +515,13 @@ function docPhuDeTep(chu) {
   }).filter((x) => x.text);
 }
 async function napPhuDe(tep, laBanDich) {
-  const ds = docPhuDeTep(await tep.text());
+  if (dangBan()) return;
+  const ds = docPhuDeTep(await docChu(tep));
   if (!ds.length) return bao('Không tìm thấy dòng phụ đề nào trong tệp');
+  if (!hoiThay()) return;
+  dungPhatVideo();
+  R.tron = null;
+  R.dsDich = null;
   D.segs = ds.map((x) => ({ dau: x.dau, cuoi: x.cuoi, goc: laBanDich ? '' : x.text, dich: laBanDich ? x.text : '', nguoi: x.nguoi }));
   dauHieuDoi();
   datKhung();
@@ -512,12 +560,16 @@ Trả về đúng mỗi câu một dòng theo mẫu "số| bản dịch", giữ 
 
 ${ds.map(([s, i]) => `${i + 1}| ${s.goc}`).join('\n')}`;
 }
-function nhanBanDich(chu) {
+/** ds: các câu đã gửi đi dịch. Số trong kết quả gắn với đúng câu đó dù bảng câu vừa thêm hoặc xoá dòng. */
+function nhanBanDich(chu, ds) {
+  const daGui = new Map((ds || []).map(([s, i]) => [i + 1, D.segs.includes(s) ? s : null]));
   let n = 0;
   for (const d of chu.split('\n')) {
     const m = d.match(/^\s*(\d+)\s*[|.):\]-]\s*(.+?)\s*$/);
-    const s = m && D.segs[Number(m[1]) - 1];
-    if (s) { s.dich = m[2]; s.audio = null; n++; }
+    if (!m) continue;
+    const so = Number(m[1]);
+    const s = daGui.has(so) ? daGui.get(so) : D.segs[so - 1];
+    if (s) { s.dich = m[2]; boTieng(s); n++; }
   }
   if (n) { dauHieuDoi(); veDsCau(); }
   return n;
@@ -543,14 +595,16 @@ const dichMayChu = () => lamViec('Dịch bằng AI máy chủ', async () => {
   for (let i = 0; i < ds.length; i += 60) {
     kiemHuy();
     thanhViec(`Đang dịch ${i}/${ds.length}…`, i / ds.length, dungViecNay);
-    nhanBanDich(await aiSoan(loiNhacDich(ds.slice(i, i + 60))));
+    const lo = ds.slice(i, i + 60);
+    nhanBanDich(await aiSoan(loiNhacDich(lo)), lo);
   }
 });
 
 /* ---------- Lồng tiếng ---------- */
 const danhSachVai = () => [...new Set(D.segs.map((s) => s.nguoi || 'A'))];
 function giongCua(vai) {
-  if (!GIONG_THEO_ID.has(D.vai[vai])) {
+  const dang = GIONG_THEO_ID.get(D.vai[vai]);
+  if (!dang || !dungDuoc(dang)) {
     const k = danhSachVai().indexOf(vai);
     const hopTieng = GIONG.filter((g) => g.lang.startsWith(D.cai.dich) && dungDuoc(g) && g.thuongMai !== false);
     D.vai[vai] = (D.cai.dich === 'vi' ? GIONG_MAC_DINH : hopTieng.map((g) => g.id))[k % (D.cai.dich === 'vi' ? GIONG_MAC_DINH.length : Math.max(1, hopTieng.length))] || CD.giong;
@@ -567,7 +621,11 @@ const longTieng = () => lamViec('Lồng tiếng', async () => {
   const ds = D.segs.filter((s) => vanDoc(s));
   if (!ds.length) throw new Error(D.segs.length ? 'các câu chưa có bản dịch' : 'chưa có phụ đề');
   dungPhatVideo();
-  D.segs.forEach((s) => { s.audio = null; s.datDau = s.datCuoi = undefined; s.canh = ''; });
+  D.segs.forEach(boTieng);
+  R.ban = true; // dừng giữa chừng thì lần phát sau phải trộn lại
+  R.tron = null;
+  veDsCau();
+  luuDuAn();
   let truoc = 0;
   for (let i = 0; i < ds.length; i++) {
     kiemHuy();
@@ -679,11 +737,13 @@ const xuatVideo = () => lamViec('Xuất video', async () => {
   nguon.buffer = R.tron;
   nguon.connect(dich);
   const hinh = cv.captureStream(30);
+  const khoaGiaoDien = (co) => ['#viec', '#dsCau', '#buoc'].forEach((x) => { $(x).inert = co; });
   const may = new MediaRecorder(new MediaStream([...hinh.getVideoTracks(), ...dich.stream.getAudioTracks()]), { mimeType: kieu, videoBitsPerSecond: Math.round(Math.min(10e6, Math.max(2.5e6, cv.width * cv.height * 4))), audioBitsPerSecond: 160000 });
   const manh = [];
   may.ondataavailable = (e) => { if (e.data.size) manh.push(e.data); };
   const xong = new Promise((ok, loi) => { may.onstop = ok; may.onerror = (e) => loi(new Error(e.error?.message || 'lỗi ghi video')); });
   R.dangXuat = true;
+  khoaGiaoDien(true); // đổi cài đặt giữa chừng sẽ hỏng bản ghi
   let hen = 0, khung = 0;
   try {
     v.muted = true;
@@ -705,6 +765,7 @@ const xuatVideo = () => lamViec('Xuất video', async () => {
     clearInterval(hen);
     cancelAnimationFrame(khung);
     R.dangXuat = false;
+    khoaGiaoDien(false);
     v.pause();
     try { nguon.stop(); } catch { /* chưa phát */ }
     if (may.state !== 'inactive') may.stop();
@@ -744,13 +805,18 @@ const VIEC = {
       <div class="the"><h3>Dự án đã lưu trên trình duyệt này</h3><div id="dsDA" class="nho mo">Đang tải…</div></div>`;
     $('#fVideo').onchange = (e) => chonVideo(e.target.files[0]);
     $('#ten').onchange = (e) => { D.ten = e.target.value.trim(); luuDuAn(); };
-    $('#moi').onclick = async () => { await luuNgay(); await moDuAn({ id: uid(), ten: '', video: null, segs: [], vai: {}, cai: CAI_MD() }); };
+    const duAnTrong = () => ({ id: uid(), ten: '', video: null, segs: [], vai: {}, cai: CAI_MD() });
+    $('#moi').onclick = async () => { if (dangBan()) return; await luuNgay(); await moDuAn(duAnTrong()); };
     $('#xuatDA').onclick = () => { const { video, logo, nhac, ...x } = banLuu(); x.segs = x.segs.map(({ dau, cuoi, goc, dich, nguoi }) => ({ dau, cuoi, goc, dich, nguoi })); taiVe(new Blob([JSON.stringify(x, null, 1)], { type: 'application/json' }), `${D.ten || 'du-an'}.json`); };
     $('#nhapDA').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      e.target.value = '';
       try {
-        const x = JSON.parse(await e.target.files[0].text());
-        if (!Array.isArray(x.segs)) throw new Error();
-        await moDuAn({ ...x, id: uid(), video: D.video });
+        const x = JSON.parse(await f.text());
+        if (!Array.isArray(x.segs) || x.segs.some((s) => !s || typeof s !== 'object')) throw new Error();
+        if (!(await moDuAn({ ...x, id: uid(), video: D.video }))) return;
+        luuDuAn();
         bao('Đã nhập dự án. Tệp video không nằm trong JSON, hãy chọn lại nếu cần.', 6000);
       } catch { bao('Tệp dự án không hợp lệ'); }
     };
@@ -762,8 +828,18 @@ const VIEC = {
       const b = e.target.closest('[data-m]');
       if (!b) return;
       const x = ds.find((y) => y.id === b.closest('[data-id]').dataset.id);
-      if (b.dataset.m === 'mo') return moDuAn(x);
+      if (b.dataset.m === 'mo') {
+        if (dangBan()) return;
+        await luuNgay();
+        return moDuAn((await kho('readonly', (s) => s.get(x.id))) || x);
+      }
+      if (x.id === D.id && dangBan()) return;
       if (!confirm(`Xóa dự án “${x.ten || 'Chưa đặt tên'}”? Không khôi phục được.`)) return;
+      if (x.id === D.id) { // đang mở: chuyển sang dự án trống trước, để việc tự lưu không làm nó sống lại
+        clearTimeout(henLuu);
+        henLuu = null;
+        await moDuAn(duAnTrong());
+      }
       await kho('readwrite', (s) => s.delete(x.id));
       veViec();
     };
@@ -780,7 +856,11 @@ const VIEC = {
     $('#nguon').onchange = (e) => { D.cai.nguon = e.target.value; luuDuAn(); };
     $('#asr').onchange = (e) => { D.cai.asr = e.target.value; luuDuAn(); };
     $('#nhanDang').onclick = taoPhuDe;
-    $('#fSub').onchange = (e) => { if (e.target.files[0]) napPhuDe(e.target.files[0], $('#loaiTep').value === 'dich'); };
+    $('#fSub').onchange = (e) => {
+      const f = e.target.files[0];
+      e.target.value = ''; // cho phép chọn lại đúng tệp đó
+      if (f) napPhuDe(f, $('#loaiTep').value === 'dich').catch((err) => bao(loiViet(err), 6000));
+    };
   },
   async dich(m) {
     const chrome = 'Translator' in self;
@@ -796,17 +876,29 @@ const VIEC = {
       <div class="hang"><button id="chep">Chép lời nhắc dịch</button></div>
       <textarea id="dan" placeholder="1| bản dịch câu một&#10;2| bản dịch câu hai"></textarea><button id="nhan">Nhận bản dịch</button></div>`;
     $('#nguon').onchange = (e) => { D.cai.nguon = e.target.value; luuDuAn(); veDsCau(); };
-    $('#dich').onchange = (e) => { D.cai.dich = e.target.value; D.vai = {}; dauHieuDoi(); };
+    $('#dich').onchange = (e) => {
+      const mat = D.segs.some((s) => s.audio || (s.goc.trim() && s.dich.trim()));
+      if (dangBan() || (mat && !confirm('Đổi tiếng đích sẽ bỏ giọng đã lồng và bản dịch của tiếng cũ (câu còn lời gốc). Tiếp tục?'))) { e.target.value = D.cai.dich; return; }
+      dungPhatVideo();
+      D.cai.dich = e.target.value;
+      D.vai = {};
+      if (mat) D.segs.forEach((s) => { if (s.goc.trim()) s.dich = ''; boTieng(s); });
+      R.tron = null;
+      dauHieuDoi();
+      veDsCau();
+      veViec();
+    };
     $('#tuDien').onchange = (e) => { D.cai.tuDien = e.target.value; luuDuAn(); };
     $('#dChrome').onclick = dichChrome;
     $('#dMayChu').onclick = dichMayChu;
     $('#chep').onclick = async () => {
       const ds = canDich();
       if (!ds.length) return bao('Không còn câu nào chưa dịch');
+      R.dsDich = ds;
       const t = loiNhacDich(ds);
       try { await navigator.clipboard.writeText(t); bao(`Đã chép lời nhắc cho ${ds.length} câu`); } catch { $('#dan').value = t; bao('Không chép tự động được, hãy chép nội dung trong ô'); }
     };
-    $('#nhan').onclick = () => { const n = nhanBanDich($('#dan').value); bao(n ? `Đã nhận ${n} câu` : 'Không nhận ra dòng nào dạng “số| bản dịch”'); if (n) veViec(); };
+    $('#nhan').onclick = () => { if (dangBan()) return; const n = nhanBanDich($('#dan').value, R.dsDich); bao(n ? `Đã nhận ${n} câu` : 'Không nhận ra dòng nào dạng “số| bản dịch”'); if (n) veViec(); };
     if (R.mayChu === null) {
       await hoiMayChu();
       R.mayChu = MC.soan;
@@ -818,7 +910,8 @@ const VIEC = {
     const vai = danhSachVai();
     m.innerHTML = `<div class="the"><h3>${ic('nguoi')} Giọng cho từng người nói</h3>
       ${D.segs.length ? vai.map((x, i) => `<div class="vai"><b title="${h(x)}">${h(x.length === 1 ? 'Người ' + x : x)}</b>${chonGiong('vai' + i, giongCua(x))}</div>`).join('') : '<p class="mo">Cần có phụ đề trước (bước 2).</p>'}
-      <p class="nho mo">Muốn thêm người nói, đổi chữ cái ở cột người nói trong bảng câu. Một số giọng dùng phi thương mại, xem nhãn khi chọn.</p></div>
+      <p class="nho mo">Muốn thêm người nói, đổi chữ cái ở cột người nói trong bảng câu. Một số giọng dùng phi thương mại, xem nhãn khi chọn.</p>
+      ${MC.giong.length ? '<p class="nho mo">Giọng máy chủ tính vào hạn mức. Câu phải đọc nhanh cho khớp thời lượng được tính thêm một lần.</p>' : ''}</div>
       <div class="the"><h3>Âm thanh</h3>
       ${truot('am_long', 'Giọng lồng', 0, 2, 0.05, D.cai.am.long)}${truot('am_nen', 'Tiếng gốc', 0, 1, 0.05, D.cai.am.nen)}${truot('am_khiNoi', 'Tiếng gốc khi có lời', 0, 1, 0.05, D.cai.am.khiNoi)}
       ${truot('am_tocToiDa', 'Đọc nhanh tối đa', 1, 1.8, 0.05, D.cai.am.tocToiDa)}
@@ -827,7 +920,7 @@ const VIEC = {
       <button id="long" class="chinh">${ic('phim')} Lồng tiếng</button></div>`;
     vai.forEach((x, i) => { const o = $('#vai' + i); if (o) o.onchange = () => { D.vai[x] = o.value; dauHieuDoi(); }; });
     for (const k of ['long', 'nen', 'khiNoi', 'tocToiDa', 'nhac']) $('#am_' + k).onchange = (e) => { D.cai.am[k] = Number(e.target.value); dungPhatVideo(); dauHieuDoi(); };
-    $('#fNhac').onchange = async (e) => { dungPhatVideo(); await napNhac(e.target.files[0]); luuDuAn(); veViec(); };
+    $('#fNhac').onchange = async (e) => { const f = e.target.files[0]; if (!f || dangBan()) return; dungPhatVideo(); await napNhac(f); luuDuAn(); veViec(); };
     if ($('#boNhac')) $('#boNhac').onclick = async () => { dungPhatVideo(); await napNhac(null); luuDuAn(); veViec(); };
     $('#long').onclick = longTieng;
   },
@@ -858,7 +951,7 @@ const VIEC = {
     gan('khung', c, 'khung', chu); gan('lapNen', c, 'lapNen', chu); gan('cheBat', c.che, 'bat'); gan('che_w', c.che, 'w'); gan('che_h', c.che, 'h');
     gan('lGoc', c.logo, 'goc', chu); gan('lCo', c.logo, 'co'); gan('lMo', c.logo, 'mo'); gan('cNoiDung', c.chu, 'noiDung', chu); gan('cChay', c.chu, 'chay');
     $$('[data-mau]', m).forEach((b) => { b.onclick = () => { c.sub.mau = b.dataset.mau; $$('[data-mau]', m).forEach((x) => x.classList.toggle('chon', x === b)); doi(); }; });
-    $('#fLogo').onchange = async (e) => { await napLogo(e.target.files[0]); doi(); veViec(); };
+    $('#fLogo').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; await napLogo(f); doi(); veViec(); };
     if ($('#boLogo')) $('#boLogo').onclick = async () => { await napLogo(null); doi(); veViec(); };
   },
   xuat(m) {
@@ -880,7 +973,8 @@ const VIEC = {
     m.innerHTML = `<div class="the"><h3>${ic('mau')} Màu chủ đạo</h3><div class="hang">${Object.entries(MAU).map(([k, [t, x]]) => `<button type="button" data-m="${k}" class="${CD.mau === k ? 'chon' : ''}" title="${t}"><span style="width:16px;height:16px;border-radius:50%;background:${x}"></span>${t}</button>`).join('')}</div></div>
       <div class="the"><h3>Kiểu khối</h3><div class="hang">${Object.entries(KHOI).map(([k, t]) => `<button type="button" data-k="${k}" class="${(CD.kieu || 'noi') === k ? 'chon' : ''}">${t}</button>`).join('')}</div>
       <div class="hang" style="margin-top:8px"><button type="button" data-t="" class="${CD.toi ? '' : 'chon'}">Nền sáng</button><button type="button" data-t="1" class="${CD.toi ? 'chon' : ''}">Nền tối</button></div>
-      <p class="nho mo">${Object.keys(MAU).length} màu × sáng hoặc tối. Dùng chung cài đặt với Voice Studio.</p></div>`;
+      <p class="nho mo">${Object.keys(MAU).length} màu × sáng hoặc tối. Dùng chung cài đặt với Voice Studio.</p></div>
+      <div class="the"><h3>Chuyển trang</h3><div class="hang"><a class="nut" href="../">Voice Studio</a><a class="nut" href="gioi-thieu.html">Hướng dẫn</a></div></div>`;
     m.onclick = (e) => {
       const b = e.target.closest('[data-m],[data-k],[data-t]');
       if (!b) return;
@@ -922,7 +1016,7 @@ $('#dsCau').addEventListener('change', (e) => {
   const s = D.segs[e.target.closest('[data-i]').dataset.i];
   if (o === 'dau' || o === 'cuoi') {
     const t = giay(e.target.value);
-    if (!Number.isFinite(t)) { e.target.value = moc(s[o]); return; }
+    if (!e.target.value.trim() || !Number.isFinite(t) || t < 0) { e.target.value = moc(s[o]); return; }
     s[o] = t;
     if (s.cuoi <= s.dau) s.cuoi = s.dau + 0.5;
     boTieng(s);
@@ -972,11 +1066,12 @@ $('#dsCau').addEventListener('click', async (e) => {
 
 /* ---------- Mở dự án, chọn video ---------- */
 async function chonVideo(tep) {
-  if (!tep) return;
+  if (!tep || dangBan()) return;
+  const cu = D.video;
   try {
     await napVideo(tep);
   } catch (e) {
-    D.video = null;
+    await napVideo(cu).catch(() => { D.video = null; }); // tệp mới hỏng: giữ video đang làm
     datKhung();
     return bao(e.message, 8000);
   }
@@ -985,12 +1080,17 @@ async function chonVideo(tep) {
   D.segs.forEach(boTieng);
   R.tron = null;
   luuDuAn();
+  veDsCau();
+  veViec();
   capNhatGio();
   bao(`Đã mở ${tep.name}. Sang bước 2 để làm phụ đề.`);
 }
 async function moDuAn(x) {
+  if (dangBan()) return false;
   dungPhatVideo();
-  clearTimeout(henLuu);
+  if (henLuu) await luuNgay(); // thay đổi vừa làm của dự án cũ chưa kịp lưu
+  D.daLuu = !!x.ngay;
+  R.dsDich = null;
   const md = CAI_MD();
   const cai = { ...md, ...x.cai };
   for (const k of ['am', 'sub', 'che', 'logo', 'chu']) cai[k] = { ...md[k], ...(x.cai || {})[k] };
@@ -1006,7 +1106,12 @@ async function moDuAn(x) {
   veDsCau();
   veViec();
   capNhatGio();
+  return true;
 }
+
+// Đóng tab ngay sau khi sửa vẫn kịp lưu.
+addEventListener('pagehide', () => { if (henLuu) luuNgay(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && henLuu) luuNgay(); });
 
 /* ---------- Khởi động ---------- */
 (async () => {

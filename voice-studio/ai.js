@@ -92,7 +92,7 @@ function trangPhuDe(t) {
       AI.srt = VnText.phuDe(moc, 'srt');
       if ($('#srtra')) $('#srtra').value = AI.srt;
       td(moc.length ? `Xong: ${moc.length} dòng phụ đề` : 'Không nghe được lời nói nào trong tệp', 1);
-    } catch (err) { td('', 0); bao(err.message, 8000); }
+    } catch (err) { td('', 0); bao(loiViet(err), 8000); }
     AI.dang = false;
     nut.disabled = false;
     dangXuLy(false);
@@ -111,6 +111,7 @@ function trangPhuDe(t) {
 }
 
 async function trangSoan(t) {
+  t.innerHTML = '<div class="the mo">Đang kiểm tra máy chủ AI…</div>';
   await hoiMayChu();
   if (!t.isConnected) return;
   const may = MC.soan;
@@ -125,7 +126,11 @@ async function trangSoan(t) {
   $('#nguon').oninput = (e) => { AI.nguon = e.target.value; };
   $('#kqs').oninput = (e) => { AI.kq = e.target.value; };
   $('#tep').onchange = async (e) => {
-    try { AI.nguon = (await docTep(e.target.files[0])).map((x) => x.text).join('\n\n'); $('#nguon').value = AI.nguon; } catch (err) { bao(err.message, 6000); }
+    const f = e.target.files[0];
+    if (!f) return;
+    bao('Đang đọc tệp…', 60000);
+    try { AI.nguon = (await docTep(f)).map((x) => x.text).join('\n\n'); if ($('#nguon')) $('#nguon').value = AI.nguon; bao('Đã đọc tệp'); } catch (err) { bao(loiViet(err), 6000); }
+    e.target.value = '';
   };
   const nhac = () => {
     const nd = AI.nguon.trim();
@@ -144,7 +149,7 @@ async function trangSoan(t) {
     const nut = e.currentTarget;
     nut.disabled = true;
     $('#tts').textContent = 'AI đang soạn, có thể mất 1–2 phút…';
-    try { AI.kq = donThoai(await aiSoan(p)); if ($('#kqs')) { $('#kqs').value = AI.kq; $('#kqs').scrollIntoView({ behavior: 'smooth', block: 'center' }); bao('Đã soạn xong, đọc lại trước khi tạo audio'); } } catch (err) { bao(err.message, 8000); }
+    try { AI.kq = donThoai(await aiSoan(p)); if ($('#kqs')) { $('#kqs').value = AI.kq; $('#kqs').scrollIntoView({ behavior: 'smooth', block: 'center' }); bao('Đã soạn xong, đọc lại trước khi tạo audio'); } } catch (err) { bao(loiViet(err), 8000); }
     nut.disabled = false;
     if ($('#tts')) $('#tts').textContent = '';
   };
