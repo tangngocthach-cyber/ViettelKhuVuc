@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/nen" />
+  <!-- phải trỏ vào ảnh PNG: từ Android 8, @mipmap/ic_launcher là tệp XML và <bitmap> sẽ làm ứng dụng dừng ngay khi mở -->
+  <item><bitmap android:src="@mipmap/ic_truoc" android:gravity="center" /></item>
+</layer-list>

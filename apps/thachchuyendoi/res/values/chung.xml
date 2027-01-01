@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ten">Thạch Chuyển Đổi</string>
+  <string name="tai_bang">Thạch Chuyển Đổi</string>
+  <string name="kenh_nen">Đang tải và chuyển đổi</string>
+  <string name="kenh_tin">Tệp tải xong và lỗi</string>
+  <string name="tam_dung">Tạm dừng</string>
+  <color name="nen">#10131C</color>
+  <style name="Khung" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@drawable/chao</item>
+    <item name="android:statusBarColor">@color/nen</item>
+    <item name="android:navigationBarColor">@color/nen</item>
+    <item name="android:colorAccent">#00808C</item>
+  </style>
+</resources>

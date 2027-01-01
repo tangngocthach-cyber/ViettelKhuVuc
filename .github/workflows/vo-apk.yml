@@ -1,0 +1,36 @@
+name: vo-apk-tam
+on:
+  push:
+    branches: [tmp-vo-apk-20270102]
+    paths-ignore: ['out/**']
+permissions:
+  contents: write
+jobs:
+  vo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: dung vo
+        run: |
+          set -euo pipefail
+          NEN=$(ls -d "$ANDROID_HOME"/platforms/android-[0-9]* | sort -t- -k2 -V | tail -1)/android.jar
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir -p out
+          for d in apps/*; do
+            m=$(basename "$d"); B=$(mktemp -d); mkdir -p "$B/lop"
+            "$BT/aapt2" compile --dir "$d/res" -o "$B/res.zip"
+            "$BT/aapt2" link -I "$NEN" --manifest "$d/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 36 --version-code 1000099 --version-name 1.0.0 -0 zip --java "$B/r" -o "$B/a.apk" "$B/res.zip"
+            javac -nowarn --release 8 -cp "$NEN" -d "$B/lop" $(find java "$B/r" -name '*.java') || javac -nowarn -source 8 -target 8 -bootclasspath "$NEN" -d "$B/lop" $(find java "$B/r" -name '*.java')
+            "$BT/d8" --release --min-api 24 --lib "$NEN" --output "$B" $(find "$B/lop" -name '*.class')
+            (cd "$B" && zip -q a.apk classes.dex)
+            cp "$B/a.apk" "out/$m.apk"
+          done
+          ls -l out
+      - name: ghi ket qua
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add out && git commit -qm "vo apk" && git push -q

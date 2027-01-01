@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.thach.thachchinhanh" android:installLocation="auto">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <application android:label="@string/ten" android:icon="@mipmap/ic_launcher" android:theme="@style/Khung" android:allowBackup="false" android:hardwareAccelerated="true"
+      android:extractNativeLibs="true" android:requestLegacyExternalStorage="true" android:largeHeap="true" android:networkSecurityConfig="@xml/mang">
+    <activity android:name="vn.thach.kit.Khung" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|density">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service android:name="vn.thach.kit.DichVu" android:exported="false" android:foregroundServiceType="dataSync" />
+    <provider android:name="vn.thach.kit.TepChiaSe" android:authorities="vn.thach.thachchinhanh.tep" android:exported="false" android:grantUriPermissions="true" />
+  </application>
+</manifest>

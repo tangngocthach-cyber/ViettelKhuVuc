@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tai_bang">Thạch Số Thành Chữ</string>
+  <string name="kenh_nen">Downloading and converting</string>
+  <string name="kenh_tin">Finished files and errors</string>
+  <string name="tam_dung">Pause</string>
+</resources>
