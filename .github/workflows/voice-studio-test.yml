@@ -1,11 +1,11 @@
-name: Kiem thu Thach Voice Studio
+name: Kiểm thử Voice và Dubbing 1.3.0
 on:
   push:
-    branches: ['claude/voice-studio-*']
+    branches: ['chatgpt/voice-dubbing-130-20270101']
     paths: ['voice-studio/**', '.github/workflows/voice-studio-test.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -40,16 +40,6 @@ jobs:
           python voice-studio/test/dub.py
       - name: Nghe lai giong Viet
         run: python voice-studio/test/nghe_lai.py shots
-      - name: Luu anh man hinh that vao nhanh
-        run: |
-          mkdir -p voice-studio/anh
-          for a in tong-quan kho-giong tao-audio studio chon-giong phu-de mau-ung-dung mau-aurora dt-tong-quan dt-tao-audio; do cp shots/$a.png voice-studio/anh/; done
-          mkdir -p voice-studio/dubbing/anh
-          for a in dub-2-giong dub-3-khung-doc dub-4-xuat dub-5-dien-thoai; do cp shots/$a.png voice-studio/dubbing/anh/; done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add voice-studio/anh voice-studio/dubbing/anh
-          git diff --cached --quiet || (git commit -qm "Anh man hinh Thach Voice Studio tu lan thu that [bot]" && git push -q)
       - if: always()
         uses: actions/upload-artifact@v4
         with:

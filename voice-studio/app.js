@@ -115,9 +115,9 @@ VE['tong-quan'] = async (m) => {
   if (!m.isConnected) return; // đã chuyển sang trang khác trong lúc chờ
   const o = (so, nhan) => `<div class="the"><div class="so-lon">${so}</div><div class="mo">${nhan}</div></div>`;
   const oChuc = ['tao-audio', 'kho-giong', 'tro-ly-ai', 'hoi-thoai', 'podcast', 'long-tieng', 'sach-noi', 'studio', 'thanh-pham'];
-  m.innerHTML = `<div class="bia"><img src="icons/icon-192.png" alt=""><div><h1>Tổng quan</h1><p>Biến văn bản thành giọng nói ngay trên thiết bị này, không giới hạn ký tự.${MC.giong.length ? ' Giọng máy chủ có hạn mức ký tự mỗi ngày.' : ''}</p><div class="hang"><a class="nut" href="#tao-audio">${ic('taoAudio')} Tạo audio ngay</a><a class="nut trong" href="#kho-giong">${ic('mic')} Chọn giọng</a></div></div></div>
+  m.innerHTML = `<div class="bia"><div><span class="eyeline">THẠCH VOICE &nbsp; / &nbsp; AI STUDIO</span><h1>Tổng quan</h1><p>Tạo giọng đọc từ văn bản, hội thoại và sách nói ngay trên máy.${MC.giong.length ? ' Giọng máy chủ có hạn mức ký tự mỗi ngày.' : ''}</p><div class="hang"><a class="nut" href="#tao-audio">${ic('taoAudio')} Tạo audio ngay</a><a class="nut trong" href="#kho-giong">${ic('mic')} Chọn giọng</a><a class="nut trong" href="dubbing/">Lồng tiếng video ↗</a></div></div><div class="wave" aria-hidden="true">${Array.from({length:59},(_,i)=>'<i style="height:'+Math.round(9+Math.pow(Math.sin(i*.175),2)*(.25+.75*Math.abs(Math.cos(i*2.15)))*86)+'%"></i>').join('')}</div></div>
   <div class="o-luoi">${oChuc.map((k) => `<a class="o" href="#${k}" style="--m:${TRANG[k][2]}"><i>${ic(TRANG[k][0])}</i>${TRANG[k][1]}</a>`).join('')}</div>
-  <div class="luoi">${o(giongVi().filter((g) => g.loai === 'piper').length, `giọng Việt đọc ngay trên máy (${giongVi().filter((g) => g.loai === 'piper' && g.thuongMai === true).length} dùng cho kinh doanh được)`)}${o(GIONG.filter((g) => g.loai === 'piper').length, 'giọng trên trình duyệt (mọi ngôn ngữ)')}${o(KIEM_DINH.size, 'giọng đã nghe thử thành công')}${o(tai.size, 'mô hình đã tải về')}${o(ds.filter((v) => v.trangThai === 'xong').length, 'thành phẩm')}${o(thoiLuong(ds.reduce((t, v) => t + giayViec(v), 0)), 'thời lượng đã tạo')}</div>
+  <div class="luoi chi-so">${o(giongVi().filter((g) => g.loai === 'piper').length, `giọng Việt trong danh mục (${giongVi().filter((g) => g.loai === 'piper' && g.thuongMai === true).length} dùng cho kinh doanh được)`)}${o(GIONG.filter((g) => g.loai === 'piper').length, 'giọng trình duyệt phát hiện')}${o(KIEM_DINH.size, 'giọng đã nghe thử thành công')}${o(tai.size, 'mô hình đã tải về')}${o(ds.filter((v) => v.trangThai === 'xong').length, 'thành phẩm')}${o(thoiLuong(ds.reduce((t, v) => t + giayViec(v), 0)), 'thời lượng đã tạo')}</div>
   <h3 style="margin-top:14px">Gần đây</h3><div id="ds"></div>`;
   const ve = () => veDanhSach($('#ds'), () => true, 'Chưa có bài nào. Vào Tạo Audio để bắt đầu.', 5);
   $('#ds').onclick = lamViec;
@@ -197,7 +197,7 @@ VE['tao-audio'] = async (m) => {
   <div class="hai"><div><div class="the">
   <div class="hang"><label class="nut">${ic('tep')} Chọn tệp<input type="file" id="tep" accept=".txt,.md,.csv,.docx,.pdf,.xlsx,.epub,.srt,.vtt" hidden></label>
   <select id="maucau"><option value="">Câu mẫu…</option>${Object.keys(MAU_CAU).map((k) => `<option>${k}</option>`).join('')}</select>
-  <button id="xoaVan">${ic('xoa')} Xoá trắng</button></div>
+  <button id="khoiPhuc" hidden>Hoàn tác xoá</button><button id="xoaVan">${ic('xoa')} Xoá trắng</button></div>
   <textarea id="van" placeholder="Dán hoặc gõ nội dung cần đọc…">${h(NHAP.van)}</textarea>
   <div class="nho mo" id="dem"></div>
   <div class="hang" style="margin-top:8px"><span>${TAB === 'ngu' ? 'Giọng tiếng Việt' : 'Giọng đọc'}</span>${chonGiong('giong', CD.giong)}</div>
@@ -206,10 +206,12 @@ VE['tao-audio'] = async (m) => {
   <h3>Lịch sử</h3><div id="ds"></div></div><div>${bangChinh()}</div></div>`;
   const van = $('#van');
   const dem = () => {
+    if (van.value) $('#khoiPhuc').hidden = true;
     NHAP.van = van.value;
-    luu.ghi('nhap', van.value.length < 500000 ? van.value : '');
+    if (van.value.length < 500000) luu.ghi('nhap', van.value);
     const tu = van.value.trim() ? van.value.trim().split(/\s+/).length : 0;
     $('#dem').textContent = `${van.value.length.toLocaleString('vi-VN')} ký tự · ${tu.toLocaleString('vi-VN')} từ · ước tính ${thoiLuong(tu / (3.6 * P.tocDo))}`;
+    if (van.value.length >= 500000) $('#dem').textContent += ' · Bản dài chỉ giữ trong phiên này. Hãy lưu tệp gốc.';
   };
   van.oninput = dem;
   dem();
@@ -218,14 +220,31 @@ VE['tao-audio'] = async (m) => {
   const giong = $('#giong');
   giong.onchange = () => { CD.giong = giong.value; luuCD(); };
   $('#maucau').onchange = (e) => { if (e.target.value) { van.value = MAU_CAU[e.target.value]; dem(); } };
-  $('#xoaVan').onclick = () => { van.value = ''; dem(); };
+  let truocXoa = '';
+  const khoiPhuc = $('#khoiPhuc');
+  $('#xoaVan').onclick = () => {
+    if (!van.value) return;
+    truocXoa = van.value;
+    van.value = '';
+    khoiPhuc.hidden = false;
+    dem(); van.focus();
+  };
+  khoiPhuc.onclick = () => {
+    if (!truocXoa || van.value) return;
+    van.value = truocXoa; truocXoa = ''; khoiPhuc.hidden = true;
+    dem(); van.focus();
+  };
   $('#tep').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
+    const textBefore = van.value;
     bao('Đang đọc tệp…', 60000);
     try {
       const c = await docTep(f);
-      van.value = c.map((x) => x.text).join('\n\n');
+      if (!van.isConnected || van.value !== textBefore) return bao('Nội dung đã thay đổi. Hãy chọn lại tệp để nhập.', 5000);
+      const text = c.map((x) => x.text).join('\n\n');
+      if (!text.trim()) return bao('Không tìm thấy văn bản. Đã giữ nội dung đang soạn.', 5000);
+      van.value = text;
       dem();
       bao('Đã đọc tệp');
     } catch (err) { bao(loiViet(err), 6000); }
@@ -240,6 +259,12 @@ VE['tao-audio'] = async (m) => {
     themViec(taoViec(ten, TAB === 'ngu' ? 'Đa ngôn ngữ' : 'Một giọng', luot));
   };
   $('#tao').onclick = tao;
+  $('#tao').title = 'Tạo audio (Ctrl hoặc ⌘ + Enter)';
+  van.onkeydown = (e) => {
+    if (!e.isComposing && !e.repeat && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault(); $('#tao').click();
+    }
+  };
   van.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) tao(); };
   const veDs = () => veDanhSach($('#ds'), (v) => v.loai === 'Một giọng' || v.loai === 'Đa ngôn ngữ', 'Bài tạo xong sẽ hiện ở đây.', 8);
   $('#ds').onclick = lamViec;

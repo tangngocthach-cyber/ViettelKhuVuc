@@ -798,12 +798,12 @@ $('#buoc').onclick = (e) => {
 const VIEC = {
   async video(m) {
     m.innerHTML = `<div class="the"><h3>${ic('phim')} Video hoặc ghi âm</h3>
-      <input type="file" id="fVideo" accept="video/*,audio/*">
+      <input type="file" id="fVideo" aria-label="Tệp video hoặc âm thanh" accept="video/*,audio/*">
       <p class="nho mo">Chọn tệp trên máy này (MP4, WebM, MOV, MP3, WAV, M4A). Tệp không gửi lên máy chủ. Chỉ dùng nội dung bạn có quyền sử dụng.</p>
       <label class="dong">Tên dự án<input id="ten" value="${h(D.ten)}" placeholder="Đặt tên dự án"></label>
       <div class="hang"><button id="moi">＋ Dự án mới</button><button id="xuatDA">Xuất dự án (JSON)</button><label class="nut">Nhập dự án<input type="file" id="nhapDA" accept=".json" hidden></label></div></div>
       <div class="the"><h3>Dự án đã lưu trên trình duyệt này</h3><div id="dsDA" class="nho mo">Đang tải…</div></div>`;
-    $('#fVideo').onchange = (e) => chonVideo(e.target.files[0]);
+    $('#fVideo').onchange = (e) => {const f=e.target.files[0]; e.target.value=''; moTep(f);};
     $('#ten').onchange = (e) => { D.ten = e.target.value.trim(); luuDuAn(); };
     const duAnTrong = () => ({ id: uid(), ten: '', video: null, segs: [], vai: {}, cai: CAI_MD() });
     $('#moi').onclick = async () => { if (dangBan()) return; await luuNgay(); await moDuAn(duAnTrong()); };
@@ -1065,6 +1065,16 @@ $('#dsCau').addEventListener('click', async (e) => {
 });
 
 /* ---------- Mở dự án, chọn video ---------- */
+
+  let dangMo = false;
+  const moTep = async (file) => {
+    if (!file || dangMo || dangBan()) return;
+    dangMo = true;
+    $('.man').setAttribute('aria-busy','true');
+    try { await chonVideo(file); }
+    finally { dangMo = false; $('.man').removeAttribute('aria-busy'); }
+  };
+
 async function chonVideo(tep) {
   if (!tep || dangBan()) return;
   const cu = D.video;
@@ -1121,8 +1131,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && hen
   $('#chay').innerHTML = ic('phat');
   $('#nutMau').onclick = () => { R.buoc = 'them'; veBuoc(); veViec(); $('#viec').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
   $('#sangToi').onclick = () => { CD.toi = !CD.toi; luuCD(); apGiaoDien(); };
-  $('#trong').innerHTML = `${ic('phim')}<b>Chọn video để bắt đầu</b><label class="nut chinh">Chọn tệp<input type="file" id="fVideo2" accept="video/*,audio/*" hidden></label><span class="nho">Hoặc nạp tệp phụ đề ở bước 2 để chỉ làm rãnh tiếng.</span>`;
-  $('#fVideo2').onchange = (e) => chonVideo(e.target.files[0]);
+  $('#trong').innerHTML = `${ic('phim')}<span class="eyeline">THẠCH DUBBING &nbsp; / &nbsp; AI STUDIO</span><b>Kéo video hoặc âm thanh vào đây</b><label class="nut chinh">Chọn tệp<input type="file" id="fVideo2" accept="video/*,audio/*" hidden></label><span class="nho">Hoặc nạp tệp phụ đề ở bước 2 để chỉ làm rãnh tiếng.</span>`;
+  const manHinh = $('.man');
+  manHinh.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault(); manHinh.classList.add('keo-tep');
+  });
+  manHinh.addEventListener('dragleave', e => {
+    if (!manHinh.contains(e.relatedTarget)) manHinh.classList.remove('keo-tep');
+  });
+  manHinh.addEventListener('drop', e => {
+    e.preventDefault(); manHinh.classList.remove('keo-tep');
+    const ds = e.dataTransfer.files;
+    if (ds.length !== 1) return bao('Chỉ thả một tệp video hoặc âm thanh mỗi lần.');
+    const f = ds[0];
+    if (!/^(audio|video)\//i.test(f.type) && !/\.(mp4|mov|webm|mp3|wav|m4a|ogg|flac)$/i.test(f.name)) return bao('Hãy thả tệp video hoặc âm thanh. Phụ đề được nhập ở bước 2.');
+    if (D.video && !confirm('Thay tệp đang mở và tạo lại tiếng cho các câu?')) return;
+    moTep(f);
+  });
+  $('#fVideo2').onchange = (e) => {const f = e.target.files[0]; e.target.value = ''; moTep(f);};
   veBuoc();
   veViec();
   datKhung();
