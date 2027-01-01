@@ -1,11 +1,17 @@
 {
-  "phien_ban": "2026.12.31.2",
-  "ngay": "2026-12-31",
-  "ghi_chu": "Thêm trang tải app Viettel Khu Vực cho Windows (/tai-app-windows.php). Gói chỉ thêm một tệp mới, không thay tệp nào.",
-  "goi": "goi/vkv-2026.12.31.2.zip",
-  "sha256": "8ced9b882138777e27206cd70c41fb3ce864e9f855e95fe03af6a750e3bf807b",
-  "kich_thuoc": 23889,
+  "phien_ban": "2027.01.01.1",
+  "ngay": "2027-01-01",
+  "ghi_chu": "Thạch Voice và Dubbing 1.3.0. Giao diện mới, hoàn tác xoá, nhập tệp, kéo thả, cập nhật biểu tượng Android Thạch. Gồm 7 tệp tĩnh, không đổi dữ liệu hay quyền.",
+  "goi": "goi/vkv-2027.01.01.1.zip",
+  "sha256": "0bfef378b2a47dc4c5e8db99e8f626bb91e902e340598fa997189569566738a3",
+  "kich_thuoc": 140556,
   "tep": {
-    "tai-app-windows.php": "63f0cd6f0ddd8eaa291614de72ff8848ab2fe136b15c49dd46c95b7b39b2e265"
+    "phan-mem/thachvoice/app.js": "ee2f9d5077393f5e68a5edf728dc4ba429d11e142fe53f8cc55d69ebc85aadd7",
+    "phan-mem/thachvoice/style.css": "ba2086cbd1908750b4266ab28f529f1a6acff32d8c2f18b71cd0459f9e9fb392",
+    "phan-mem/thachvoice/dubbing/dubbing.js": "9f07851dea03151b998ade019b7e26c7a902c331146462b9ea01ecbfeb14711a",
+    "phan-mem/thachvoice/dubbing/index.html": "f8353e463d2f695ae49674bb4f50fff32c025fa407afc01eab5a38d9d49a274e",
+    "phan-mem/thachvoice/index.html": "50a332ec972be12119b67a8e1ed9e2fdff059a760987c5560c96e9b10b9dcd50",
+    "phan-mem/thachvoice/sw.js": "db692bcba3e2e057f14f25333ad5948b0d323b1fb9ce7d8e9ed4daceaf91a78a",
+    "phan-mem/anh/androidthach.png": "b6fd0da14f76782dd240fb953a9d74011a9a4b2dd318d4a61dc1fcf99653f713"
   }
 }
