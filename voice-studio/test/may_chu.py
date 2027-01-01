@@ -126,6 +126,10 @@ with sync_playwright() as p:
     di("tro-ly-ai", "Trợ lý AI")
     pg.click("[data-tab=thoai]")
     expect(pg.locator("main")).to_contain_text("AI soạn ngay")
+    pg.fill("#nguon", "Cửa hàng mở cửa từ 7 giờ 30 đến 17 giờ các ngày trong tuần.")
+    pg.click("#soan")
+    expect(pg.locator("#kqs")).to_have_value("An: Chào chị.\nBình: Chào anh.")
+    assert "không lặp lại" in TRANG_THAI["gui"][-1]["prompt"]
 
     # Dubbing Studio dùng chung giọng và cầu nối.
     dub = ctx.new_page()
