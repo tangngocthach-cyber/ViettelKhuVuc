@@ -11,7 +11,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 
-/** Bàn phím Thạch Key. Không xin quyền mạng, không ghi lại chữ gõ. */
+/** Bàn phím Thachlio Type. Không xin quyền mạng, không ghi lại chữ gõ. */
 public class ThachKeyService extends InputMethodService implements BanPhim.Nghe, BoGo.ManHinh {
     private BoGo bo;
     private CauHinh ch;
@@ -34,6 +34,7 @@ public class ThachKeyService extends InputMethodService implements BanPhim.Nghe,
 
     private void veLai() {
         if (bp == null) return;
+        bp.uiEnglish = ch.co("ui_english", false);
         bp.datViet(bo.tiengViet);
         bp.datLuaChon(GiaoDien.mau(this, ch.giaoDien()), ch.co("hangSo", false), ch.co("rung", true), CauHinh.KIEU[ch.kieu()]);
     }
@@ -51,13 +52,14 @@ public class ThachKeyService extends InputMethodService implements BanPhim.Nghe,
                 || kieu == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS || kieu == InputType.TYPE_TEXT_VARIATION_URI);
         bo.goThang = mk || diaChi || info.inputType == InputType.TYPE_NULL;
         int hd = info.imeOptions & EditorInfo.IME_MASK_ACTION;
+        boolean uiEnglish = ch.co("ui_english", false);
         String enter = "↵";
         if ((info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0) {
-            if (hd == EditorInfo.IME_ACTION_SEARCH) enter = "Tìm";
-            else if (hd == EditorInfo.IME_ACTION_SEND) enter = "Gửi";
-            else if (hd == EditorInfo.IME_ACTION_GO) enter = "Đi";
-            else if (hd == EditorInfo.IME_ACTION_NEXT) enter = "Tiếp";
-            else if (hd == EditorInfo.IME_ACTION_DONE) enter = "Xong";
+            if (hd == EditorInfo.IME_ACTION_SEARCH) enter = (uiEnglish ? "Find" : "Tìm");
+            else if (hd == EditorInfo.IME_ACTION_SEND) enter = (uiEnglish ? "Send" : "Gửi");
+            else if (hd == EditorInfo.IME_ACTION_GO) enter = (uiEnglish ? "Go" : "Đi");
+            else if (hd == EditorInfo.IME_ACTION_NEXT) enter = (uiEnglish ? "Next" : "Tiếp");
+            else if (hd == EditorInfo.IME_ACTION_DONE) enter = (uiEnglish ? "Done" : "Xong");
         }
         veLai();
         if (bp != null) {

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="tai_bang">Thạch Nén PDF</string>
-  <string name="kenh_nen">Downloading and converting</string>
-  <string name="kenh_tin">Finished files and errors</string>
+  <string name="tai_bang">Thachlio PDF Compress</string>
+  <string name="kenh_nen">Compressing PDFs</string>
+  <string name="kenh_tin">Completed tasks and errors</string>
   <string name="tam_dung">Pause</string>
+  <string name="loi_khoi_dong">The processing service could not start. Close the app and reopen it.</string>
+  <string name="loi_dung_lien_tiep">The processing service stopped repeatedly. Close the app fully and reopen it.</string>
 </resources>

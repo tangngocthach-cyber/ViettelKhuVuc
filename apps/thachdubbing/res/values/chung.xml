@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="ten">Thạch Dubbing Studio AI</string>
-  <string name="tai_bang">Thạch Dubbing Studio AI</string>
-  <string name="kenh_nen">Đang tải và chuyển đổi</string>
-  <string name="kenh_tin">Tệp tải xong và lỗi</string>
+  <string name="ten">Thachlio Dub</string>
+  <string name="tai_bang">Thachlio Dub</string>
+  <string name="kenh_nen">Đang xử lý phụ đề và lồng tiếng</string>
+  <string name="kenh_tin">Tác vụ hoàn tất và lỗi</string>
   <string name="tam_dung">Tạm dừng</string>
   <color name="nen">#10131C</color>
   <style name="Khung" parent="@android:style/Theme.Material.NoActionBar">
@@ -12,4 +12,6 @@
     <item name="android:navigationBarColor">@color/nen</item>
     <item name="android:colorAccent">#B4124F</item>
   </style>
+  <string name="loi_khoi_dong">Không mở được phần xử lý. Hãy đóng ứng dụng rồi mở lại.</string>
+  <string name="loi_dung_lien_tiep">Phần xử lý đã dừng nhiều lần. Hãy đóng hẳn ứng dụng rồi mở lại.</string>
 </resources>

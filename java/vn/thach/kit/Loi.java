@@ -116,7 +116,7 @@ public final class Loi {
             chay("loi-nhat-ky", new Runnable() { @Override public void run() { docLoi(q); } });
         } catch (IOException x) {
             Log.e(TAG, "không chạy được lõi", x);
-            baoHong("Không mở được phần lõi: " + x.getMessage());
+            baoHong(thongDiep("loi_khoi_dong", "Không mở được phần xử lý."));
         }
     }
 
@@ -154,13 +154,18 @@ public final class Loi {
             lucHong = gio;
             if (++lanHong <= 3) { bat(); return; }
         }
-        baoHong("Phần lõi dừng nhiều lần liên tiếp. Đóng hẳn ứng dụng rồi mở lại.");
+        baoHong(thongDiep("loi_dung_lien_tiep", "Phần xử lý dừng nhiều lần. Hãy mở lại ứng dụng."));
     }
 
     private static void docLoi(Process q) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(q.getErrorStream(), "UTF-8"))) {
             for (String d; (d = r.readLine()) != null; ) Log.w(TAG, d);
         } catch (IOException x) { /* lõi đã thoát */ }
+    }
+
+    private String thongDiep(String name, String fallback) {
+        int id = DichVu.id(c, "string", name);
+        return id == 0 ? fallback : DichVu.ngon(c).getString(id);
     }
 
     private void baoHong(final String s) { chinh.post(new Runnable() { @Override public void run() { if (khung != null) khung.hienLoi(s); } }); }

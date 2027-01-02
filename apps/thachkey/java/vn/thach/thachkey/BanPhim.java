@@ -94,17 +94,18 @@ final class BanPhim extends View {
         hang.add(l);
     }
 
+    boolean uiEnglish;
     private void dung() {
         hang.clear();
         daGhiViTri = false;
-        them(lenh(viet ? "Tiếng Việt" : "English", "VIET", 2.4f), lenh(kieu, "KIEU", 1.7f), lenh("Trả phím", "TRA_PHIM", 2),
-             lenh("Dán", "DAN", 1.2f), lenh("☺", "MAT", 1), lenh("⚙", "CAI_DAT", 1), lenh("▾", "AN", 1));
+        them(lenh(viet ? "Tiếng Việt" : "English", "VIET", 2.4f), lenh(kieu, "KIEU", 1.7f), lenh((uiEnglish ? "Restore" : "Trả phím"), "TRA_PHIM", 2),
+             lenh((uiEnglish ? "Paste" : "Dán"), "DAN", 1.2f), lenh("☺", "MAT", 1), lenh("⚙", "CAI_DAT", 1), lenh("▾", "AN", 1));
         if (trang == TRANG_CHU) {
             if (hangSo) themChu("1234567890", null, null, null, 0);
             themChu("qwertyuiop", hangSo ? null : "1234567890", null, null, 0);
             themChu("asdfghjkl", "@#$_&-+()", null, null, .5f);
             themChu("zxcvbnm", "*\"':;!?", lenh(shift == 2 ? "⇪" : "⇧", "SHIFT", 1.5f), lenh("⌫", "XOA", 1.5f), 0);
-            them(lenh("?123", "SO", 1.5f), lenh("🌐", "CHON", 1), phim(",", "!"), new Phim("Thạch Key", "CACH", null, 4, false),
+            them(lenh("?123", "SO", 1.5f), lenh("🌐", "CHON", 1), phim(",", "!"), new Phim("Thachlio Type", "CACH", null, 4, false),
                  phim(".", "?"), lenh(nhanEnter, "ENTER", 1.5f));
         } else if (trang == TRANG_MAT) {
             String[][] e = {{"😀", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔"}, {"😢", "😭", "😡", "😱", "🥳", "😴", "🤝", "🙏"},
@@ -114,13 +115,13 @@ final class BanPhim extends View {
                 for (String s : r) l.add(phim(s, null));
                 hang.add(l);
             }
-            them(lenh("ABC", "CHU", 2), new Phim("Thạch Key", "CACH", null, 4, false), lenh("⌫", "XOA", 2));
+            them(lenh("ABC", "CHU", 2), new Phim("Thachlio Type", "CACH", null, 4, false), lenh("⌫", "XOA", 2));
         } else {
             boolean kh = trang == TRANG_KH;
             themChu(kh ? "~`|•√π÷×¶∆" : "1234567890", null, null, null, 0);
             themChu(kh ? "£€¥₫^°={}\\" : "@#₫_&-+()/", null, null, null, 0);
             themChu(kh ? "%©®™✓[]" : "*\"':;!?", null, lenh(kh ? "?123" : "=\\<", kh ? "SO" : "KH", 1.5f), lenh("⌫", "XOA", 1.5f), 0);
-            them(lenh("ABC", "CHU", 1.5f), phim(kh ? "<" : ",", null), lenh("🌐", "CHON", 1), new Phim("Thạch Key", "CACH", null, 4, false),
+            them(lenh("ABC", "CHU", 1.5f), phim(kh ? "<" : ",", null), lenh("🌐", "CHON", 1), new Phim("Thachlio Type", "CACH", null, 4, false),
                  phim(kh ? ">" : ".", null), lenh(nhanEnter, "ENTER", 1.5f));
         }
         requestLayout();

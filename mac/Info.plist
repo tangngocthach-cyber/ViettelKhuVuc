@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>vn.thach.inputmethod.ThachKey</string>
-  <key>CFBundleName</key><string>Thạch Key</string>
-  <key>CFBundleDisplayName</key><string>Thạch Key</string>
+  <key>CFBundleName</key><string>Thachlio Type</string>
+  <key>CFBundleDisplayName</key><string>Thachlio Type</string>
   <key>CFBundleExecutable</key><string>ThachKey</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0.0</string>

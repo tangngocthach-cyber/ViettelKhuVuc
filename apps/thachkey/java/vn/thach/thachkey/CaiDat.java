@@ -20,6 +20,10 @@ import android.widget.TextView;
 /** Màn hình cài đặt: bật bàn phím, thử gõ, chọn kiểu gõ, giao diện, gõ tắt. */
 public class CaiDat extends Activity {
     private CauHinh ch;
+    private boolean uiEnglish;
+    private EditText thu;
+    private static final String UI_LANG = "ui_english";
+    private static final String TEST_DRAFT = "test_draft";
     private TextView trangThai;
     private LinearLayout cot;
     private EditText goTat;
@@ -29,6 +33,7 @@ public class CaiDat extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ch = new CauHinh(this);
+        uiEnglish = ch.co(UI_LANG, false);
         cot = new LinearLayout(this);
         cot.setOrientation(LinearLayout.VERTICAL);
         cot.setPadding(dp(18), dp(10), dp(18), dp(30));
@@ -41,50 +46,71 @@ public class CaiDat extends Activity {
         });
         setContentView(cuon);
 
-        tieuDe("Thạch Key " + phienBan());
-        chu("Bộ gõ tiếng Việt Telex, VNI, VIQR. Ứng dụng không xin quyền mạng: chữ bạn gõ không rời khỏi máy.");
+        tieuDe("Thachlio Type " + phienBan());
+        muc("Ngôn ngữ giao diện / Language");
+        nhom(new String[]{"Tiếng Việt", "English"}, uiEnglish ? 1 : 0, i -> {
+            if ((i == 1) == uiEnglish || isFinishing()) return;
+            if (goTat != null) ch.datGoTat(goTat.getText().toString());
+            ch.dat(UI_LANG, i == 1);
+            recreate();
+        });
+        chu((uiEnglish ? "Vietnamese keyboard for Telex, VNI and VIQR. No network permission is requested. Your typing stays on this device." : "Bộ gõ tiếng Việt Telex, VNI, VIQR. Ứng dụng không xin quyền mạng: chữ bạn gõ không rời khỏi máy."));
         trangThai = chu("");
-        nut("1. Bật Thạch Key trong Cài đặt", v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-        nut("2. Chọn Thạch Key làm bàn phím", v -> {
+        nut((uiEnglish ? "1. Enable Thachlio Type in Settings" : "1. Bật Thachlio Type trong Cài đặt"), v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        nut((uiEnglish ? "2. Select Thachlio Type as your keyboard" : "2. Chọn Thachlio Type làm bàn phím"), v -> {
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null) imm.showInputMethodPicker();
         });
 
-        muc("Thử gõ");
-        EditText thu = o("Ví dụ: xin chaof Vieetj Nam", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 2);
-        thu.setContentDescription("thu-go");
+        muc((uiEnglish ? "Try typing" : "Thử gõ"));
+        thu = o((uiEnglish ? "Try typing xin chaof Vieetj Nam" : "Ví dụ: xin chaof Vieetj Nam"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 2);
+        thu.setContentDescription(uiEnglish ? "Typing practice" : "Thử gõ");
+        if (b != null && b.containsKey(TEST_DRAFT)) {
+            thu.setText(b.getCharSequence(TEST_DRAFT));
+            thu.setSelection(thu.length());
+        }
 
-        muc("Kiểu gõ");
+        muc((uiEnglish ? "Typing method" : "Kiểu gõ"));
         nhomKieu = nhom(CauHinh.KIEU, ch.kieu(), i -> ch.dat("kieu", i));
         nghe = (p, k) -> {                       // đổi kiểu gõ trên bàn phím thì ô chọn đổi theo
             if ("kieu".equals(k)) ((RadioButton) nhomKieu.getChildAt(ch.kieu())).setChecked(true);
         };
         ch.p.registerOnSharedPreferenceChangeListener(nghe);
-        o("dauMoi", false, "Đặt dấu kiểu mới (hoà, thuý)");
-        o("chinhTa", true, "Kiểm tra chính tả");
-        o("khoiPhuc", true, "Trả lại phím đã bấm khi không phải tiếng Việt");
-        o("tuDo", true, "Bỏ dấu ở cuối tiếng");
-        o("wLaU", true, "Phím w đứng riêng thành ư");
-        o("ngoacVuong", false, "Phím [ ] thành ơ ư");
+        o("dauMoi", false, (uiEnglish ? "Modern tone placement (hoà, thuý)" : "Đặt dấu kiểu mới (hoà, thuý)"));
+        o("chinhTa", true, (uiEnglish ? "Check spelling" : "Kiểm tra chính tả"));
+        o("khoiPhuc", true, (uiEnglish ? "Restore raw keystrokes for non-Vietnamese words" : "Trả lại phím đã bấm khi không phải tiếng Việt"));
+        o("tuDo", true, (uiEnglish ? "Allow tone marks at the end of a syllable" : "Bỏ dấu ở cuối tiếng"));
+        o("wLaU", true, (uiEnglish ? "Use a standalone w for ư" : "Phím w đứng riêng thành ư"));
+        o("ngoacVuong", false, (uiEnglish ? "Use [ and ] for ơ and ư" : "Phím [ ] thành ơ ư"));
 
-        muc("Bàn phím");
-        o("hangSo", false, "Hiện hàng phím số");
-        o("rung", true, "Rung khi bấm");
-        o("tuHoa", true, "Tự viết hoa đầu câu");
-        o("haiCach", true, "Bấm cách hai lần thành dấu chấm");
+        muc((uiEnglish ? "Keyboard" : "Bàn phím"));
+        o("hangSo", false, (uiEnglish ? "Show the number row" : "Hiện hàng phím số"));
+        o("rung", true, (uiEnglish ? "Vibrate on keypress" : "Rung khi bấm"));
+        o("tuHoa", true, (uiEnglish ? "Capitalize the first word of a sentence" : "Tự viết hoa đầu câu"));
+        o("haiCach", true, (uiEnglish ? "Double-tap space to insert a period" : "Bấm cách hai lần thành dấu chấm"));
 
-        muc("Giao diện bàn phím");
-        nhom(GiaoDien.TEN, ch.giaoDien(), i -> ch.dat("giaoDien", i));
+        muc((uiEnglish ? "Keyboard theme" : "Giao diện bàn phím"));
+        nhom(uiEnglish ? new String[]{"System","Light","Dark","Viettel red","Ocean blue","Lotus pink","Pure black"} : GiaoDien.TEN, ch.giaoDien(), i -> ch.dat("giaoDien", i));
 
-        muc("Gõ tắt");
-        chu("Mỗi dòng một mục, dạng viết tắt=nội dung. Ví dụ: vn=Việt Nam");
+        muc((uiEnglish ? "Text shortcuts" : "Gõ tắt"));
+        chu((uiEnglish ? "One per line, using shortcut=text. For example, vn=Việt Nam" : "Mỗi dòng một mục, dạng viết tắt=nội dung. Ví dụ: vn=Việt Nam"));
         goTat = o("vn=Việt Nam", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 3);
         goTat.setText(ch.goTat());
 
-        muc("Mẹo dùng");
-        chu("• Giữ phím để ra số và ký hiệu nhỏ ở góc.\n• Vuốt ngang trên phím cách để đưa con trỏ.\n"
-                + "• Trả phím: đổi chữ đang gõ về đúng các phím đã bấm.\n• Bấm ⇧ hai lần để khoá chữ hoa.\n• Bấm ô Telex trên thanh công cụ để đổi kiểu gõ.");
+        muc((uiEnglish ? "Tips" : "Mẹo dùng"));
+        chu((uiEnglish ? "• Hold a key for the number or symbol in the corner.\n• Swipe on the spacebar to move the cursor.\n" : "• Giữ phím để ra số và ký hiệu nhỏ ở góc.\n• Vuốt ngang trên phím cách để đưa con trỏ.\n")
+                + (uiEnglish ? "• Restore returns the current word to the original keystrokes.\n• Double-tap ⇧ for Caps Lock.\n• Tap the typing method on the toolbar to change it." : "• Trả phím: đổi chữ đang gõ về đúng các phím đã bấm.\n• Bấm ⇧ hai lần để khoá chữ hoa.\n• Bấm ô Telex trên thanh công cụ để đổi kiểu gõ."));
         chu("© Tăng Ngọc Thạch · viettelkhuvuc.com");
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        if (thu != null) state.putCharSequence(TEST_DRAFT, thu.getText().toString());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onDestroy() {
+        if (ch != null && nghe != null) ch.p.unregisterOnSharedPreferenceChangeListener(nghe);
+        super.onDestroy();
     }
 
     @Override protected void onPause() {
@@ -102,7 +128,7 @@ public class CaiDat extends Activity {
                 if (i.getPackageName().equals(getPackageName())) bat = true;
         String dang = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
         boolean chon = dang != null && dang.startsWith(getPackageName() + "/");
-        trangThai.setText(chon ? "✅ Thạch Key đang là bàn phím của máy." : bat ? "Đã bật. Bấm bước 2 để chọn." : "Chưa bật. Bấm bước 1.");
+        trangThai.setText(chon ? (uiEnglish ? "✅ Thachlio Type is the current keyboard." : "✅ Thachlio Type đang là bàn phím của máy.") : bat ? (uiEnglish ? "Enabled. Use step 2 to select Thachlio Type." : "Đã bật. Bấm bước 2 để chọn.") : (uiEnglish ? "Disabled. Start with step 1." : "Chưa bật. Bấm bước 1."));
     }
 
     private String phienBan() {
