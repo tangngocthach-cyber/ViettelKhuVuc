@@ -1,0 +1,12 @@
+Thạch Key 1.0.0-beta.1 cho macOS 11 trở lên (chip Apple và Intel) — bản thử nghiệm, chưa được chạy thử trên máy Mac thật.
+
+Cài bằng gói .pkg: bản này chưa ký bằng chứng thư của Apple nên macOS sẽ chặn lần đầu.
+  Mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → kéo xuống, bấm "Vẫn mở".
+Cài bằng tệp .zip: giải nén, chép ThachKey.app vào thư mục  ~/Library/Input Methods  (trong Finder: Đi → Đi tới thư mục).
+
+Sau khi cài: đăng xuất rồi đăng nhập lại.
+Cài đặt hệ thống → Bàn phím → Nguồn nhập (Sửa…) → dấu cộng → Tiếng Việt → Thạch Key.
+Chuyển bàn phím bằng phím Globe hoặc Ctrl + Cách. Trong Thạch Key, Ctrl + Shift đổi Việt/Anh.
+Kiểu gõ Telex, VNI, VIQR và các lựa chọn nằm ở thực đơn bàn phím trên thanh menu.
+Esc: trả lại đúng các phím đã bấm của chữ đang gõ.
+Gỡ: xoá ThachKey.app trong thư mục Input Methods rồi đăng nhập lại.

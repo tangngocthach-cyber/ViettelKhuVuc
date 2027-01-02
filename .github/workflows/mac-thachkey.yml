@@ -1,0 +1,51 @@
+name: thachkey-mac
+on:
+  push:
+    branches: [tmp-vo-apk-20270102]
+    paths: ['mac/*.m', 'mac/*.h', 'mac/*.o', 'mac/*.plist', 'mac/*.txt', '.github/workflows/mac-thachkey.yml']
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: dung va thu
+        run: |
+          set -euo pipefail
+          cd mac; V=1.0.0-beta.1; mkdir -p build ra; exec > >(tee ra/nhat-ky.txt) 2>&1
+          sw_vers
+          for a in arm64 x86_64; do
+            clang -arch $a -mmacosx-version-min=11.0 -fobjc-arc -O2 -I. main.m BoGo.m loi-$a.o -framework Cocoa -framework InputMethodKit -o build/ThachKey-$a
+            clang -arch $a -mmacosx-version-min=11.0 -fobjc-arc -I. thu.m BoGo.m loi-$a.o -framework Foundation -o build/thu-$a
+          done
+          echo "== thu loi go arm64"; ./build/thu-arm64
+          echo "== thu loi go x86_64"; arch -x86_64 ./build/thu-x86_64 || echo "khong chay duoc x86_64 tren may nay"
+          APP=build/ThachKey.app; mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
+          lipo -create build/ThachKey-arm64 build/ThachKey-x86_64 -output $APP/Contents/MacOS/ThachKey
+          cp Info.plist $APP/Contents/; plutil -lint $APP/Contents/Info.plist
+          cp bieu-tuong.png $APP/Contents/Resources/
+          mkdir build/tk.iconset
+          for s in 16 32 128 256 512; do sips -z $s $s icon-1024.png --out build/tk.iconset/icon_${s}x${s}.png >/dev/null; d=$((s*2)); sips -z $d $d icon-1024.png --out build/tk.iconset/icon_${s}x${s}@2x.png >/dev/null; done
+          iconutil -c icns build/tk.iconset -o $APP/Contents/Resources/ThachKey.icns
+          codesign --force -s - $APP; codesign --verify --strict --verbose=2 $APP
+          lipo -info $APP/Contents/MacOS/ThachKey
+          mkdir build/goc; cp -R $APP build/goc/
+          pkgbuild --analyze --root build/goc build/tp.plist >/dev/null; /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" build/tp.plist
+          pkgbuild --root build/goc --component-plist build/tp.plist --install-location "/Library/Input Methods" --identifier vn.thach.pkg.ThachKey --version 1.0.0 ra/ThachKey-$V-macOS.pkg
+          mkdir build/ThachKey-$V-macOS; cp -R $APP DOC-TRUOC.txt build/ThachKey-$V-macOS/
+          (cd build && ditto -c -k --keepParent ThachKey-$V-macOS ../ra/ThachKey-$V-macOS.zip)
+          echo "== cai thu goi pkg"; sudo installer -pkg ra/ThachKey-$V-macOS.pkg -target /
+          I="/Library/Input Methods/ThachKey.app"; codesign --verify --strict "$I" && echo "da cai: $I"
+          clang -fobjc-arc tis.m -framework Carbon -framework Foundation -o build/tis; ./build/tis "$I" || true
+          echo "== khoi dong bo go"; open "$I"; sleep 5; pgrep -l ThachKey && echo "tien trinh dang chay" || echo "khong thay tien trinh"
+          pkill ThachKey || true
+          ls -l ra
+      - name: ghi ket qua
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add mac/ra && git commit -qm "mac" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 10; done
