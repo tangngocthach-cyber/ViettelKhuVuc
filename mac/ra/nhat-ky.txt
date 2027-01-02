@@ -1,0 +1,54 @@
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+== thu loi go arm64
+OK   Telex mot cau [Việt Nam đật giải quốc tế. ]
+OK   Enter [xin chào\n]
+OK   Xoa khi dang go [toá]
+OK   Xoa sau dau cach [a]
+OK   Tu tieng Anh [window text ]
+OK   Go tat [Việt Nam ]
+OK   Dao ve phim da bam [as ]
+OK   Tieng Anh [Vieetj ]
+OK   VNI [Việt Nam ]
+9 phep thu, 0 hong
+== thu loi go x86_64
+OK   Telex mot cau [Việt Nam đật giải quốc tế. ]
+OK   Enter [xin chào\n]
+OK   Xoa khi dang go [toá]
+OK   Xoa sau dau cach [a]
+OK   Tu tieng Anh [window text ]
+OK   Go tat [Việt Nam ]
+OK   Dao ve phim da bam [as ]
+OK   Tieng Anh [Vieetj ]
+OK   VNI [Việt Nam ]
+9 phep thu, 0 hong
+build/ThachKey.app/Contents/Info.plist: OK
+build/ThachKey.app: replacing existing signature
+build/ThachKey.app: valid on disk
+build/ThachKey.app: satisfies its Designated Requirement
+Architectures in the fat file: build/ThachKey.app/Contents/MacOS/ThachKey are: x86_64 arm64 
+pkgbuild: Reading components from build/tp.plist
+pkgbuild: Adding component at ThachKey.app
+pkgbuild: Wrote package to ra/ThachKey-1.0.0-beta.1-macOS.pkg
+== cai thu goi pkg
+installer: Package name is ThachKey-1.0.0-beta.1-macOS
+installer: Installing at base path /
+installer: The install was successful.
+da cai: /Library/Input Methods/ThachKey.app
+2027-01-02 01:08:39.535 tis[1327:7419] TISFileInterrogator updateSystemInputSources false but old data invalid: currentCacheHeaderPtr nonNULL? 0, ->cacheFormatVersion 0, ->magicCookie 00000000, inputSourceTableCountSys 0
+Keyboard Layouts: duplicate keyboard layout identifier -17410.
+Keyboard Layouts: keyboard layout identifier -17410 has been replaced with -28673.
+Keyboard Layouts: duplicate keyboard layout identifier -30769.
+Keyboard Layouts: keyboard layout identifier -30769 has been replaced with -28674.
+Keyboard Layouts: duplicate keyboard layout identifier -14934.
+Keyboard Layouts: keyboard layout identifier -14934 has been replaced with -28675.
+TISRegisterInputSource: 0
+So nguon nhap Thach Key macOS nhan ra: 1
+== khoi dong bo go
+1340 ThachKey
+tien trinh dang chay
+total 12648
+-rw-r--r--  1 runner  staff     2101 Jan  2 01:08 nhat-ky.txt
+-rw-r--r--  1 runner  staff  3235046 Jan  2 01:08 ThachKey-1.0.0-beta.1-macOS.pkg
+-rw-r--r--  1 runner  staff  3235182 Jan  2 01:08 ThachKey-1.0.0-beta.1-macOS.zip
