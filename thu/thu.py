@@ -64,7 +64,10 @@ def mo():
             x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
             sh(f'input tap {(x1 + x2) // 2} {(y1 + y2) // 2}'); time.sleep(2.5)
             VT = phim_hien()
-            if 'CACH' in VT: return
+            if 'CACH' in VT:
+                if not os.path.exists(f'{RA}/0-ban-phim.png'):
+                    anh('0-ban-phim'); ghi('Lề dưới, cao bàn phím: ' + str(VT.get('LE_DUOI')))
+                return
         time.sleep(1.5)
     anh('khong-hien-ban-phim'); raise RuntimeError('bàn phím không hiện')
 
@@ -104,8 +107,8 @@ try:
     go('nguwowif vieetj'); anh('2-dang-go'); bam('MAT', 1.5); VT.update(phim_hien()); bam('😀'); anh('4-bieu-cam')
     t = chu(); ghi(f'{"OK  " if t == "Người việt😀" else "HONG"} Biểu cảm chốt chữ đang gõ: {t!r}')
     sh('cmd uimode night yes'); time.sleep(3); mo(); go('xin chaof '); anh('5-nen-toi'); sh('cmd uimode night no'); time.sleep(2)
-    sh('input keyevent KEYCODE_BACK'); time.sleep(1.5); anh('6-cai-dat')
-    sh('input swipe 500 1500 500 300 300'); time.sleep(1.5); anh('7-cai-dat-duoi')
+    sh(f'am force-stop {PKG}'); time.sleep(1); sh(f'am start -W -n {PKG}/.CaiDat'); time.sleep(3); anh('6-cai-dat')
+    sh('input swipe 500 1700 500 300 400'); time.sleep(1.5); anh('7-cai-dat-duoi')
 except Exception as e:
     ghi(f'HONG phần chụp ảnh: {type(e).__name__} {e}')
 log = adb('logcat', '-d')
