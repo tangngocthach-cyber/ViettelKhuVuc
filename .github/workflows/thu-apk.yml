@@ -1,0 +1,35 @@
+name: thu-apk-may-ao
+on:
+  push:
+    branches: [tmp-vo-apk-20270102]
+    paths: ['thu/ThachKey.apk', 'thu/thu.py', '.github/workflows/thu-apk.yml']
+permissions:
+  contents: write
+jobs:
+  thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - name: bat KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          script: python3 thu/thu.py ${{ matrix.api }}
+      - name: ghi ket qua
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add thu/ra && git commit -qm "ket qua thu may ao ${{ matrix.api }}" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 10; done
