@@ -2,7 +2,7 @@ name: vo-apk-tam
 on:
   push:
     branches: [tmp-vo-apk-20270102]
-    paths-ignore: ['out/**']
+    paths: ['apps/**', 'java/**', '.github/workflows/vo-apk.yml']
 permissions:
   contents: write
 jobs:
@@ -19,11 +19,11 @@ jobs:
           NEN="$ANDROID_HOME/platforms/android-36/android.jar"; ls -l "$NEN"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p out
-          for d in apps/*; do
+          for d in apps/thachkey; do
             m=$(basename "$d"); B=$(mktemp -d); mkdir -p "$B/lop"; V=$(cat "$d/ban"); IFS=. read -r a b c <<< "${V%%-*}"; case $V in *-beta.*) n=${V##*.};; *) n=99;; esac; CODE=$((a*1000000+b*10000+c*100+n))
             "$BT/aapt2" compile --dir "$d/res" -o "$B/res.zip"
             "$BT/aapt2" link -I "$NEN" --manifest "$d/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 36 --version-code "$CODE" --version-name "$V" -0 zip --java "$B/r" -o "$B/a.apk" "$B/res.zip"
-            javac -nowarn --release 8 -cp "$NEN" -d "$B/lop" $(find java "$B/r" -name '*.java') || javac -nowarn -source 8 -target 8 -bootclasspath "$NEN" -d "$B/lop" $(find java "$B/r" -name '*.java')
+            javac -nowarn --release 8 -cp "$NEN" -d "$B/lop" $(find java "$B/r" $(ls -d "$d/java" 2>/dev/null) -name '*.java') || javac -nowarn -source 8 -target 8 -bootclasspath "$NEN" -d "$B/lop" $(find java "$B/r" $(ls -d "$d/java" 2>/dev/null) -name '*.java')
             "$BT/d8" --release --min-api 24 --lib "$NEN" --output "$B" $(find "$B/lop" -name '*.class')
             (cd "$B" && zip -q a.apk classes.dex)
             cp "$B/a.apk" "out/$m.apk"
@@ -33,4 +33,4 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add out && git commit -qm "vo apk" && git push -q
+          git add out && git commit -qm "vo apk" && git pull -q --rebase && git push -q
