@@ -68,6 +68,11 @@ public class ThachKeyService extends InputMethodService implements BanPhim.Nghe,
         tuHoa();
     }
 
+    @Override public void onWindowShown() {
+        super.onWindowShown();
+        if (bp != null) bp.postDelayed(bp::ghiLai, 700);      // vị trí phím sau khi cửa sổ đã đứng yên (chỉ dùng khi kiểm thử)
+    }
+
     @Override public void onFinishInputView(boolean ketThuc) {
         super.onFinishInputView(ketThuc);
         if (bp != null) bp.dung_cham();

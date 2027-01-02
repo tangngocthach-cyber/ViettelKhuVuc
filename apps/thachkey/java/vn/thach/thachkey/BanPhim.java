@@ -156,6 +156,7 @@ final class BanPhim extends View {
     @Override protected void onDraw(Canvas c) {
         xep();
         c.drawColor(mau[0]);
+
         son.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < hang.size(); i++) {
             for (Phim p : hang.get(i)) {
@@ -186,12 +187,17 @@ final class BanPhim extends View {
         ghiViTri();
     }
 
+    void ghiLai() { daGhiViTri = false; invalidate(); }
+
+    @Override protected void onSizeChanged(int w, int h, int cw, int ch) { daGhiViTri = false; }
+
     /** Chỉ khi bật cờ kiểm thử (adb shell setprop log.tag.ThachKeyVT DEBUG): ghi toạ độ phím, không ghi chữ gõ. */
     private void ghiViTri() {
         if (daGhiViTri || !Log.isLoggable("ThachKeyVT", Log.DEBUG)) return;
         daGhiViTri = true;
         int[] g = new int[2];
         getLocationOnScreen(g);
+        Log.d("ThachKeyVT", "LE_DUOI " + dayDuoi + " " + getHeight());
         for (List<Phim> l : hang)
             for (Phim p : l)
                 if (!"TRONG".equals(p.ma))

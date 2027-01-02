@@ -23,6 +23,8 @@ public class CaiDat extends Activity {
     private TextView trangThai;
     private LinearLayout cot;
     private EditText goTat;
+    private RadioGroup nhomKieu;
+    private android.content.SharedPreferences.OnSharedPreferenceChangeListener nghe;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,7 +55,11 @@ public class CaiDat extends Activity {
         thu.setContentDescription("thu-go");
 
         muc("Kiểu gõ");
-        nhom(CauHinh.KIEU, ch.kieu(), i -> ch.dat("kieu", i));
+        nhomKieu = nhom(CauHinh.KIEU, ch.kieu(), i -> ch.dat("kieu", i));
+        nghe = (p, k) -> {                       // đổi kiểu gõ trên bàn phím thì ô chọn đổi theo
+            if ("kieu".equals(k)) ((RadioButton) nhomKieu.getChildAt(ch.kieu())).setChecked(true);
+        };
+        ch.p.registerOnSharedPreferenceChangeListener(nghe);
         o("dauMoi", false, "Đặt dấu kiểu mới (hoà, thuý)");
         o("chinhTa", true, "Kiểm tra chính tả");
         o("khoiPhuc", true, "Trả lại phím đã bấm khi không phải tiếng Việt");
@@ -146,7 +152,7 @@ public class CaiDat extends Activity {
 
     private interface Chon { void chon(int i); }
 
-    private void nhom(String[] ten, int dangChon, Chon l) {
+    private RadioGroup nhom(String[] ten, int dangChon, Chon l) {
         RadioGroup g = new RadioGroup(this);
         for (int i = 0; i < ten.length; i++) {
             RadioButton r = new RadioButton(this);
@@ -159,5 +165,6 @@ public class CaiDat extends Activity {
             for (int i = 0; i < v.getChildCount(); i++) if (v.getChildAt(i).getId() == id) l.chon(i);
         });
         cot.addView(g);
+        return g;
     }
 }
