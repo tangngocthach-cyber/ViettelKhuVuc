@@ -1,0 +1,16 @@
+Success
+Bàn phím đang dùng: vn.thach.thachkey/.ThachKeyService
+OK   Telex và tự viết hoa: 'Việt nam đật giải. '
+OK   Enter xuống dòng: 'Xin chào\n'
+OK   Xoá khi đang gõ: 'Toá'
+OK   Xoá sau dấu cách: 'A'
+OK   Từ tiếng Anh giữ nguyên: 'Window text '
+OK   Hai dấu cách thành chấm: 'Xin. '
+OK   Trả phím: 'As'
+OK   Đổi sang English: 'Vieetj '
+OK   Đổi lại tiếng Việt: 'Việt '
+OK   Trang số: '2027'
+OK   Đổi kiểu gõ VNI: 'Việt '
+OK   Biểu cảm chốt chữ đang gõ: 'Người việt😀'
+Dòng lỗi nghiêm trọng của app: 0; bộ đệm crash có Thạch Key: False
+TỔNG: 12 đạt, 0 hỏng
