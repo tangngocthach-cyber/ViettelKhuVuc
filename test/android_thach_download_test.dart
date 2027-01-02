@@ -36,7 +36,7 @@ void main() {
           const MaterialApp(home: Scaffold(body: AndroidThachDownload())),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Android Thạch'), findsOneWidget);
+        expect(find.text('Thachlio VM'), findsOneWidget);
         expect(
           find.text('Tải APK cho Android'),
           platform == TargetPlatform.android ? findsOneWidget : findsNothing,

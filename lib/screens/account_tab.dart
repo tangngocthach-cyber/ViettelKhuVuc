@@ -1,3 +1,4 @@
+import '../ui_language.dart';
 import '../widgets/studio_icon.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -622,6 +623,7 @@ class _TaiKhoanTabState extends State<TaiKhoanTab> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                 children: [
                   _hoSo(),
+                  const UiLanguagePicker(),
                   const SizedBox(height: 14),
                   // Đổi từ Theo hệ thống sang Sáng có thể giữ nguyên ThemeData.
                   ListenableBuilder(

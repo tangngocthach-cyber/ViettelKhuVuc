@@ -10,7 +10,7 @@ class AndroidThachDownload extends StatelessWidget {
   const AndroidThachDownload({super.key});
   static const icon = 'assets/images/android-thach-204.png';
   static const module = 'tool:android-thach';
-  static const title = 'Android Thạch';
+  static const title = 'Thachlio VM';
   static const site = '${AppConfig.baseUrl}/tai-android-thach.php';
   static const apk =
       'https://raw.githubusercontent.com/tangngocthach-cyber/ViettelKhuVuc/7beec8c95535636b8d55d18c425e771b0eba4048/phan-mem/android-thach/AndroidThach-2.0.5.apk';

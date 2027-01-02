@@ -25,11 +25,11 @@ void main() {
 
   test('Năm trang phần mềm có tiêu đề riêng', () {
     const titles = {
-      'thachlink': 'ThachLink Pro',
-      'thachvoice': 'Thạch Voice AI Studio',
-      'thachvoice/dubbing': 'Thạch Dubbing Studio AI',
-      'thachmedia': 'ThachMedia Pro',
-      'androidthach': 'Android Thạch',
+      'thachlink': 'Thachlio Remote',
+      'thachvoice': 'Thachlio Voice',
+      'thachvoice/dubbing': 'Thachlio Dub',
+      'thachmedia': 'Thachlio Media',
+      'androidthach': 'Thachlio VM',
     };
     titles.forEach((slug, name) {
       final page = Uri.parse('${AppConfig.baseUrl}/phan-mem/$slug/?app=1');

@@ -1,3 +1,4 @@
+import '../ui_language.dart';
 import '../icon_collection.dart';
 import '../widgets/ask_mascot.dart';
 import '../widgets/studio_icon.dart';
@@ -149,6 +150,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    uiEnglish.addListener(_languageChanged);
+    unawaited(restoreUiLanguage());
     WidgetsBinding.instance.addObserver(this);
     FcmService.datSanSangMoThongBao(
       true,
@@ -228,8 +231,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _dangKhoa = false;
   }
 
+  void _languageChanged() { if (mounted) setState(() {}); }
+
   @override
   void dispose() {
+    uiEnglish.removeListener(_languageChanged);
     WidgetsBinding.instance.removeObserver(this);
     FcmService.datSanSangMoThongBao(false);
     _timerChuaDoc?.cancel();
@@ -302,25 +308,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   destinations: [
-                    const NavigationRailDestination(
+                    NavigationRailDestination(
                       icon: _NavIcon(Icons.home_outlined),
                       selectedIcon: StudioIcon(Icons.home_rounded),
-                      label: Text('Trang chủ'),
+                      label: Text(uiEnglish.value ? 'Home' : 'Trang chủ'),
                     ),
-                    const NavigationRailDestination(
+                    NavigationRailDestination(
                       icon: _NavIcon(Icons.grid_view_outlined),
                       selectedIcon: StudioIcon(Icons.grid_view_rounded),
-                      label: Text('Cộng đồng'),
+                      label: Text(uiEnglish.value ? 'Community' : 'Cộng đồng'),
                     ),
                     NavigationRailDestination(
                       icon: _iconChatCoBadge(Icons.forum_outlined),
                       selectedIcon: _iconChatCoBadge(Icons.forum_rounded),
                       label: const Text('Chat'),
                     ),
-                    const NavigationRailDestination(
+                    NavigationRailDestination(
                       icon: _NavIcon(Icons.person_outline_rounded),
                       selectedIcon: StudioIcon(Icons.person_rounded),
-                      label: Text('Tài khoản'),
+                      label: Text(uiEnglish.value ? 'Account' : 'Tài khoản'),
                     ),
                   ],
                 ),
@@ -463,25 +469,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         NavigationDestinationLabelBehavior.alwaysShow,
                     onDestinationSelected: _select,
                     destinations: [
-                      const NavigationDestination(
+                      NavigationDestination(
                         icon: _NavIcon(Icons.home_outlined),
                         selectedIcon: StudioIcon(Icons.home_rounded),
-                        label: 'Trang chủ',
+                        label: uiEnglish.value ? 'Home' : 'Trang chủ',
                       ),
-                      const NavigationDestination(
+                      NavigationDestination(
                         icon: _NavIcon(Icons.grid_view_outlined),
                         selectedIcon: StudioIcon(Icons.grid_view_rounded),
-                        label: 'Cộng đồng',
+                        label: uiEnglish.value ? 'Community' : 'Cộng đồng',
                       ),
                       NavigationDestination(
                         icon: _iconChatCoBadge(Icons.forum_outlined),
                         selectedIcon: _iconChatCoBadge(Icons.forum_rounded),
                         label: 'Chat',
                       ),
-                      const NavigationDestination(
+                      NavigationDestination(
                         icon: _NavIcon(Icons.person_outline_rounded),
                         selectedIcon: StudioIcon(Icons.person_rounded),
-                        label: 'Tài khoản',
+                        label: uiEnglish.value ? 'Account' : 'Tài khoản',
                       ),
                     ],
                   ),
