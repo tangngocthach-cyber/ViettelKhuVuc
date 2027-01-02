@@ -150,13 +150,31 @@ public class Khung extends Activity {
         if (i == null) return;
         String s = null;
         if (Intent.ACTION_SEND.equals(i.getAction())) s = i.getStringExtra(Intent.EXTRA_TEXT);
-        else if (Intent.ACTION_VIEW.equals(i.getAction())) s = i.getDataString();
+        else if (Intent.ACTION_VIEW.equals(i.getAction())) {
+            Uri u = i.getData();
+            if (u != null && ("content".equals(u.getScheme()) || "file".equals(u.getScheme()))) { moTepNgoai(u); i.setAction(Intent.ACTION_MAIN); return; }
+            s = i.getDataString();
+        }
         if (s == null) return;
         Set<String> l = new LinkedHashSet<String>();
         if (Intent.ACTION_VIEW.equals(i.getAction())) l.add(s);
         else for (Matcher m = LIEN_KET.matcher(s); m.find() && l.size() < 50; ) l.add(m.group().replaceAll("[)\\].,;!?'”’]+$", ""));
         cho.addAll(l);
         i.setAction(Intent.ACTION_MAIN); // xoay màn hình không nhận lại lần nữa
+    }
+
+    /** Tệp được "Mở bằng" từ ứng dụng khác: đổi thành đường dẫn cho lõi đọc, không đọc thẳng được thì chép vào vùng tạm. */
+    private void moTepNgoai(final Uri u) {
+        loi.viec.execute(new Runnable() { @Override public void run() {
+            try {
+                File f = "file".equals(u.getScheme()) ? new File(u.getPath()) : tep(u);
+                // Không cho ứng dụng khác trỏ vào dữ liệu riêng của phần mềm này.
+                if ("file".equals(u.getScheme()) && f.getCanonicalPath().startsWith(getDataDir().getCanonicalPath() + "/")) return;
+                if (f == null || !f.canRead()) f = chepTam(u);
+                final String duong = f.getPath();
+                runOnUiThread(new Runnable() { @Override public void run() { cho.add(duong); guiLienKet(); } });
+            } catch (IOException | RuntimeException e) { Log.w(Loi.TAG, "mở tệp từ ứng dụng khác", e); }
+        } });
     }
 
     private void guiLienKet() {
