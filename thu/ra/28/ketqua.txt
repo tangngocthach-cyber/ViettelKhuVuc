@@ -1,0 +1,16 @@
+Success
+Bàn phím đang dùng: vn.thach.thachkey/.ThachKeyService
+HONG Telex và tự viết hoa: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Enter xuống dòng: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Xoá khi đang gõ: 'Gl z\n' (mong 'Toá')
+HONG Xoá sau dấu cách: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Từ tiếng Anh giữ nguyên: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Hai dấu cách thành chấm: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Trả phím: 'zt' (mong 'As')
+HONG Đổi sang English: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Đổi lại tiếng Việt: lỗi AttributeError 'NoneType' object has no attribute 'get'
+HONG Trang số: lỗi KeyError '2'
+HONG Đổi kiểu gõ VNI: lỗi KeyError '6'
+HONG phần chụp ảnh: KeyError '😀'
+Dòng lỗi nghiêm trọng của app: 0; bộ đệm crash có Thạch Key: False
+TỔNG: 0 đạt, 12 hỏng
