@@ -1,0 +1,135 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2027-01-02T00:34:16Z",
+  "component": {
+   "type": "application",
+   "name": "Thạch Zip",
+   "version": "1.0.0-beta.2"
+  }
+ },
+ "components": [
+  {
+   "type": "framework",
+   "name": "Go",
+   "version": "1.27.5",
+   "purl": "pkg:golang/stdlib@1.27.5"
+  },
+  {
+   "type": "library",
+   "name": "github.com/danieljoos/wincred",
+   "version": "v1.2.3",
+   "purl": "pkg:golang/github.com/danieljoos/wincred@v1.2.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/ebitengine/purego",
+   "version": "v0.11.3",
+   "purl": "pkg:golang/github.com/ebitengine/purego@v0.11.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/godbus/dbus/v5",
+   "version": "v5.2.2",
+   "purl": "pkg:golang/github.com/godbus/dbus/v5@v5.2.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/ncruces/zenity",
+   "version": "v0.10.15",
+   "purl": "pkg:golang/github.com/ncruces/zenity@v0.10.15"
+  },
+  {
+   "type": "library",
+   "name": "github.com/wailsapp/go-webview2",
+   "version": "v1.0.23",
+   "purl": "pkg:golang/github.com/wailsapp/go-webview2@v1.0.23"
+  },
+  {
+   "type": "library",
+   "name": "github.com/zalando/go-keyring",
+   "version": "v0.2.9",
+   "purl": "pkg:golang/github.com/zalando/go-keyring@v0.2.9"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/image",
+   "version": "v0.49.0",
+   "purl": "pkg:golang/golang.org/x/image@v0.49.0",
+   "pedigree": {
+    "notes": "Lấy từ github.com/golang/image"
+   }
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sys",
+   "version": "v0.51.0",
+   "purl": "pkg:golang/golang.org/x/sys@v0.51.0",
+   "pedigree": {
+    "notes": "Lấy từ github.com/golang/sys"
+   }
+  },
+  {
+   "type": "library",
+   "name": "7-Zip",
+   "version": "26.00",
+   "licenses": [
+    {
+     "license": {
+      "name": "LGPL-2.1-or-later with unRAR restriction"
+     }
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "zstd",
+   "version": "1.5",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "preflate-rs",
+   "version": "0.7.6",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "lepton_jpeg",
+   "version": "0.5.9",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "lucide-static",
+   "version": "1.96.0",
+   "licenses": [
+    {
+     "license": {
+      "id": "ISC"
+     }
+    }
+   ]
+  }
+ ]
+}
